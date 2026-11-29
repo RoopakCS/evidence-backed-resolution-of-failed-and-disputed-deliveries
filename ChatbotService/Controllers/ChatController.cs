@@ -1,9 +1,9 @@
-﻿using ChatbotService.DTOs;
+using System.Net.Http.Headers;
+using ChatbotService.DTOs;
 using ChatbotService.Services.Interfaces;
+using Docket.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Headers;
-using System.Security.Claims;
 
 namespace ChatbotService.Controllers;
 
@@ -13,10 +13,14 @@ namespace ChatbotService.Controllers;
 public class ChatController : ControllerBase
 {
     private readonly IChatService _chatService;
+    private readonly ILogger<ChatController> _logger;
 
-    public ChatController(IChatService chatService)
+    public ChatController(
+        IChatService chatService,
+        ILogger<ChatController> logger)
     {
         _chatService = chatService;
+        _logger = logger;
     }
 
     [HttpPost("messages")]
@@ -28,6 +32,7 @@ public class ChatController : ControllerBase
 
         if (customerId == null)
         {
+            _logger.LogWarning("Chat request rejected: missing or invalid customer identifier claim");
             return Unauthorized();
         }
 
@@ -40,8 +45,21 @@ public class ChatController : ControllerBase
                 StringComparison.OrdinalIgnoreCase)
             || string.IsNullOrWhiteSpace(authorization.Parameter))
         {
+            _logger.LogWarning(
+                "Chat request rejected for customer {CustomerId}: missing bearer token",
+                customerId.Value);
             return Unauthorized();
         }
+
+        using var scope = _logger.BeginScope(new Dictionary<string, object>
+        {
+            ["CorrelationId"] = HttpContext.TraceIdentifier,
+            ["CustomerId"] = customerId.Value
+        });
+
+        _logger.LogInformation(
+            "Handling chat message request for customer {CustomerId}",
+            customerId.Value);
 
         var response = await _chatService.SendMessageAsync(
             customerId.Value,
@@ -60,8 +78,13 @@ public class ChatController : ControllerBase
 
         if (customerId == null)
         {
+            _logger.LogWarning("Chat history request rejected: missing or invalid customer identifier claim");
             return Unauthorized();
         }
+
+        _logger.LogInformation(
+            "Retrieving chat history for customer {CustomerId}",
+            customerId.Value);
 
         var response = await _chatService.GetHistoryAsync(
             customerId.Value,
@@ -72,13 +95,8 @@ public class ChatController : ControllerBase
 
     private Guid? GetCustomerId()
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (Guid.TryParse(userId, out var customerId))
-        {
-            return customerId;
-        }
-
-        return null;
+        return Guid.TryParse(User.GetUserId(), out var customerId)
+            ? customerId
+            : null;
     }
 }

@@ -17,18 +17,18 @@ namespace DeliveryAttemptService.Services.Implementations;
 public class EvidenceService : IEvidenceService
 {
     private readonly IDeliveryAttemptRepository _attempts;
-    private readonly IAssignmentRepository _assignments;
+    private readonly IShipmentOwnershipVerifier _ownershipVerifier;
     private readonly IAmazonS3 _s3;
     private readonly EvidenceStorageSettings _storage;
 
     public EvidenceService(
         IDeliveryAttemptRepository attempts,
-        IAssignmentRepository assignments,
+        IShipmentOwnershipVerifier ownershipVerifier,
         IAmazonS3 s3,
         IOptions<EvidenceStorageSettings> storageOptions)
     {
         _attempts = attempts;
-        _assignments = assignments;
+        _ownershipVerifier = ownershipVerifier;
         _s3 = s3;
         _storage = storageOptions.Value;
     }
@@ -192,12 +192,9 @@ public class EvidenceService : IEvidenceService
                 StatusCodes.Status403Forbidden,
                 "You can only view evidence for your own delivery attempts.");
         }
-        else if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase) &&
-                 await _assignments.GetByShipmentAndCustomerAsync(attempt.ShipmentId, callerId, ct) is null)
+        else if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ServiceException(
-                StatusCodes.Status403Forbidden,
-                "You can only view evidence for your own shipments.");
+            await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(attempt.ShipmentId, callerId, ct);
         }
 
         var items = await _attempts.GetEvidenceByAttemptIdAsync(attemptId, ct);

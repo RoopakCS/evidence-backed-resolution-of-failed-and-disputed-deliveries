@@ -20,15 +20,18 @@ public class AttemptService : IAttemptService
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IAssignmentRepository _assignments;
     private readonly IIdempotencyService _idempotency;
+    private readonly IShipmentOwnershipVerifier _ownershipVerifier;
 
     public AttemptService(
         IDeliveryAttemptRepository attempts,
         IAssignmentRepository assignments,
-        IIdempotencyService idempotency)
+        IIdempotencyService idempotency,
+        IShipmentOwnershipVerifier ownershipVerifier)
     {
         _attempts = attempts;
         _assignments = assignments;
         _idempotency = idempotency;
+        _ownershipVerifier = ownershipVerifier;
     }
 
     public async Task<(AttemptResponse Response, bool AlreadyProcessed)> RecordAttemptAsync(
@@ -159,7 +162,7 @@ public class AttemptService : IAttemptService
         }
 
         if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase))
-            await EnsureCustomerOwnsShipmentAsync(attempt.ShipmentId, callerId, ct);
+            await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(attempt.ShipmentId, callerId, ct);
 
         return AttemptMapper.ToResponse(attempt);
     }
@@ -180,23 +183,10 @@ public class AttemptService : IAttemptService
         }
         else if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase))
         {
-            await EnsureCustomerOwnsShipmentAsync(shipmentId, callerId, ct);
+            await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(shipmentId, callerId, ct);
         }
 
         var attempts = await _attempts.GetAttemptsByShipmentAsync(shipmentId, ct);
         return attempts.Select(a => AttemptMapper.ToResponse(a)).ToList();
-    }
-
-    private async Task EnsureCustomerOwnsShipmentAsync(
-        Guid shipmentId,
-        Guid customerId,
-        CancellationToken ct)
-    {
-        if (await _assignments.GetByShipmentAndCustomerAsync(shipmentId, customerId, ct) is null)
-        {
-            throw new ServiceException(
-                StatusCodes.Status403Forbidden,
-                "You can only view delivery attempts for your own shipments.");
-        }
     }
 }

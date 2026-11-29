@@ -1,9 +1,11 @@
-﻿using System.Text.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using ChatbotService.AI;
 using ChatbotService.Configuration;
 using ChatbotService.DTOs;
 using ChatbotService.DTOs.Groq;
 using ChatbotService.Enums;
+using ChatbotService.Exceptions;
 using ChatbotService.Models;
 using ChatbotService.Repositories.Interfaces;
 using ChatbotService.Services.Interfaces;
@@ -12,8 +14,16 @@ using Microsoft.Extensions.Options;
 
 namespace ChatbotService.Services.Implementations;
 
-public class ChatService : IChatService
+public partial class ChatService : IChatService
 {
+    private const int MaxToolCallRounds = 5;
+    private const string ToolFailureFallbackJson =
+        "{\"error\":\"tool_execution_failed\",\"message\":\"The requested information could not be retrieved.\"}";
+    private const string ToolCallLimitResponse =
+        "I couldn't complete that request because it required too many tool calls.";
+    private const string MalformedToolCallResponse =
+        "I couldn't complete that request because the tool response was invalid.";
+
     private readonly IConversationRepository _conversationRepository;
     private readonly IMessageRepository _messageRepository;
     private readonly GroqClient _groqClient;
@@ -22,6 +32,7 @@ public class ChatService : IChatService
     private readonly ToolExecutor _toolExecutor;
     private readonly ChatbotSettings _chatbotSettings;
     private readonly GroqSettings _groqSettings;
+    private readonly ILogger<ChatService> _logger;
 
     public ChatService(
         IConversationRepository conversationRepository,
@@ -31,7 +42,8 @@ public class ChatService : IChatService
         ToolRegistry toolRegistry,
         ToolExecutor toolExecutor,
         IOptions<ChatbotSettings> chatbotSettings,
-        IOptions<GroqSettings> groqSettings)
+        IOptions<GroqSettings> groqSettings,
+        ILogger<ChatService> logger)
     {
         _conversationRepository = conversationRepository;
         _messageRepository = messageRepository;
@@ -41,6 +53,7 @@ public class ChatService : IChatService
         _toolExecutor = toolExecutor;
         _chatbotSettings = chatbotSettings.Value;
         _groqSettings = groqSettings.Value;
+        _logger = logger;
     }
 
     public async Task<SendMessageResponse> SendMessageAsync(
@@ -65,6 +78,12 @@ public class ChatService : IChatService
                 .CreateAsync(conversation, cancellationToken);
         }
 
+        using var logScope = _logger.BeginScope(new Dictionary<string, object>
+        {
+            ["ConversationId"] = conversation.Id,
+            ["CustomerId"] = customerId
+        });
+
         var userMessage = new Message
         {
             ConversationId = conversation.Id,
@@ -84,147 +103,31 @@ public class ChatService : IChatService
             history.Add(userMessage);
         }
 
-        var maxConversationMessages = Math.Max(1, _chatbotSettings.MaxConversationMessages);
-        var groqMessages = new List<GroqMessageDto>
+        var groqMessages = await BuildGroqMessagesAsync(
+            history,
+            userMessage.Id,
+            request.Message,
+            cancellationToken);
+
+        string assistantContent;
+        try
         {
-            new()
-            {
-                Role = "system",
-                Content = await _promptLoader.LoadSystemPromptAsync(cancellationToken)
-            }
-        };
-
-        groqMessages.AddRange(history
-            .Where(message => message.Sender is MessageSender.User or MessageSender.Assistant)
-            .OrderBy(message => message.CreatedAt)
-            .ThenBy(message => message.Id)
-            .TakeLast(maxConversationMessages)
-            .Select(message => new GroqMessageDto
-            {
-                Role = message.Sender == MessageSender.User ? "user" : "assistant",
-                Content = message.Content
-            }));
-
-        const int maxToolCallRounds = 3;
-        const string toolFailureResult =
-            "The requested information could not be retrieved.";
-        const string toolCallLimitResponse =
-            "I couldn't complete that request because it required too many tool calls.";
-        const string malformedToolCallResponse =
-            "I couldn't complete that request because the tool response was invalid.";
-
-        var toolCallRounds = 0;
-        string? assistantContent = null;
-
-        while (true)
-        {
-            var groqResponse = await _groqClient.GetChatCompletionAsync(
-                new GroqChatRequestDto
-                {
-                    Model = _groqSettings.Model,
-                    Temperature = _groqSettings.Temperature,
-                    MaxCompletionTokens = _groqSettings.MaxTokens,
-                    Messages = groqMessages,
-                    Tools = _toolRegistry.GetToolDefinitions()
-                },
+            assistantContent = await ProcessWithToolLoopAsync(
+                groqMessages,
+                customerId,
+                accessToken,
                 cancellationToken);
-
-            var choice = groqResponse.Choices?.FirstOrDefault();
-            var assistantResponse = choice?.Message;
-
-            if (assistantResponse is null)
-            {
-                break;
-            }
-
-            var toolCalls = assistantResponse.ToolCalls;
-            var requestedTools = toolCalls is { Count: > 0 }
-                || string.Equals(
-                    choice?.FinishReason,
-                    "tool_calls",
-                    StringComparison.OrdinalIgnoreCase);
-
-            if (!requestedTools)
-            {
-                assistantContent = assistantResponse.Content;
-                break;
-            }
-
-            if (toolCalls is not { Count: > 0 })
-            {
-                assistantContent = toolFailureResult;
-                break;
-            }
-
-            if (toolCalls.Any(toolCall =>
-                    toolCall is null || string.IsNullOrWhiteSpace(toolCall.Id)))
-            {
-                assistantContent = malformedToolCallResponse;
-                break;
-            }
-
-            if (toolCallRounds >= maxToolCallRounds)
-            {
-                assistantContent = toolCallLimitResponse;
-                break;
-            }
-
-            toolCallRounds++;
-
-            groqMessages.Add(new GroqMessageDto
-            {
-                Role = "assistant",
-                Content = assistantResponse.Content,
-                ToolCalls = toolCalls
-            });
-
-            foreach (var toolCall in toolCalls)
-            {
-                var toolCallId = toolCall.Id;
-                var function = toolCall.Function;
-                string toolResult;
-
-                if (function is null
-                    || string.IsNullOrWhiteSpace(function.Name)
-                    || _toolRegistry.GetTool(function.Name) is null)
-                {
-                    toolResult = toolFailureResult;
-                }
-                else
-                {
-                    try
-                    {
-                        using var argumentsDocument = JsonDocument.Parse(function.Arguments);
-                        toolResult = await _toolExecutor.ExecuteAsync(
-                            function.Name,
-                            argumentsDocument.RootElement,
-                            customerId,
-                            accessToken,
-                            cancellationToken);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception)
-                    {
-                        toolResult = toolFailureResult;
-                    }
-                }
-
-                groqMessages.Add(new GroqMessageDto
-                {
-                    Role = "tool",
-                    Content = toolResult,
-                    ToolCallId = toolCallId
-                });
-            }
         }
-
-        if (string.IsNullOrWhiteSpace(assistantContent))
+        catch (GroqServiceException ex)
         {
-            throw new InvalidOperationException(
-                "Groq did not return assistant text for the chat completion.");
+            _logger.LogError(
+                ex,
+                "Groq service failure during chat completion (StatusCode={StatusCode}, IsRateLimited={IsRateLimited}, IsTransient={IsTransient})",
+                ex.StatusCode,
+                ex.IsRateLimited,
+                ex.IsTransient);
+
+            assistantContent = ex.UserMessage;
         }
 
         var assistantMessage = new Message
@@ -256,7 +159,6 @@ public class ChatService : IChatService
         var conversation = await _conversationRepository
             .GetByCustomerIdWithMessagesAsync(customerId, cancellationToken);
 
-        // Customer has no conversation yet
         if (conversation == null)
         {
             return new ChatHistoryResponse
@@ -276,6 +178,332 @@ public class ChatService : IChatService
         };
     }
 
+    private async Task<List<GroqMessageDto>> BuildGroqMessagesAsync(
+        IReadOnlyList<Message> history,
+        Guid currentUserMessageId,
+        string currentUserMessageText,
+        CancellationToken cancellationToken)
+    {
+        var maxConversationMessages = Math.Max(1, _chatbotSettings.MaxConversationMessages);
+        var recentMessages = history
+            .Where(message => message.Sender is MessageSender.User or MessageSender.Assistant)
+            .OrderBy(message => message.CreatedAt)
+            .ThenBy(message => message.Id)
+            .TakeLast(maxConversationMessages)
+            .ToList();
+
+        var systemPrompt = await _promptLoader.LoadSystemPromptAsync(cancellationToken);
+
+        var priorMessages = recentMessages
+            .Where(message => message.Id != currentUserMessageId)
+            .ToList();
+
+        var resolvedTrackingNumber = TryResolveContextualTrackingNumber(
+            priorMessages,
+            currentUserMessageText);
+
+        if (resolvedTrackingNumber is not null)
+        {
+            _logger.LogInformation(
+                "Resolved contextual shipment reference in user turn to tracking number {TrackingNumber}",
+                resolvedTrackingNumber);
+
+            systemPrompt += $"""
+
+                CONVERSATION CONTEXT HINT:
+                The customer's latest message uses a contextual reference without explicitly naming a tracking number.
+                The most recently discussed tracking number in the conversation history is {resolvedTrackingNumber}.
+                Treat the contextual reference as referring to {resolvedTrackingNumber}.
+                Call get_my_shipments first to resolve {resolvedTrackingNumber} to its internal shipmentId UUID before invoking get_delivery_attempt_history or get_delivery_instructions.
+                Never expose internal UUIDs in your reply.
+                """;
+        }
+
+        var groqMessages = new List<GroqMessageDto>
+        {
+            new()
+            {
+                Role = "system",
+                Content = systemPrompt
+            }
+        };
+
+        groqMessages.AddRange(recentMessages.Select(message => new GroqMessageDto
+        {
+            Role = message.Sender == MessageSender.User ? "user" : "assistant",
+            Content = message.Content
+        }));
+
+        return groqMessages;
+    }
+
+    private async Task<string> ProcessWithToolLoopAsync(
+        List<GroqMessageDto> groqMessages,
+        Guid customerId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        var toolCallRounds = 0;
+        var toolDefinitions = _toolRegistry.GetToolDefinitions();
+        var toolResultCache = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? assistantContent = null;
+
+        while (true)
+        {
+            var groqResponse = await _groqClient.GetChatCompletionAsync(
+                new GroqChatRequestDto
+                {
+                    Model = _groqSettings.Model,
+                    Temperature = _groqSettings.Temperature,
+                    MaxCompletionTokens = _groqSettings.MaxTokens,
+                    Messages = groqMessages,
+                    Tools = toolDefinitions.Count > 0 ? toolDefinitions : null
+                },
+                cancellationToken);
+
+            var choice = groqResponse.Choices?.FirstOrDefault();
+            var assistantResponse = choice?.Message;
+
+            if (assistantResponse is null)
+            {
+                _logger.LogWarning("Groq response contained no assistant choice message");
+                break;
+            }
+
+            var toolCalls = assistantResponse.ToolCalls;
+            var requestedTools = toolCalls is { Count: > 0 }
+                || string.Equals(
+                    choice?.FinishReason,
+                    "tool_calls",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (!requestedTools)
+            {
+                assistantContent = assistantResponse.Content;
+                break;
+            }
+
+            if (toolCalls is not { Count: > 0 })
+            {
+                _logger.LogWarning("Groq returned finish_reason=tool_calls with empty tool_calls list");
+                assistantContent = "I'm sorry, I couldn't retrieve the requested shipment details right now.";
+                break;
+            }
+
+            if (toolCalls.Any(toolCall =>
+                    toolCall is null || string.IsNullOrWhiteSpace(toolCall.Id)))
+            {
+                _logger.LogWarning("Groq returned a malformed tool call with a missing tool_call id");
+                assistantContent = MalformedToolCallResponse;
+                break;
+            }
+
+            if (toolCallRounds >= MaxToolCallRounds)
+            {
+                _logger.LogWarning(
+                    "Exceeded maximum tool-call rounds ({MaxRounds}) for customer {CustomerId}",
+                    MaxToolCallRounds,
+                    customerId);
+                assistantContent = ToolCallLimitResponse;
+                break;
+            }
+
+            toolCallRounds++;
+
+            _logger.LogInformation(
+                "Processing tool-call round {Round}/{MaxRounds} with {ToolCount} call(s): {ToolNames}",
+                toolCallRounds,
+                MaxToolCallRounds,
+                toolCalls.Count,
+                string.Join(", ", toolCalls.Select(tc => tc.Function?.Name ?? "<null>")));
+
+            groqMessages.Add(new GroqMessageDto
+            {
+                Role = "assistant",
+                Content = assistantResponse.Content,
+                ToolCalls = toolCalls
+            });
+
+            foreach (var toolCall in toolCalls)
+            {
+                var toolResult = await ExecuteSingleToolCallAsync(
+                    toolCall,
+                    customerId,
+                    accessToken,
+                    toolResultCache,
+                    cancellationToken);
+
+                groqMessages.Add(new GroqMessageDto
+                {
+                    Role = "tool",
+                    Content = toolResult,
+                    ToolCallId = toolCall.Id
+                });
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(assistantContent))
+        {
+            throw new GroqServiceException(
+                StatusCodes.Status502BadGateway,
+                isRateLimited: false,
+                isTransient: false,
+                "I'm temporarily unable to generate a response. Please try again later.",
+                "Groq did not return assistant text for the chat completion.");
+        }
+
+        return assistantContent;
+    }
+
+    private async Task<string> ExecuteSingleToolCallAsync(
+        GroqToolCallDto toolCall,
+        Guid customerId,
+        string accessToken,
+        Dictionary<string, string> toolResultCache,
+        CancellationToken cancellationToken)
+    {
+        var function = toolCall.Function;
+        if (function is null || string.IsNullOrWhiteSpace(function.Name))
+        {
+            _logger.LogWarning("Groq requested a tool call without a function name (ToolCallId={ToolCallId})", toolCall.Id);
+            return JsonSerializer.Serialize(new
+            {
+                error = "invalid_tool_call",
+                message = "Tool function name is required."
+            });
+        }
+
+        if (_toolRegistry.GetTool(function.Name) is null)
+        {
+            _logger.LogWarning(
+                "Groq requested unknown tool {ToolName} (ToolCallId={ToolCallId})",
+                function.Name,
+                toolCall.Id);
+            return JsonSerializer.Serialize(new
+            {
+                error = "unknown_tool",
+                message = $"Tool '{function.Name}' is not available."
+            });
+        }
+
+        var rawArguments = string.IsNullOrWhiteSpace(function.Arguments)
+            ? "{}"
+            : function.Arguments.Trim();
+
+        JsonDocument argumentsDocument;
+        try
+        {
+            argumentsDocument = JsonDocument.Parse(rawArguments);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Malformed JSON arguments passed by Groq to tool {ToolName} (ToolCallId={ToolCallId})",
+                function.Name,
+                toolCall.Id);
+
+            return JsonSerializer.Serialize(new
+            {
+                error = "invalid_arguments",
+                message = "Tool arguments must be valid JSON matching the tool schema."
+            });
+        }
+
+        using (argumentsDocument)
+        {
+            var cacheKey = $"{function.Name.ToLowerInvariant()}:{argumentsDocument.RootElement.GetRawText()}";
+            if (toolResultCache.TryGetValue(cacheKey, out var cachedResult))
+            {
+                _logger.LogDebug(
+                    "Returning cached result for repeated tool {ToolName} in the same turn",
+                    function.Name);
+                return cachedResult;
+            }
+
+            try
+            {
+                var toolResult = await _toolExecutor.ExecuteAsync(
+                    function.Name,
+                    argumentsDocument.RootElement,
+                    customerId,
+                    accessToken,
+                    cancellationToken);
+
+                if (!IsErrorToolPayload(toolResult))
+                {
+                    toolResultCache[cacheKey] = toolResult;
+                }
+
+                return toolResult;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unexpected exception executing tool {ToolName} (ToolCallId={ToolCallId})",
+                    function.Name,
+                    toolCall.Id);
+                return ToolFailureFallbackJson;
+            }
+        }
+    }
+
+    internal static string? TryResolveContextualTrackingNumber(
+        IReadOnlyList<Message> priorMessages,
+        string currentUserMessage)
+    {
+        if (string.IsNullOrWhiteSpace(currentUserMessage) || priorMessages.Count == 0)
+        {
+            return null;
+        }
+
+        // If the current message already names a tracking number, let the model use it directly.
+        if (TrackingNumberRegex().IsMatch(currentUserMessage))
+        {
+            return null;
+        }
+
+        if (!ContextualReferenceRegex().IsMatch(currentUserMessage))
+        {
+            return null;
+        }
+
+        for (var i = priorMessages.Count - 1; i >= 0; i--)
+        {
+            var matches = TrackingNumberRegex().Matches(priorMessages[i].Content);
+            if (matches.Count > 0)
+            {
+                return matches[^1].Value.ToUpperInvariant();
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsErrorToolPayload(string payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return true;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("error", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     private static MessageResponse MapToMessageResponse(Message message)
     {
         return new MessageResponse
@@ -287,4 +515,10 @@ public class ChatService : IChatService
             Citations = []
         };
     }
+
+    [GeneratedRegex(@"\b(?:DKT-[A-Z0-9-]+|DCKT[A-Z0-9-]*\d[A-Z0-9-]*)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrackingNumberRegex();
+
+    [GeneratedRegex(@"\b(?:that|this|the|previous|last)\s+(?:shipment|package|parcel|order|delivery)\b|\b(?:it|its)\b|(?:delivery\s+attempts?|attempts?|instructions?|what\s+happened|status)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ContextualReferenceRegex();
 }

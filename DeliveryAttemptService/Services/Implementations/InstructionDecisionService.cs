@@ -19,15 +19,18 @@ public class InstructionDecisionService : IInstructionDecisionService
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IAssignmentRepository _assignments;
     private readonly IIdempotencyService _idempotency;
+    private readonly IShipmentOwnershipVerifier _ownershipVerifier;
 
     public InstructionDecisionService(
         IDeliveryAttemptRepository attempts,
         IAssignmentRepository assignments,
-        IIdempotencyService idempotency)
+        IIdempotencyService idempotency,
+        IShipmentOwnershipVerifier ownershipVerifier)
     {
         _attempts = attempts;
         _assignments = assignments;
         _idempotency = idempotency;
+        _ownershipVerifier = ownershipVerifier;
     }
 
     public async Task<(InstructionDecisionResponse Response, bool AlreadyProcessed)> RecordDecisionAsync(
@@ -116,12 +119,9 @@ public class InstructionDecisionService : IInstructionDecisionService
                     "You are not assigned to this shipment.");
             }
         }
-        else if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase) &&
-                 await _assignments.GetByShipmentAndCustomerAsync(shipmentId, callerId, ct) is null)
+        else if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ServiceException(
-                StatusCodes.Status403Forbidden,
-                "You can only view instruction decisions for your own shipments.");
+            await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(shipmentId, callerId, ct);
         }
 
         var decisions = await _attempts.GetDecisionsByShipmentAsync(shipmentId, ct);

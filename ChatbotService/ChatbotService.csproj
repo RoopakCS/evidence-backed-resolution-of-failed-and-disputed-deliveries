@@ -22,13 +22,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Configuration\Prompts\" />
-  </ItemGroup>
-	
-  <ItemGroup>
-    <None Update="Configuration\Prompts\SystemPrompt.txt">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <None Update="Configuration\Prompts\SystemPrompt.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

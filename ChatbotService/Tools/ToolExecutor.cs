@@ -1,14 +1,19 @@
-﻿using System.Text.Json;
+using System.Diagnostics;
+using System.Text.Json;
 
 namespace ChatbotService.Tools;
 
 public class ToolExecutor
 {
     private readonly ToolRegistry _toolRegistry;
+    private readonly ILogger<ToolExecutor> _logger;
 
-    public ToolExecutor(ToolRegistry toolRegistry)
+    public ToolExecutor(
+        ToolRegistry toolRegistry,
+        ILogger<ToolExecutor> logger)
     {
         _toolRegistry = toolRegistry;
+        _logger = logger;
     }
 
     public async Task<string> ExecuteAsync(
@@ -16,23 +21,64 @@ public class ToolExecutor
         JsonElement arguments,
         Guid authenticatedUserId,
         string accessToken,
-        CancellationToken cancellationToken = default
-    )
+        CancellationToken cancellationToken = default)
     {
         var tool = _toolRegistry.GetTool(toolName);
 
         if (tool is null)
         {
+            _logger.LogWarning(
+                "Attempted to invoke unregistered tool {ToolName} for customer {CustomerId}",
+                toolName,
+                authenticatedUserId);
+
             throw new InvalidOperationException(
-                $"Tool '{toolName}' is not registered."
-            );
+                $"Tool '{toolName}' is not registered.");
         }
 
-        return await tool.ExecuteAsync(
-            arguments,
-            authenticatedUserId,
-            accessToken,
-            cancellationToken
-        );
+        var sw = Stopwatch.StartNew();
+        _logger.LogInformation(
+            "Executing tool {ToolName} for customer {CustomerId}",
+            tool.Name,
+            authenticatedUserId);
+
+        try
+        {
+            var result = await tool.ExecuteAsync(
+                arguments,
+                authenticatedUserId,
+                accessToken,
+                cancellationToken);
+
+            sw.Stop();
+            _logger.LogInformation(
+                "Tool {ToolName} completed for customer {CustomerId} in {ElapsedMs}ms",
+                tool.Name,
+                authenticatedUserId,
+                sw.ElapsedMilliseconds);
+
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            sw.Stop();
+            _logger.LogDebug(
+                "Tool {ToolName} cancelled for customer {CustomerId} after {ElapsedMs}ms",
+                tool.Name,
+                authenticatedUserId,
+                sw.ElapsedMilliseconds);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            _logger.LogError(
+                ex,
+                "Tool {ToolName} threw unhandled exception for customer {CustomerId} after {ElapsedMs}ms",
+                tool.Name,
+                authenticatedUserId,
+                sw.ElapsedMilliseconds);
+            throw;
+        }
     }
 }

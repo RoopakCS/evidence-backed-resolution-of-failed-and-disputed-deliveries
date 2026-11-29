@@ -62,6 +62,8 @@ builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
 builder.Services.AddScoped<IDeliveryAttemptRepository, DeliveryAttemptRepository>();
 
 // ── Services ─────────────────────────────────────────────────────────────────
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<IShipmentOwnershipVerifier, ShipmentOwnershipVerifier>();
 builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IInstructionDecisionService, InstructionDecisionService>();
