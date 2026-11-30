@@ -9,6 +9,11 @@ export interface RegisterRequest {
   role: 'Customer';
 }
 
+export interface LoginRequest {
+  emailOrPhone: string;
+  password: string;
+}
+
 export interface UserResponse {
   id: string;
   firstName: string;

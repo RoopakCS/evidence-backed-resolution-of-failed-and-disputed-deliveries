@@ -1,4 +1,4 @@
-import type { ApiErrorDetail, LoginResponse, RegisterRequest } from '../types/auth';
+import type { ApiErrorDetail, LoginRequest, LoginResponse, RegisterRequest } from '../types/auth';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const AUTH_STORAGE_KEY = 'docket_customer_auth';
@@ -69,21 +69,16 @@ async function parseErrorResponse(response: Response): Promise<ApiErrorDetail> {
   };
 }
 
-export async function registerCustomer(payload: Omit<RegisterRequest, 'role'>): Promise<LoginResponse> {
-  const requestBody: RegisterRequest = {
-    ...payload,
-    role: 'Customer',
-  };
-
+async function postAuth<TBody>(path: string, body: TBody): Promise<LoginResponse> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(requestBody),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new AuthApiError({
@@ -99,6 +94,18 @@ export async function registerCustomer(payload: Omit<RegisterRequest, 'role'>): 
   const data = (await response.json()) as LoginResponse;
   saveAuthSession(data);
   return data;
+}
+
+export async function registerCustomer(payload: Omit<RegisterRequest, 'role'>): Promise<LoginResponse> {
+  const requestBody: RegisterRequest = {
+    ...payload,
+    role: 'Customer',
+  };
+  return postAuth('/api/auth/register', requestBody);
+}
+
+export async function loginCustomer(payload: LoginRequest): Promise<LoginResponse> {
+  return postAuth('/api/auth/login', payload);
 }
 
 export function saveAuthSession(session: LoginResponse): void {

@@ -50,6 +50,38 @@
   color: var(--docket-black);
 }
 
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-link-btn {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--docket-purple);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+
+.header-link-btn:hover {
+  background-color: var(--docket-purple-subtle);
+}
+
+.header-link-btn:focus-visible,
+.auth-switch-btn:focus-visible {
+  outline: 2px solid var(--docket-purple-dark);
+  outline-offset: 2px;
+}
+
 .portal-badge {
   display: inline-flex;
   align-items: center;
@@ -453,6 +485,39 @@
   font-weight: 500;
   text-align: right;
   word-break: break-word;
+}
+
+.auth-switch {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--docket-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.43;
+  color: var(--docket-cool-gray);
+}
+
+.auth-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--docket-purple);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+
+.auth-switch-btn:hover {
+  background-color: var(--docket-purple-subtle);
 }
 
 @media (max-width: 1024px) {
