@@ -1,4 +1,4 @@
-import { fetchWithAuth } from './authApi';
+import { fetchPublic, fetchWithAuth } from './authApi';
 import { parseApiResponse } from './apiResponse';
 import type {
   CreateInstructionRequest,
@@ -9,6 +9,7 @@ import type {
   ShipmentReturn,
   ShipmentDetails,
   ShipmentStatusHistory,
+  PublicTrackingResponse,
   ShipmentSummary,
   ShipmentWriteRequest,
   UpdateInstructionRequest,
@@ -34,6 +35,13 @@ export async function getMyShipments(page: number, pageSize: number): Promise<Sh
 export async function getShipment(id: string): Promise<ShipmentDetails> {
   const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}`);
   return parseApiResponse<ShipmentDetails>(response);
+}
+
+export async function trackShipment(trackingNumber: string): Promise<PublicTrackingResponse> {
+  const response = await fetchPublic(
+    `/api/shipments/track/${encodeURIComponent(trackingNumber.trim())}`,
+  );
+  return parseApiResponse<PublicTrackingResponse>(response);
 }
 
 export async function getShipmentHistory(id: string): Promise<ShipmentStatusHistory[]> {

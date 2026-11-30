@@ -5,6 +5,7 @@ import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { PublicTrackingPage } from './pages/PublicTrackingPage';
 import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
 import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
@@ -50,6 +51,7 @@ function App() {
           )
         }
       />
+      <Route path="/track" element={<PublicTrackingPage />} />
       <Route
         path="/profile"
         element={

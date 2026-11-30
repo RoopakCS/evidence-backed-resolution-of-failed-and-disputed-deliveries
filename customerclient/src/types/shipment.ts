@@ -53,6 +53,18 @@ export interface ShipmentStatusHistory {
   occurredAt: string;
 }
 
+export interface PublicTrackingResponse {
+  trackingNumber: string;
+  status: ShipmentStatus;
+  statusUpdatedAt: string;
+  statusAge: string;
+  expectedDeliveryDate: string;
+  city: string;
+  state: string;
+  country: string;
+  history: ShipmentStatusHistory[];
+}
+
 export type InstructionType =
   | 'DeliveryLocation'
   | 'ContactPreference'

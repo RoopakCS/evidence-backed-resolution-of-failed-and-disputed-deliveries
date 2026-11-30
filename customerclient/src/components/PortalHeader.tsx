@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LogOut, Package, UserRound } from 'lucide-react';
+import { LogOut, Package, Search, UserRound } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import type { LoginResponse } from '../types/auth';
 
 interface PortalHeaderProps {
   session: LoginResponse;
-  activePage: 'shipments' | 'profile';
+  activePage: 'shipments' | 'profile' | 'track';
   onSignOut: () => Promise<void>;
 }
 
 const navigationItems = [
   { page: 'shipments', label: 'My shipments', to: '/shipments', icon: Package },
+  { page: 'track', label: 'Track shipment', to: '/track', icon: Search },
   { page: 'profile', label: 'Profile', to: '/profile', icon: UserRound },
 ] as const;
 

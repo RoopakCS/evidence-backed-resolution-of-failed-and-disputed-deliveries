@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { AuthApiError, loginCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';

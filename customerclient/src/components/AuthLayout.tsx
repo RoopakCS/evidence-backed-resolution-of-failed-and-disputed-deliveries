@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from './ui/button';
 
 interface AuthLayoutProps {
   children: ReactNode;
@@ -29,6 +31,11 @@ export function AuthLayout({ children, heroImage }: AuthLayoutProps) {
 
       {/* Right: plain form, no card wrapper */}
       <div className="flex min-h-svh flex-col">
+        <div className="flex justify-end px-4 pt-4 sm:px-8 lg:px-12">
+          <Button asChild variant="ghost">
+            <Link to="/track">Track a shipment</Link>
+          </Button>
+        </div>
         <main
           id="main-content"
           className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 lg:px-12"
