@@ -5,6 +5,7 @@ import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
 import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
 import type { LoginResponse } from './types/auth';
@@ -74,6 +75,16 @@ function App() {
         element={
           session ? (
             <ShipmentFormPage session={session} onSignOut={handleSignOut} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/shipments/:shipmentId"
+        element={
+          session ? (
+            <ShipmentDetailsPage session={session} onSignOut={handleSignOut} />
           ) : (
             <Navigate to="/login" replace />
           )

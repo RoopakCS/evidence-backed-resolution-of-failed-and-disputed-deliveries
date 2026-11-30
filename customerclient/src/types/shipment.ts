@@ -45,6 +45,89 @@ export interface ShipmentWriteRequest {
   expectedDeliveryDate: string;
 }
 
+export interface ShipmentStatusHistory {
+  id: string;
+  status: ShipmentStatus;
+  note: string | null;
+  location: string | null;
+  occurredAt: string;
+}
+
+export type InstructionType =
+  | 'DeliveryLocation'
+  | 'ContactPreference'
+  | 'DeliveryTime'
+  | 'SpecialHandling'
+  | 'Other';
+
+export type InstructionStatus = 'Pending' | 'Accepted' | 'Declined' | 'Completed';
+
+export interface DeliveryInstruction {
+  id: string;
+  shipmentId: string;
+  type: InstructionType;
+  dropOffPlace: string;
+  gateOrAccessCode: string | null;
+  floor: string | null;
+  door: string | null;
+  text: string | null;
+  photoUrl: string | null;
+  status: InstructionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateInstructionRequest {
+  instructionType: InstructionType;
+  dropOffPlace: string;
+  gateOrAccessCode: string;
+  floor: string;
+  door: string;
+  instructionText: string;
+  photoUrl: string;
+}
+
+export type UpdateInstructionRequest = CreateInstructionRequest;
+
+export type RescheduleStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+
+export interface RescheduleRequest {
+  requestId: string;
+  shipmentId: string;
+  requestedDeliveryDate: string;
+  reason: string;
+  status: RescheduleStatus;
+  requestedAt: string;
+  processedAt: string | null;
+  processedByUserId: string | null;
+}
+
+export interface RescheduleWriteRequest {
+  requestedDeliveryDate: string;
+  reason: string;
+}
+
+export type ReturnStatus =
+  | 'Initiated'
+  | 'Approved'
+  | 'InTransit'
+  | 'ReturnedToSender'
+  | 'Cancelled';
+
+export interface ShipmentReturn {
+  returnId: string;
+  shipmentId: string;
+  returnReason: string;
+  returnStatus: ReturnStatus;
+  initiatedAt: string;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface InitiateReturnRequest {
+  returnReason: string;
+}
+
 export function isShipmentEditable(status: ShipmentStatus): boolean {
   return !['Delivered', 'ReturnInitiated', 'Returned', 'Cancelled'].includes(status);
 }

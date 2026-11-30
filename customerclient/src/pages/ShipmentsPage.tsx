@@ -91,16 +91,19 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
           </div>
         </div>
       </CardContent>
-      {isShipmentEditable(shipment.status) && (
-        <CardFooter className="justify-end border-t border-border pt-4">
+      <CardFooter className="justify-between gap-3 border-t border-border pt-4">
+        <Button asChild variant="outline">
+          <Link to={`/shipments/${shipment.id}`}>View details</Link>
+        </Button>
+        {isShipmentEditable(shipment.status) && (
           <Button asChild variant="outline">
             <Link to={`/shipments/${shipment.id}/edit`}>
               <Pencil data-icon="inline-start" aria-hidden="true" />
               Edit shipment
             </Link>
           </Button>
-        </CardFooter>
-      )}
+        )}
+      </CardFooter>
     </Card>
   );
 }

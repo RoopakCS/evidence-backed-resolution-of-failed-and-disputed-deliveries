@@ -1,16 +1,24 @@
-import { AuthApiError, fetchWithAuth, parseErrorResponse } from './authApi';
+import { fetchWithAuth } from './authApi';
+import { parseApiResponse } from './apiResponse';
 import type {
+  CreateInstructionRequest,
+  DeliveryInstruction,
+  InitiateReturnRequest,
+  RescheduleRequest,
+  RescheduleWriteRequest,
+  ShipmentReturn,
   ShipmentDetails,
+  ShipmentStatusHistory,
   ShipmentSummary,
   ShipmentWriteRequest,
+  UpdateInstructionRequest,
 } from '../types/shipment';
 
-async function parseShipmentResponse<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    throw new AuthApiError(await parseErrorResponse(response));
-  }
-
-  return (await response.json()) as T;
+function mutationHeaders(): HeadersInit {
+  return {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': crypto.randomUUID(),
+  };
 }
 
 export async function getMyShipments(page: number, pageSize: number): Promise<ShipmentSummary[]> {
@@ -20,12 +28,84 @@ export async function getMyShipments(page: number, pageSize: number): Promise<Sh
   });
   const response = await fetchWithAuth(`/api/shipments?${query.toString()}`);
 
-  return parseShipmentResponse<ShipmentSummary[]>(response);
+  return parseApiResponse<ShipmentSummary[]>(response);
 }
 
 export async function getShipment(id: string): Promise<ShipmentDetails> {
   const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}`);
-  return parseShipmentResponse<ShipmentDetails>(response);
+  return parseApiResponse<ShipmentDetails>(response);
+}
+
+export async function getShipmentHistory(id: string): Promise<ShipmentStatusHistory[]> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/history`);
+  return parseApiResponse<ShipmentStatusHistory[]>(response);
+}
+
+export async function getShipmentInstructions(id: string): Promise<DeliveryInstruction[]> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/instructions`);
+  return parseApiResponse<DeliveryInstruction[]>(response);
+}
+
+export async function createShipmentInstruction(
+  id: string,
+  payload: CreateInstructionRequest,
+): Promise<DeliveryInstruction> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/instructions`, {
+    method: 'POST',
+    headers: mutationHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<DeliveryInstruction>(response);
+}
+
+export async function updateShipmentInstruction(
+  shipmentId: string,
+  instructionId: string,
+  payload: UpdateInstructionRequest,
+): Promise<DeliveryInstruction> {
+  const response = await fetchWithAuth(
+    `/api/shipments/${encodeURIComponent(shipmentId)}/instructions/${encodeURIComponent(instructionId)}`,
+    {
+      method: 'PUT',
+      headers: mutationHeaders(),
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseApiResponse<DeliveryInstruction>(response);
+}
+
+export async function getShipmentReschedules(id: string): Promise<RescheduleRequest[]> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/reschedules`);
+  return parseApiResponse<RescheduleRequest[]>(response);
+}
+
+export async function requestShipmentReschedule(
+  id: string,
+  payload: RescheduleWriteRequest,
+): Promise<RescheduleRequest> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/reschedules`, {
+    method: 'POST',
+    headers: mutationHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<RescheduleRequest>(response);
+}
+
+export async function getShipmentReturns(id: string): Promise<ShipmentReturn[]> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/returns`);
+  return parseApiResponse<ShipmentReturn[]>(response);
+}
+
+export async function initiateShipmentReturn(
+  id: string,
+  payload: InitiateReturnRequest,
+): Promise<ShipmentReturn> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(id)}/returns`, {
+    method: 'POST',
+    headers: mutationHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<ShipmentReturn>(response);
 }
 
 export async function createShipment(payload: ShipmentWriteRequest): Promise<ShipmentDetails> {
@@ -34,7 +114,7 @@ export async function createShipment(payload: ShipmentWriteRequest): Promise<Shi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return parseShipmentResponse<ShipmentDetails>(response);
+  return parseApiResponse<ShipmentDetails>(response);
 }
 
 export async function updateShipment(
@@ -46,5 +126,5 @@ export async function updateShipment(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return parseShipmentResponse<ShipmentDetails>(response);
+  return parseApiResponse<ShipmentDetails>(response);
 }
