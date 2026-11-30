@@ -1,17 +1,23 @@
 import { defineConfig } from 'vite';
 import plugin from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath, URL } from 'node:url';
 
-// https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [plugin()],
-    server: {
-        port: 55434,
-        proxy: {
-            '/api': {
-                target: process.env.VITE_IDENTITY_API_URL || 'http://localhost:5000',
-                changeOrigin: true,
-                secure: false,
-            },
-        },
+  plugins: [plugin(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+  },
+  server: {
+    port: 55434,
+    proxy: {
+      '/api': {
+        target: process.env.VITE_IDENTITY_API_URL || 'http://localhost:5000',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 });

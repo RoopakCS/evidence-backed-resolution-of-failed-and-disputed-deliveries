@@ -1,87 +1,41 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import '../pages/RegisterPage.css';
 
 interface AuthLayoutProps {
   children: ReactNode;
+  heroImage: string;
 }
 
-export function AuthLayout({ children }: AuthLayoutProps) {
-  const { pathname } = useLocation();
-  const isRegister = pathname.toLowerCase().startsWith('/register');
-
+export function AuthLayout({ children, heroImage }: AuthLayoutProps) {
   return (
-    <div className="register-shell">
-      <header className="register-header">
-        <div className="register-header-inner">
-          <div className="brand-lockup">
-            <span className="brand-mark" aria-hidden="true">
-              D
-            </span>
-            <span className="brand-name">Docket</span>
-          </div>
-          <div className="header-actions">
-            <Link to={isRegister ? '/login' : '/register'} className="header-link-btn">
-              {isRegister ? 'Sign in' : 'Create account'}
-            </Link>
-            <span className="portal-badge">Customer portal</span>
-          </div>
+    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[1fr_1fr]">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-xl bg-background px-4 py-3 font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-[3px] focus:ring-ring/20"
+      >
+        Skip to content
+      </a>
+
+      {/* Left: image inside a rounded container, inset from the panel edges */}
+      <aside className="hidden p-5 lg:flex lg:items-stretch xl:p-6">
+        <div className="relative w-full overflow-hidden rounded-xl">
+          <img
+            src={heroImage}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
         </div>
-      </header>
+      </aside>
 
-      <main className="register-main">
-        <section className="register-intro" aria-labelledby="auth-hero-title">
-          <h1 id="auth-hero-title" className="intro-title">
-            Every delivery attempt, backed by proof.
-          </h1>
-          <p className="intro-subtitle">
-            Inspect timestamped attempt logs, verify driver photo and location records, and open
-            disputes tied directly to your shipment.
-          </p>
-
-          <div className="docket-preview" aria-label="Sample delivery evidence docket">
-            <div className="docket-preview-head">
-              <div>
-                <span className="docket-id tabular">Shipment #DKT-4829</span>
-                <p className="docket-route">Austin Hub to 412 Congress Ave</p>
-              </div>
-              <span className="evidence-badge">Evidence logged</span>
-            </div>
-
-            <ol className="route-timeline">
-              <li className="route-step">
-                <span className="route-node" aria-hidden="true" />
-                <div className="route-body">
-                  <div className="route-row">
-                    <span className="route-label">Out for delivery</span>
-                    <span className="route-time tabular">09:14</span>
-                  </div>
-                  <p className="route-meta">Courier #118 departed South Austin depot</p>
-                </div>
-              </li>
-              <li className="route-step is-flagged">
-                <span className="route-node is-accent" aria-hidden="true" />
-                <div className="route-body">
-                  <div className="route-row">
-                    <span className="route-label">Attempt 2 — Gate access required</span>
-                    <span className="route-time tabular">14:22</span>
-                  </div>
-                  <p className="route-meta">
-                    Door photo and GPS coordinates attached · Dispute window open
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </section>
-
-        <section
-          className="register-card"
-          aria-label={isRegister ? 'Customer registration' : 'Customer sign in'}
+      {/* Right: plain form, no card wrapper */}
+      <div className="flex min-h-svh flex-col">
+        <main
+          id="main-content"
+          className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 lg:px-12"
         >
-          {children}
-        </section>
-      </main>
+          <div className="w-full max-w-[480px]">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

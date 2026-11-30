@@ -6,6 +6,8 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import type { LoginResponse } from './types/auth';
+import loginHero from './assets/login-hero.webp';
+import registerHero from './assets/register-hero.webp';
 
 function App() {
   const [session, setSession] = useState<LoginResponse | null>(() => loadAuthSession());
@@ -27,7 +29,7 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout>
+            <AuthLayout heroImage={loginHero}>
               <LoginPage onSuccess={setSession} />
             </AuthLayout>
           )
@@ -39,7 +41,7 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout>
+            <AuthLayout heroImage={registerHero}>
               <RegisterPage onSuccess={setSession} />
             </AuthLayout>
           )
