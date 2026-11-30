@@ -21,7 +21,7 @@ Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
    dotnet run --project ShipmentManagementService --launch-profile http
    ```
 
-The HTTP launch profile listens at `http://localhost:5001`. The sample requests in [ShipmentManagementService.http](ShipmentManagementService.http) use this URL and tokens issued by Identity Service.
+The HTTP launch profile listens at `http://localhost:5001`. The examples below use this base URL and access tokens issued by Identity Service.
 
 ### Configuration
 
@@ -67,33 +67,230 @@ Authorization: Bearer <access-token>
 
 Authenticated access is also checked against shipment ownership and role where applicable; having a valid token alone does not grant access to every shipment.
 
-### Create a shipment
+### Shipment lifecycle and tracking
+
+Create a shipment as a Customer. `expectedDeliveryDate` is required; coordinates and `initialInstructions` are optional.
 
 ```http
-POST /api/shipments
+POST http://localhost:5001/api/shipments
 Authorization: Bearer <customer-access-token>
 Content-Type: application/json
 
 {
+  "customerId": null,
   "recipientName": "Alice Johnson",
   "recipientPhone": "+15550101001",
   "addressLine1": "742 Evergreen Terrace",
+  "addressLine2": "Apt 4B",
   "city": "Springfield",
   "state": "IL",
   "postalCode": "62704",
   "country": "USA",
   "latitude": 39.7817,
   "longitude": -89.6501,
-  "expectedDeliveryDate": "2026-12-05T18:00:00Z"
+  "expectedDeliveryDate": "2026-12-05T18:00:00Z",
+  "initialInstructions": [
+    {
+      "instructionType": "DeliveryLocation",
+      "dropOffPlace": "Front porch",
+      "gateOrAccessCode": "4421#",
+      "floor": "2",
+      "door": "4B",
+      "instructionText": "Leave behind the planter if no one answers.",
+      "photoUrl": "https://example.com/instructions/porch.jpg"
+    }
+  ]
 }
 ```
 
-The API returns the created shipment, including its generated shipment ID and tracking number. Use the tracking number with the public tracking endpoint, or the shipment ID for authenticated operations. Optional create, update, and tracking request properties are shown in the DTOs and sample requests.
+The service responds with `201 Created` and a shipment object containing its generated `id` and `trackingNumber`. Use the shipment ID for authenticated operations and the tracking number for public tracking.
 
-Instruction, reschedule, and return write operations accept an `Idempotency-Key` header so clients can safely retry requests:
+List shipments visible to the caller. Pagination defaults to page 1 with 20 results:
 
 ```http
-Idempotency-Key: client-operation-unique-key
+GET http://localhost:5001/api/shipments?page=1&pageSize=20
+Authorization: Bearer <access-token>
 ```
 
-For full request examples and workflows, see [ShipmentManagementService.http](ShipmentManagementService.http).
+Fetch one shipment by ID:
+
+```http
+GET http://localhost:5001/api/shipments/<shipment-guid>
+Authorization: Bearer <access-token>
+```
+
+Update shipment properties by sending only the fields to change:
+
+```http
+PUT http://localhost:5001/api/shipments/<shipment-guid>
+Authorization: Bearer <customer-access-token>
+Content-Type: application/json
+
+{
+  "recipientPhone": "+15550109999",
+  "addressLine2": "Apt 4C",
+  "expectedDeliveryDate": "2026-12-06T18:00:00Z"
+}
+```
+
+Anyone with the tracking number can retrieve a public, non-PII status summary:
+
+```http
+GET http://localhost:5001/api/shipments/track/<tracking-number>
+```
+
+The response includes tracking number, status, status update time and age, expected delivery date, city, state, country, and status history. It does not expose customer contact details.
+
+An authenticated user can read status history:
+
+```http
+GET http://localhost:5001/api/shipments/<shipment-guid>/history
+Authorization: Bearer <access-token>
+```
+
+Support Agents and Administrators can add a tracking update:
+
+```http
+POST http://localhost:5001/api/shipments/<shipment-guid>/tracking
+Authorization: Bearer <support-or-administrator-access-token>
+Content-Type: application/json
+
+{
+  "status": "InTransit",
+  "note": "Arrived at regional sorting facility.",
+  "location": "Chicago, IL",
+  "occurredAt": "2026-12-02T09:30:00Z"
+}
+```
+
+Valid shipment statuses are `Created`, `Pending`, `InTransit`, `OutForDelivery`, `Delivered`, `DeliveryFailed`, `Rescheduled`, `ReturnInitiated`, `Returned`, and `Cancelled`.
+
+### Delivery instructions
+
+List instructions for a shipment:
+
+```http
+GET http://localhost:5001/api/shipments/<shipment-guid>/instructions
+Authorization: Bearer <access-token>
+```
+
+Create an instruction. Write operations accept an optional `Idempotency-Key` header; reuse the same key and payload when retrying the same operation.
+
+```http
+POST http://localhost:5001/api/shipments/<shipment-guid>/instructions
+Authorization: Bearer <customer-access-token>
+Idempotency-Key: instruction-create-001
+Content-Type: application/json
+
+{
+  "instructionType": "DeliveryLocation",
+  "dropOffPlace": "Mailroom",
+  "gateOrAccessCode": "1234*",
+  "floor": "1",
+  "door": "Mailroom A",
+  "instructionText": "Ring bell #102 on arrival.",
+  "photoUrl": "https://example.com/instructions/mailroom.jpg"
+}
+```
+
+Allowed instruction types are `DeliveryLocation`, `ContactPreference`, `DeliveryTime`, `SpecialHandling`, and `Other`.
+
+Update an instruction:
+
+```http
+PUT http://localhost:5001/api/shipments/<shipment-guid>/instructions/<instruction-guid>
+Authorization: Bearer <customer-access-token>
+Idempotency-Key: instruction-update-001
+Content-Type: application/json
+
+{
+  "dropOffPlace": "Reception desk",
+  "gateOrAccessCode": "9876#",
+  "instructionText": "Hand over to concierge if unavailable."
+}
+```
+
+Instruction responses contain IDs, type, drop-off details, status, and created/updated timestamps.
+
+### Reschedule requests
+
+Customers, Support Agents, and Administrators can request a reschedule:
+
+```http
+POST http://localhost:5001/api/shipments/<shipment-guid>/reschedules
+Authorization: Bearer <customer-access-token>
+Idempotency-Key: reschedule-create-001
+Content-Type: application/json
+
+{
+  "requestedDeliveryDate": "2026-12-10T15:00:00Z",
+  "reason": "Will be away on the original delivery date."
+}
+```
+
+List requests for the shipment:
+
+```http
+GET http://localhost:5001/api/shipments/<shipment-guid>/reschedules
+Authorization: Bearer <access-token>
+```
+
+Support Agents and Administrators process a request with `Approve` or `Reject`:
+
+```http
+POST http://localhost:5001/api/shipments/<shipment-guid>/reschedules/<request-guid>/process
+Authorization: Bearer <support-or-administrator-access-token>
+Idempotency-Key: reschedule-process-001
+Content-Type: application/json
+
+{
+  "decision": "Approve",
+  "reason": "Confirmed with the carrier."
+}
+```
+
+Reschedule responses include request ID, requested date, reason, status, request time, and processing details. Status values are `Pending`, `Approved`, `Rejected`, and `Cancelled`.
+
+### Returns
+
+Initiate a return:
+
+```http
+POST http://localhost:5001/api/shipments/<shipment-guid>/returns
+Authorization: Bearer <customer-access-token>
+Idempotency-Key: return-initiate-001
+Content-Type: application/json
+
+{
+  "returnReason": "No longer needed."
+}
+```
+
+List returns for a shipment:
+
+```http
+GET http://localhost:5001/api/shipments/<shipment-guid>/returns
+Authorization: Bearer <access-token>
+```
+
+Support Agents and Administrators can update the return status:
+
+```http
+PATCH http://localhost:5001/api/shipments/<shipment-guid>/returns/<return-guid>/status
+Authorization: Bearer <support-or-administrator-access-token>
+Content-Type: application/json
+
+{
+  "status": "ReturnedToSender"
+}
+```
+
+Return statuses are `Initiated`, `Approved`, `InTransit`, `ReturnedToSender`, and `Cancelled`. Return responses contain the return and shipment IDs, reason, status, and timestamps.
+
+### Validation and errors
+
+- Protected endpoints return `401 Unauthorized` when the access token is missing or invalid.
+- A valid role does not bypass shipment ownership checks; unauthorized resource access may return `403 Forbidden` or `404 Not Found`.
+- Create and update requests are validated. For example, recipient name, phone, address, city, state, postal code, country, and expected delivery date are required when creating a shipment.
+- Longitude must be between `-180` and `180`; latitude must be between `-90` and `90`.
+- `Idempotency-Key` is optional and is supported on instruction, reschedule, and return writes; use a unique key per operation and reuse it only to retry that same operation.

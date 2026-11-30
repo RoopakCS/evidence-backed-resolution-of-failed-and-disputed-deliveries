@@ -21,7 +21,7 @@ Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
    dotnet run --project IdentityService --launch-profile http
    ```
 
-The HTTP launch profile listens at `http://localhost:5000`. The sample requests in [IdentityService.http](IdentityService.http) use this URL.
+The HTTP launch profile listens at `http://localhost:5000`. The examples below use this base URL.
 
 ### Configuration
 
@@ -63,12 +63,12 @@ Authorization: Bearer <access-token>
 | `PUT` | `/api/drivers/me/availability` | Driver | Update driver availability |
 | `PUT` | `/api/drivers/{driverUserId}/verify` | Administrator | Update a driver's verification status |
 
-### Register and sign in
+### Register and authenticate
 
-Self-registration is limited to `Customer` and `Driver`; privileged roles must be provisioned administratively. For example:
+Self-registration is limited to `Customer` and `Driver`; privileged roles must be provisioned administratively. Registration returns `201 Created` with an access token, refresh token, expiry timestamps, and user profile.
 
 ```http
-POST /api/auth/register
+POST http://localhost:5000/api/auth/register
 Content-Type: application/json
 
 {
@@ -81,8 +81,137 @@ Content-Type: application/json
 }
 ```
 
-Registration returns access and refresh tokens. Login accepts `emailOrPhone`, `email`, or `phoneNumber` together with `password`; the response includes token expiry timestamps and the user profile. Refresh tokens can be exchanged at `/api/auth/refresh` and revoked at `/api/auth/revoke`.
+Sign in with any one of `emailOrPhone`, `email`, or `phoneNumber` and the password:
 
-Driver availability is subject to driver verification. Requests for the authenticated user's profile derive the user ID from the token; the verification endpoint is restricted to Administrators.
+```http
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
 
-For complete request and response examples, including driver profile setup and token revocation, see [IdentityService.http](IdentityService.http).
+{
+  "emailOrPhone": "alice@example.com",
+  "password": "replace-with-a-secure-password"
+}
+```
+
+The login response has the same shape as the registration response:
+
+```json
+{
+  "accessToken": "<access-token>",
+  "accessTokenExpiresAt": "2026-11-30T12:00:00Z",
+  "refreshToken": "<refresh-token>",
+  "refreshTokenExpiresAt": "2026-12-30T11:45:00Z",
+  "user": {
+    "id": "<user-guid>",
+    "firstName": "Alice",
+    "lastName": "Johnson",
+    "email": "alice@example.com",
+    "phoneNumber": "+15550101001",
+    "role": "Customer",
+    "isActive": true,
+    "address": null
+  }
+}
+```
+
+Use the refresh token to obtain a replacement token pair:
+
+```http
+POST http://localhost:5000/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+The refresh response contains `accessToken`, `accessTokenExpiresAt`, `refreshToken`, and `refreshTokenExpiresAt`. Revoke a refresh token to log out that session:
+
+```http
+POST http://localhost:5000/api/auth/revoke
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+Successful revocation returns `204 No Content`.
+
+### User profile
+
+Read the current user's profile:
+
+```http
+GET http://localhost:5000/api/users/me
+Authorization: Bearer <access-token>
+```
+
+Update the current user's profile. All fields except `address` are required in the update request:
+
+```http
+PUT http://localhost:5000/api/users/me
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "firstName": "Alice",
+  "lastName": "Johnson",
+  "phoneNumber": "+15550101001",
+  "address": "742 Evergreen Terrace, Springfield"
+}
+```
+
+Both profile endpoints return a user object containing `id`, `firstName`, `lastName`, `email`, `phoneNumber`, `role`, `isActive`, and `address`. The user ID is read from the access token rather than supplied by the caller.
+
+### Driver profile and verification
+
+Drivers create or update their profile with license and vehicle details:
+
+```http
+PUT http://localhost:5000/api/drivers/me
+Authorization: Bearer <driver-access-token>
+Content-Type: application/json
+
+{
+  "licenseNumber": "DL-2026-998877",
+  "vehicleType": "Van",
+  "vehicleRegistrationNumber": "KA-01-AB-1234"
+}
+```
+
+Read the driver's profile:
+
+```http
+GET http://localhost:5000/api/drivers/me
+Authorization: Bearer <driver-access-token>
+```
+
+The response includes the profile ID, user ID, license and vehicle details, `verificationStatus`, `availabilityStatus`, and timestamps. A profile that has not been created yet returns `404 Not Found`.
+
+Only verified drivers can change their availability:
+
+```http
+PUT http://localhost:5000/api/drivers/me/availability
+Authorization: Bearer <driver-access-token>
+Content-Type: application/json
+
+{
+  "availabilityStatus": "Available"
+}
+```
+
+Allowed availability values are `Available` and `Unavailable`. An Administrator can verify or reject a driver:
+
+```http
+PUT http://localhost:5000/api/drivers/<driver-user-guid>/verify
+Authorization: Bearer <administrator-access-token>
+Content-Type: application/json
+
+{
+  "verificationStatus": "Verified"
+}
+```
+
+Allowed verification values are `Pending`, `Verified`, and `Rejected`. A driver token is required for driver routes; the verification route requires the Administrator role.
