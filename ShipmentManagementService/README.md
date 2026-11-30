@@ -23,6 +23,8 @@ Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
 
 The HTTP launch profile listens at `http://localhost:5001`. The examples below use this base URL and access tokens issued by Identity Service.
 
+The unauthenticated `GET /health` endpoint returns HTTP `200` with `Healthy` when the service process is responding. It is a liveness check and does not probe the database.
+
 ### Configuration
 
 | Setting | Purpose |
@@ -48,6 +50,7 @@ Authorization: Bearer <access-token>
 
 | Method | Route | Access | Purpose |
 |---|---|---|---|
+| `GET` | `/health` | Public | Check that the service process is responding |
 | `GET` | `/api/shipments/track/{trackingNumber}` | Public | Look up limited shipment status by tracking number |
 | `GET` | `/api/shipments?page=1&pageSize=20` | Authenticated | List shipments visible to the caller |
 | `GET` | `/api/shipments/{id}` | Authenticated | Read shipment details |

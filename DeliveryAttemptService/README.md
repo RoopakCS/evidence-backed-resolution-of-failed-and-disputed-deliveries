@@ -1,6 +1,6 @@
 # Delivery Attempt Service API
 
-The Delivery Attempt Service exposes authenticated APIs for driver assignments, delivery attempts, evidence, instruction decisions, and offline synchronization.
+The Delivery Attempt Service exposes APIs for driver assignments, delivery attempts, evidence, instruction decisions, and offline synchronization. Its unauthenticated `GET /health` endpoint is a liveness check: it returns HTTP `200` with `Healthy` when the service process is responding and does not probe the database.
 
 ## Base URL
 
@@ -10,7 +10,7 @@ Use the host and port configured for the service, for example:
 https://localhost:<port>
 ```
 
-All endpoints require a bearer token unless stated otherwise:
+All API endpoints require a bearer token unless stated otherwise. The `/health` endpoint is public.
 
 ```http
 Authorization: Bearer <access-token>
@@ -23,6 +23,7 @@ The token must contain the required role and user ID claims.
 
 | Method | Route | Required role(s) | Purpose |
 |---|---|---|---|
+| `GET` | `/health` | Public | Check that the service process is responding |
 | `POST` | `/api/attempts` | `Driver` | Record a delivery attempt |
 | `GET` | `/api/attempts/{attemptId}` | `Driver`, `SupportAgent`, `Administrator`, `Customer` | Get one delivery attempt |
 | `GET` | `/api/attempts/shipment/{shipmentId}` | `Driver`, `SupportAgent`, `Administrator`, `Customer` | Get attempts for a shipment |

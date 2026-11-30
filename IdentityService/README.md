@@ -23,6 +23,8 @@ Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
 
 The HTTP launch profile listens at `http://localhost:5000`. The examples below use this base URL.
 
+The unauthenticated `GET /health` endpoint returns HTTP `200` with `Healthy` when the service process is responding. It is a liveness check and does not probe the database.
+
 ### Configuration
 
 The service reads the following settings:
@@ -44,7 +46,7 @@ ASP.NET Core environment variables can override configuration, for example `Data
 
 ## API
 
-Except for registration, login, and token refresh, routes require a bearer access token:
+Except for `/health`, registration, login, and token refresh, routes require a bearer access token:
 
 ```http
 Authorization: Bearer <access-token>
@@ -52,6 +54,7 @@ Authorization: Bearer <access-token>
 
 | Method | Route | Access | Purpose |
 |---|---|---|---|
+| `GET` | `/health` | Public | Check that the service process is responding |
 | `POST` | `/api/auth/register` | Anonymous | Register a Customer or Driver account |
 | `POST` | `/api/auth/login` | Anonymous | Authenticate with email or phone and password |
 | `POST` | `/api/auth/refresh` | Anonymous | Exchange a refresh token for new tokens |
