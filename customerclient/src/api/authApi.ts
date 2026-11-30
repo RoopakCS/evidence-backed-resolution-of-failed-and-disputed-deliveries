@@ -251,7 +251,7 @@ export async function fetchWithAuth(path: string, init: RequestInit = {}): Promi
   } catch {
     throw new AuthApiError({
       statusCode: 0,
-      message: 'Unable to reach IdentityService. Ensure the backend is running on http://localhost:5000.',
+      message: 'Unable to reach the API. Ensure the required backend service is running.',
     });
   }
 
