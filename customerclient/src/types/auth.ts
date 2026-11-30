@@ -1,0 +1,35 @@
+export type UserRole = 'Customer' | 'Driver' | 'SupportAgent' | 'Administrator';
+
+export interface RegisterRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+  role: 'Customer';
+}
+
+export interface UserResponse {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  role: UserRole;
+  isActive: boolean;
+  address?: string | null;
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  user: UserResponse;
+}
+
+export interface ApiErrorDetail {
+  message: string;
+  statusCode: number;
+  fieldErrors?: Record<string, string>;
+}
