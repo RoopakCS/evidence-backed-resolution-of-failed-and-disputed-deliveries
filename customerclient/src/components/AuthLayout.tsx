@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import type { LoginResponse } from '../types/auth';
 import '../pages/RegisterPage.css';
 
 interface AuthLayoutProps {
-  session: LoginResponse | null;
-  onSignOut: () => void;
   children: ReactNode;
 }
 
-export function AuthLayout({ session, onSignOut, children }: AuthLayoutProps) {
+export function AuthLayout({ children }: AuthLayoutProps) {
   const { pathname } = useLocation();
   const isRegister = pathname.toLowerCase().startsWith('/register');
 
@@ -24,11 +21,9 @@ export function AuthLayout({ session, onSignOut, children }: AuthLayoutProps) {
             <span className="brand-name">Docket</span>
           </div>
           <div className="header-actions">
-            {!session && (
-              <Link to={isRegister ? '/login' : '/register'} className="header-link-btn">
-                {isRegister ? 'Sign in' : 'Create account'}
-              </Link>
-            )}
+            <Link to={isRegister ? '/login' : '/register'} className="header-link-btn">
+              {isRegister ? 'Sign in' : 'Create account'}
+            </Link>
             <span className="portal-badge">Customer portal</span>
           </div>
         </div>
@@ -84,48 +79,7 @@ export function AuthLayout({ session, onSignOut, children }: AuthLayoutProps) {
           className="register-card"
           aria-label={isRegister ? 'Customer registration' : 'Customer sign in'}
         >
-          {session ? (
-            <div>
-              <span className="success-badge">Account active</span>
-              <h2 className="card-title">Customer account</h2>
-              <p className="card-subtitle">
-                Signed in as {session.user.firstName} {session.user.lastName}
-              </p>
-
-              <div className="profile-summary">
-                <div className="profile-row">
-                  <span className="profile-key">Full name</span>
-                  <span className="profile-val">
-                    {session.user.firstName} {session.user.lastName}
-                  </span>
-                </div>
-                <div className="profile-row">
-                  <span className="profile-key">Email</span>
-                  <span className="profile-val">{session.user.email}</span>
-                </div>
-                <div className="profile-row">
-                  <span className="profile-key">Phone</span>
-                  <span className="profile-val tabular">{session.user.phoneNumber}</span>
-                </div>
-                <div className="profile-row">
-                  <span className="profile-key">Role</span>
-                  <span className="profile-val">{session.user.role}</span>
-                </div>
-                <div className="profile-row">
-                  <span className="profile-key">Session expires</span>
-                  <span className="profile-val tabular">
-                    {new Date(session.accessTokenExpiresAt).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              <button type="button" className="btn-outlined" onClick={onSignOut}>
-                Sign out
-              </button>
-            </div>
-          ) : (
-            children
-          )}
+          {children}
         </section>
       </main>
     </div>
