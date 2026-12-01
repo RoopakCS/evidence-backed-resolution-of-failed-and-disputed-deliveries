@@ -251,7 +251,7 @@ export async function fetchWithAuth(path: string, init: RequestInit = {}): Promi
   } catch {
     throw new AuthApiError({
       statusCode: 0,
-      message: 'Unable to reach IdentityService. Ensure the backend is running on http://localhost:5000.',
+      message: 'Unable to reach the API. Ensure the required backend service is running.',
     });
   }
 
@@ -264,6 +264,20 @@ export async function fetchWithAuth(path: string, init: RequestInit = {}): Promi
   }
 
   return response;
+}
+
+export async function fetchPublic(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  } catch {
+    throw new AuthApiError({
+      statusCode: 0,
+      message: 'Unable to reach the tracking service. Please try again.',
+    });
+  }
 }
 
 export function updateStoredUser(user: UserResponse): void {

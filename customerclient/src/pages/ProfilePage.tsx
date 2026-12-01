@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, LogOut, UserRound } from 'lucide-react';
+import { ArrowUpRight, Check, UserRound } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
 import { getMyProfile, updateMyProfile } from '../api/userApi';
 import { Alert } from '../components/ui/alert';
@@ -15,6 +14,7 @@ import {
 } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { PortalHeader } from '../components/PortalHeader';
 import { Textarea } from '../components/ui/textarea';
 import type { LoginResponse } from '../types/auth';
 
@@ -73,7 +73,6 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -160,15 +159,6 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
     }
   };
 
-  const handleSignOutClick = async () => {
-    setIsSigningOut(true);
-    try {
-      await onSignOut();
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
-
   const fullName = `${session.user.firstName} ${session.user.lastName}`.trim();
 
   return (
@@ -179,30 +169,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
       >
         Skip to content
       </a>
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/profile" className="flex items-center gap-3 text-foreground no-underline">
-            <span className="grid size-10 place-items-center rounded-xl bg-docket-accent font-display text-lg font-bold text-white">
-              D
-            </span>
-            <span className="font-display text-xl font-bold tracking-tight">Docket</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <Badge variant="muted" className="hidden sm:inline-flex">
-              Customer portal
-            </Badge>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSignOutClick}
-              disabled={isSigningOut}
-            >
-              <LogOut aria-hidden="true" />
-              {isSigningOut ? 'Signing out' : 'Sign out'}
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PortalHeader session={session} activePage="profile" onSignOut={onSignOut} />
 
       <main
         id="main-content"
