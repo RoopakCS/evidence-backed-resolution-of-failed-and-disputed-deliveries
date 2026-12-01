@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border bg-card text-card-foreground shadow-[0_4px_24px_rgba(0,0,0,0.03)]',
+        'rounded-xl border border-border bg-card text-card-foreground shadow-card',
         className,
       )}
       {...props}
@@ -20,7 +20,7 @@ export function CardHeader({ className, ...props }: React.ComponentProps<'div'>)
 export function CardTitle({ className, ...props }: React.ComponentProps<'h2'>) {
   return (
     <h2
-      className={cn('font-display text-2xl font-bold leading-tight tracking-[-0.03em]', className)}
+      className={cn('font-heading text-base font-semibold leading-snug tracking-tight', className)}
       {...props}
     />
   );

@@ -1,0 +1,195 @@
+@theme inline {
+  --spacing-xs: var(--space-xs);
+  --spacing-sm: var(--space-sm);
+  --spacing-md: var(--space-md);
+  --spacing-lg: var(--space-lg);
+  --spacing-xl: var(--space-xl);
+  --spacing-2xl: var(--space-2xl);
+  --font-sans: var(--font-product);
+  --font-heading: var(--font-brand);
+  --font-display: var(--font-brand);
+  --color-page-background: var(--page-background);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-status-success: var(--success);
+  --color-status-success-dark: var(--success-foreground);
+  --color-status-success-subtle: var(--success-subtle);
+  --color-positive: var(--success);
+  --color-positive-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-docket-accent: var(--docket-accent);
+  --color-docket-active: var(--docket-active);
+  --color-docket-silver: var(--docket-silver);
+  --color-docket-muted: var(--docket-muted);
+  --color-docket-muted-tint: var(--docket-muted-tint);
+  --color-docket-panel: var(--docket-panel);
+  --color-docket-surface-hover: var(--docket-surface-hover);
+  --color-docket-subtle-hover: var(--docket-subtle-hover);
+  --color-docket-green-tint: var(--success-subtle);
+  --radius-sm: calc(var(--radius) - 0.25rem);
+  --radius-md: calc(var(--radius) - 0.125rem);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+  --radius-2xl: calc(var(--radius) + 0.5rem);
+  --shadow-card: var(--elevation-card);
+}
+
+:root {
+  color-scheme: light;
+  --page-background: #f7f8fb;
+  --background: #ffffff;
+  --foreground: #101114;
+  --card: #ffffff;
+  --card-foreground: #101114;
+  --popover: #ffffff;
+  --popover-foreground: #101114;
+  --primary: #5741d8;
+  --primary-hover: #5b1ecf;
+  --primary-foreground: #ffffff;
+  --secondary: #f0edff;
+  --secondary-foreground: #4024c2;
+  --muted: #f7f7f9;
+  --muted-foreground: #686b82;
+  --accent: #f0edff;
+  --accent-foreground: #4024c2;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+  --border: #dedee5;
+  --input: #dedee5;
+  --ring: #5741d8;
+  --success: #149e61;
+  --success-foreground: #026b3f;
+  --success-subtle: rgba(20, 158, 97, 0.16);
+  --warning: #a45b08;
+  --warning-foreground: #794200;
+  --warning-subtle: #fff5e4;
+  --info: #3566bd;
+  --info-foreground: #244b91;
+  --info-subtle: #edf3ff;
+  --chart-1: #5741d8;
+  --chart-2: #149e61;
+  --chart-3: #686b82;
+  --chart-4: #7132f5;
+  --chart-5: #ba1a1a;
+  --sidebar: #fbf8ff;
+  --sidebar-foreground: #101114;
+  --sidebar-primary: #5741d8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0edff;
+  --sidebar-accent-foreground: #4024c2;
+  --sidebar-border: #dedee5;
+  --sidebar-ring: #5741d8;
+  --docket-accent: #5741d8;
+  --docket-active: #5b1ecf;
+  --docket-silver: #9497a9;
+  --docket-muted: #484b5e;
+  --docket-muted-tint: rgba(104, 107, 130, 0.12);
+  --docket-panel: #fbf8ff;
+  --docket-surface-hover: #ececf1;
+  --docket-subtle-hover: #e9e3ff;
+  --danger-bg: rgba(186, 26, 26, 0.08);
+  --danger-border: rgba(186, 26, 26, 0.28);
+  --docket-danger-bg: var(--danger-bg);
+  --docket-danger-border: var(--danger-border);
+  --docket-green-bg: var(--success-subtle);
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --font-brand: "Manrope", "Manrope Variable", "Segoe UI", sans-serif;
+  --font-product: "Hanken Grotesk", "Hanken Grotesk Variable", "Segoe UI", sans-serif;
+  --radius: 0.75rem;
+  --elevation-card: 0 3px 14px rgb(16 17 20 / 3%);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    background: var(--page-background);
+    color: var(--foreground);
+    font-family: var(--font-product);
+    font-size: 16px;
+    line-height: 1.5;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+::selection {
+  color: var(--secondary-foreground);
+  background: #e4dfff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

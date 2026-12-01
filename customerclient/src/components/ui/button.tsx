@@ -4,21 +4,21 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:pointer-events-none disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-docket-accent active:bg-docket-active',
+        default: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-docket-active',
         outline:
-          'border border-docket-accent bg-card text-docket-accent shadow-[0_1px_4px_rgba(16,24,40,0.04)] hover:bg-secondary',
-        secondary: 'bg-muted text-foreground hover:bg-docket-surface-hover',
+          'border border-border bg-background text-foreground hover:bg-muted',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
         subtle: 'bg-secondary text-secondary-foreground hover:bg-docket-subtle-hover',
         ghost: 'text-foreground hover:bg-muted',
       },
       size: {
-        default: 'px-4 py-2.5',
-        sm: 'min-h-9 rounded-lg px-3',
-        icon: 'size-11 min-h-11 shrink-0 p-0',
+        default: 'h-11 px-4',
+        sm: 'h-9 px-3',
+        icon: 'size-11 shrink-0 p-0',
       },
     },
     defaultVariants: {
