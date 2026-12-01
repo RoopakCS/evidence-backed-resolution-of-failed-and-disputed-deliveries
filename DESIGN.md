@@ -4,6 +4,8 @@ This is the canonical visual source of truth for the customer, driver, and admin
 
 The implementation tokens live in [`design-system/tokens.css`](design-system/tokens.css). Each client imports that file. Update the shared tokens there rather than redefining global values in a client stylesheet.
 
+All clients use the shadcn Nova visual style. The customer client uses `radix-nova`; the driver and admin clients use `base-nova` to match their existing primitive libraries.
+
 ## Product and visual direction
 
 Docket helps people manage shipments and resolve failed or disputed deliveries with clear, trustworthy evidence. The interface should feel dependable, calm, and operationally clear. Prioritize readable shipment details, explicit status, visible next steps, and evidence that can be reviewed without ambiguity.
@@ -29,7 +31,7 @@ Avoid unrelated finance or crypto terminology, decorative gradients, excessive s
 
 Use Manrope for headings and Hanken Grotesk for interface text. The base radius is 12px; use 12px for standard controls and 16px for cards. Use the shared card elevation token and 8px spacing rhythm, with 4px increments only for compact details. Standard buttons should be at least 44px tall; compact sizes are reserved for genuinely dense data controls.
 
-Use semantic Tailwind utilities such as `bg-background`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `border-border`, and `ring-ring`, or the corresponding CSS variables. Use the `xs`–`2xl` spacing utilities for the shared spacing scale. Do not copy token hex values into component styles.
+Use semantic Tailwind utilities such as `bg-background`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `border-border`, and `ring-ring`, or the corresponding CSS variables. Use the `docket-xs`–`docket-2xl` spacing utilities (for example, `gap-docket-md`) for the shared spacing scale; keep Tailwind's `max-w-*` utilities for container widths. Do not copy token hex values into component styles.
 
 ## Interaction and accessibility
 

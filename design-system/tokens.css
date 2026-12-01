@@ -1,10 +1,10 @@
 @theme inline {
-  --spacing-xs: var(--space-xs);
-  --spacing-sm: var(--space-sm);
-  --spacing-md: var(--space-md);
-  --spacing-lg: var(--space-lg);
-  --spacing-xl: var(--space-xl);
-  --spacing-2xl: var(--space-2xl);
+  --spacing-docket-xs: var(--space-xs);
+  --spacing-docket-sm: var(--space-sm);
+  --spacing-docket-md: var(--space-md);
+  --spacing-docket-lg: var(--space-lg);
+  --spacing-docket-xl: var(--space-xl);
+  --spacing-docket-2xl: var(--space-2xl);
   --font-sans: var(--font-product);
   --font-heading: var(--font-brand);
   --font-display: var(--font-brand);
