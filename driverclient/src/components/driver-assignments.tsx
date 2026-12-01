@@ -19,6 +19,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '@/components/ui/alert'
+import { DeliveryAttemptPanel } from '@/components/delivery-attempt-panel'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -56,6 +57,7 @@ interface DriverAssignmentsProps {
   isLoading: boolean
   onLogout: () => void
   onRefresh: () => void
+  onSessionExpired: () => void
 }
 
 function isDelivered(assignment: DriverAssignment): boolean {
@@ -188,9 +190,13 @@ function AssignmentCard({
 function AssignmentDetails({
   assignment,
   onBack,
+  onAttemptRecorded,
+  onSessionExpired,
 }: {
   assignment: DriverAssignment
   onBack: () => void
+  onAttemptRecorded: () => void
+  onSessionExpired: () => void
 }) {
   const address = getAddress(assignment)
 
@@ -294,6 +300,13 @@ function AssignmentDetails({
             </p>
           )}
         </section>
+
+        <DeliveryAttemptPanel
+          shipmentId={assignment.shipmentId}
+          deliveryState={assignment.deliveryState}
+          onAttemptRecorded={onAttemptRecorded}
+          onSessionExpired={onSessionExpired}
+        />
       </CardContent>
     </Card>
   )
@@ -328,6 +341,7 @@ export function DriverAssignments({
   isLoading,
   onLogout,
   onRefresh,
+  onSessionExpired,
 }: DriverAssignmentsProps) {
   const [filter, setFilter] = useState<AssignmentFilter>('all')
   const [query, setQuery] = useState('')
@@ -374,6 +388,11 @@ export function DriverAssignments({
     ) {
       setFilter(nextFilter)
     }
+  }
+
+  function handleAttemptRecorded() {
+    setFilter('all')
+    onRefresh()
   }
 
   return (
@@ -598,8 +617,11 @@ export function DriverAssignments({
           >
             {selectedAssignment ? (
               <AssignmentDetails
+                key={selectedAssignment.shipmentId}
                 assignment={selectedAssignment}
                 onBack={() => setMobileDetailOpen(false)}
+                onAttemptRecorded={handleAttemptRecorded}
+                onSessionExpired={onSessionExpired}
               />
             ) : isLoading ? (
               <Card>

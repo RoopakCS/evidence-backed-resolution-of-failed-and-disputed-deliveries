@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   clearDriverSession,
   DriverApiError,
@@ -19,6 +19,14 @@ function App() {
   const [loginNotice, setLoginNotice] = useState<string | null>(null)
   const [refreshVersion, setRefreshVersion] = useState(0)
 
+  const handleSessionExpired = useCallback(() => {
+    clearDriverSession()
+    setSession(null)
+    setAssignments([])
+    setIsLoading(false)
+    setLoginNotice('Your session expired. Sign in again to continue.')
+  }, [])
+
   useEffect(() => {
     if (!session) return
 
@@ -35,9 +43,7 @@ function App() {
           (error instanceof DriverApiError && error.statusCode === 401) ||
           !loadDriverSession()
         ) {
-          clearDriverSession()
-          setSession(null)
-          setLoginNotice('Your session expired. Sign in again to continue.')
+          handleSessionExpired()
           return
         }
 
@@ -54,7 +60,7 @@ function App() {
       })
 
     return () => controller.abort()
-  }, [session, refreshVersion])
+  }, [handleSessionExpired, session, refreshVersion])
 
   function handleLogin(nextSession: DriverSession) {
     setSession(nextSession)
@@ -100,6 +106,7 @@ function App() {
       isLoading={isLoading}
       onLogout={handleLogout}
       onRefresh={handleRefresh}
+      onSessionExpired={handleSessionExpired}
     />
   )
 }
