@@ -6,7 +6,7 @@ Identity Service handles account registration and login, issues and refreshes ac
 
 Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
 
-1. Configure the `Database` and `Jwt` settings in `appsettings.Development.json` or with environment variables. Keep secret values out of source control.
+1. Configure the `Database` settings in `appsettings.Development.json` or with environment variables. Configure `Jwt` settings when running the API. Keep secret values out of source control.
 2. Start the Identity database from the repository root if using Docker Compose:
 
    ```sh
@@ -24,6 +24,16 @@ Prerequisites: .NET 10 SDK and a MySQL 8.4 database.
 The HTTP launch profile listens at `http://localhost:5000`. The examples below use this base URL.
 
 The unauthenticated `GET /health` endpoint returns HTTP `200` with `Healthy` when the service process is responding. It is a liveness check and does not probe the database.
+
+### Bootstrap the first Administrator
+
+Self-registration cannot create privileged roles. For a local Development database with no existing Administrator, run:
+
+```sh
+dotnet run --project IdentityService --launch-profile http -- --bootstrap-admin
+```
+
+The command prompts for the account details and reads the password without echoing it. It stores a BCrypt password hash, refuses to run outside Development, and exits without changes if an Administrator already exists. Configure all `Database` settings and apply the IdentityService migrations first. Never pass passwords as command-line arguments or add them to configuration files.
 
 ### Configuration
 

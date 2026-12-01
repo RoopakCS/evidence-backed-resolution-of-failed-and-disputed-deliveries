@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Docket.Security.Extensions;
 using DotNetEnv;
+using IdentityService.Bootstrap;
 using IdentityService.Configuration;
 using IdentityService.Data;
 using IdentityService.Middleware;
@@ -13,7 +14,18 @@ using MySqlConnector;
 
 Env.Load();
 
-var builder = WebApplication.CreateBuilder(args);
+const string bootstrapAdminArgument = "--bootstrap-admin";
+var bootstrapAdmin = args.Contains(
+    bootstrapAdminArgument,
+    StringComparer.OrdinalIgnoreCase);
+var builderArguments = args
+    .Where(argument => !string.Equals(
+        argument,
+        bootstrapAdminArgument,
+        StringComparison.OrdinalIgnoreCase))
+    .ToArray();
+
+var builder = WebApplication.CreateBuilder(builderArguments);
 
 builder.Services.AddHealthChecks();
 
@@ -40,16 +52,33 @@ builder.Services.AddControllers()
     });
 
 // ── Configuration & Security ─────────────────────────────────────────────────
-builder.Services.Configure<JwtSettings>(
-    builder.Configuration.GetSection(JwtSettings.SectionName));
+if (!bootstrapAdmin)
+{
+    builder.Services.Configure<JwtSettings>(
+        builder.Configuration.GetSection(JwtSettings.SectionName));
 
-builder.Services.AddDocketSecurity(builder.Configuration);
+    builder.Services.AddDocketSecurity(builder.Configuration);
+}
 
 // ── Database ─────────────────────────────────────────────────────────────────
 var dbSettings = builder.Configuration
     .GetSection(DatabaseSettings.SectionName)
     .Get<DatabaseSettings>()
     ?? throw new InvalidOperationException("Database configuration is missing.");
+
+if (
+    bootstrapAdmin &&
+    (
+        string.IsNullOrWhiteSpace(dbSettings.Host) ||
+        dbSettings.Port <= 0 ||
+        string.IsNullOrWhiteSpace(dbSettings.Name) ||
+        string.IsNullOrWhiteSpace(dbSettings.Username) ||
+        string.IsNullOrWhiteSpace(dbSettings.Password)
+    ))
+{
+    throw new InvalidOperationException(
+        "Database configuration is incomplete. Set the Development Database:Host, Port, Name, Username, and Password before bootstrapping.");
+}
 
 var connectionString = new MySqlConnectionStringBuilder
 {
@@ -77,6 +106,18 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IDriverService, DriverService>();
 
 var app = builder.Build();
+
+if (bootstrapAdmin)
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "The administrator bootstrap command is available only in the Development environment.");
+    }
+
+    await AdminBootstrapCommand.RunAsync(app.Services);
+    return;
+}
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────
 app.UseMiddleware<ExceptionHandlingMiddleware>();

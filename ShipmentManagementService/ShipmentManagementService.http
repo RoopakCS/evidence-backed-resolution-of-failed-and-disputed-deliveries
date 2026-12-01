@@ -1,7 +1,8 @@
 @baseUrl = http://localhost:5001
 
 ### Paste JWTs from IdentityService (/api/auth/login) below
-@customerAccessToken = REPLACE_WITH_CUSTOMER_ACCESS_TOKEN
+@customerAccessToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMzVmODQwYy1jYjk4LTQzZjItYjJhZC0wNGEwMjNjNzA3ZmQiLCJlbWFpbCI6InJvb3Bha0BnbWFpbC5jb20iLCJyb2xlIjoiQ3VzdG9tZXIiLCJqdGkiOiJkNjNjYzViNi1mYTE0LTRhMmMtOGM1ZS01NDYxMmE1MzVmN2IiLCJpYXQiOjE3OTYwNjk2MDYsIm5iZiI6MTc5NjA2OTYwNiwiZXhwIjoxNzk2MDcwNTA2LCJpc3MiOiJkb2NrZXQtaWRlbnRpdHkiLCJhdWQiOiJkb2NrZXQtc2VydmljZXMifQ.ulnhgm8be2N-o2d5oKa28O1mvs_XTjw0G9-T2HrO7zM
+
 @staffAccessToken = REPLACE_WITH_SUPPORT_OR_ADMIN_ACCESS_TOKEN
 
 ### Paste IDs returned from 1.1 (Create Shipment) and subsequent calls
@@ -32,7 +33,7 @@ Content-Type: application/json
   "country": "USA",
   "latitude": 39.7817,
   "longitude": -89.6501,
-  "expectedDeliveryDate": "2026-12-05T18:00:00Z",
+  "expectedDeliveryDate": "2026-11-30T18:00:00Z",
   "initialInstructions": [
     {
       "instructionType": "DeliveryLocation",

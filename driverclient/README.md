@@ -1,75 +1,46 @@
-# React + TypeScript + Vite
+# Docket Driver
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The Docket Driver client lets drivers sign in, review today's assigned deliveries, record Delivered or Failed attempts, and upload delivery evidence. Driver disputes are intentionally handled outside this client.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Prerequisites: Node.js and npm, plus the IdentityService and DeliveryAttemptService configured for local development.
 
-## React Compiler
+1. From the repository root, start the services in separate terminals:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   ```sh
+   dotnet run --project IdentityService --launch-profile http
+   dotnet run --project DeliveryAttemptService --launch-profile http
+   ```
 
-## Expanding the ESLint configuration
+   The Vite development proxy expects IdentityService on port `5000` and DeliveryAttemptService on port `5002`.
+2. In another terminal, install dependencies and start the client:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+   ```sh
+   cd driverclient
+   npm ci
+   npm run dev
+   ```
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+3. Sign in with an active Driver account. The driver must have assignments scheduled for the current UTC date to see deliveries.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+The development server listens on port `55478`. Vite proxies `/identity` and `/delivery` to the local services, so browser requests remain same-origin. For a different deployment, set `VITE_IDENTITY_API_BASE_URL` and `VITE_DELIVERY_API_BASE_URL` to the respective service base URLs.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Driver workflow
 
-```
+- View and filter assigned deliveries, then open a stop for its recipient and address details.
+- Record a Delivered or Failed attempt. Failed attempts require a reason.
+- Review attempt history and upload evidence using the backend's signed-upload flow.
+- Sign out to clear the local session and request refresh-token revocation.
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The client currently requires network access to load assignments, submit attempts, and upload evidence; it does not yet queue work for offline synchronization.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Checks
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Run these from `driverclient`:
 
+```sh
+npm run test
+npm run lint
+npm run build
 ```
