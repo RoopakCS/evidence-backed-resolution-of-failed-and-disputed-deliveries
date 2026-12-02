@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getAvailableEvidence } from '../src/lib/evidence.ts';
 import { consumeChatSseStream, sendChatMessage } from '../src/api/chatApi.ts';
 import { clearAuthSession, saveAuthSession } from '../src/api/authApi.ts';
 import { chooseChatActivity, pickStatusMessage } from '../src/lib/chatActivity.ts';
@@ -14,6 +15,31 @@ const evidence = {
   evidenceId: '33333333-3333-3333-3333-333333333333', attemptId: user.id,
   mediaType: 'image/jpeg', url: 'https://res.cloudinary.com/docket/image/upload/proof.jpg?signature=temporary',
 };
+
+test('shipment evidence lists only confirmed image links that the browser can load', async () => {
+  const previous = globalThis.Image;
+  const requested = [];
+  globalThis.Image = class {
+    naturalWidth = 640;
+    set src(value) {
+      requested.push(value);
+      queueMicrotask(() => value.includes('missing') ? this.onerror?.() : this.onload?.());
+    }
+  };
+  try {
+    const available = { ...evidence, contentHash: 'a'.repeat(64), downloadUrl: evidence.url };
+    const result = await getAvailableEvidence([
+      available,
+      { ...available, evidenceId: 'missing', downloadUrl: 'https://res.cloudinary.com/missing' },
+      { ...available, downloadUrl: null },
+      { ...available, contentHash: '' },
+      { ...available, mediaType: 'application/pdf' },
+      { ...available, downloadUrl: 'https://untrusted.invalid/image' },
+    ]);
+    assert.deepEqual(result, [available]);
+    assert.equal(requested.length, 2);
+  } finally { globalThis.Image = previous; }
+});
 
 test('optional evidence attachments accept multiple images and reject unsafe or malformed records', () => {
   assert.ok(isChatMessage(assistant));

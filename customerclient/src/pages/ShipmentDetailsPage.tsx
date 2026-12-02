@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, Clock3, MapPin, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { getAttemptEvidence, getShipmentAttempts } from '../api/deliveryAttemptApi';
+import { getAvailableEvidence } from '../lib/evidence';
+import { ImageGallery } from '../components/chat/ImageGallery';
 import { AuthApiError } from '../api/authApi';
 import {
   createShipmentInstruction,
@@ -160,11 +162,12 @@ async function getAttemptsWithEvidence(shipmentId: string): Promise<AttemptWithE
       if (attempt.evidence.length === 0) return attempt;
 
       try {
-        const evidence = await getAttemptEvidence(attempt.attemptId);
+        const evidence = await getAvailableEvidence(await getAttemptEvidence(attempt.attemptId));
         return { ...attempt, evidence };
       } catch (error) {
         return {
           ...attempt,
+          evidence: [],
           evidenceLoadError: apiErrorMessage(error, 'Evidence links could not be loaded.'),
         };
       }
@@ -191,13 +194,13 @@ function EvidenceList({
   error?: string;
 }) {
   if (evidence.length === 0 && !error) {
-    return <p className="text-sm text-muted-foreground">No evidence was attached to this attempt.</p>;
+    return <p className="text-sm text-muted-foreground">No verified images are currently available for this attempt.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {evidence.map((item) => (
+      {evidence.map((item, index) => (
         <div
           key={item.evidenceId}
           className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
@@ -208,15 +211,11 @@ function EvidenceList({
               {item.mediaType} · Added {formatDateTime(item.uploadedAt)}
             </p>
           </div>
-          {getSafeExternalUrl(item.downloadUrl) ? (
-            <Button asChild variant="outline" size="sm">
-              <a href={getSafeExternalUrl(item.downloadUrl) ?? undefined} target="_blank" rel="noopener noreferrer">
-                Open evidence
-              </a>
-            </Button>
-          ) : (
-            <span className="text-sm text-muted-foreground">File unavailable</span>
-          )}
+          <ImageGallery
+            images={evidence.map(image => ({ evidenceId: image.evidenceId, attemptId: image.attemptId, mediaType: image.mediaType, url: image.downloadUrl! }))}
+            initialIndex={index}
+            trigger={<Button type="button" variant="outline" size="sm">Open evidence</Button>}
+          />
         </div>
       ))}
     </div>

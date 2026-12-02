@@ -1,13 +1,12 @@
-import { useState } from 'react';
-import { ImageOff, Sparkles } from 'lucide-react';
+import { ImageGallery } from './ImageGallery';
+import { Sparkles } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Avatar, AvatarFallback } from '../ui/avatar';
-import { Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from '../ui/attachment';
 import { Bubble, BubbleContent } from '../ui/bubble';
-import { Message, MessageAvatar, MessageContent, MessageHeader } from '../ui/message';
-import type { ChatMessage, EvidenceAttachment } from '../../types/chat';
+import { Message, MessageContent } from '../ui/message';
 import { cn } from '../../lib/utils';
+import type { ChatMessage } from '../../types/chat';
 
 export function DocketAvatar() {
   return (
@@ -17,43 +16,12 @@ export function DocketAvatar() {
   );
 }
 
-function EvidenceImage({ attachment, index }: { attachment: EvidenceAttachment; index: number }) {
-  const [failed, setFailed] = useState(false);
-
-  return (
-    <Attachment orientation="vertical" state={failed ? 'error' : 'done'} className="w-full has-data-[slot=attachment-content]:w-full">
-      <AttachmentMedia variant={failed ? 'icon' : 'image'} className="aspect-auto h-56 w-full sm:h-64">
-        {failed ? <ImageOff aria-hidden="true" /> : (
-          <img
-            src={attachment.url}
-            alt={`Delivery evidence photo ${index + 1} for this delivery attempt`}
-            className="block h-full w-full max-w-full object-contain"
-            style={{ objectFit: 'contain', maxWidth: '100%' }}
-            referrerPolicy="no-referrer"
-            onError={() => setFailed(true)}
-          />
-        )}
-      </AttachmentMedia>
-      <AttachmentContent className="w-full">
-        <AttachmentTitle>Delivery evidence {index + 1}</AttachmentTitle>
-        {failed && (
-          <AttachmentDescription role="status" className="whitespace-normal">
-            This image could not load. Its link may have expired. Ask for the delivery evidence again.
-          </AttachmentDescription>
-        )}
-      </AttachmentContent>
-    </Attachment>
-  );
-}
-
 export function ChatMessageView({ message }: { message: ChatMessage }) {
   const isUser = message.sender === 0;
 
   return (
     <Message align={isUser ? 'end' : 'start'}>
-      {!isUser && <MessageAvatar className="self-start"><DocketAvatar /></MessageAvatar>}
       <MessageContent>
-        <MessageHeader>{isUser ? 'You' : 'Docket AI'}</MessageHeader>
         <Bubble
           variant={isUser ? 'secondary' : 'muted'}
           align={isUser ? 'end' : 'start'}
@@ -81,11 +49,7 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
           </BubbleContent>
         </Bubble>
         {message.sender === 1 && !!message.attachments?.length && (
-          <div aria-label="Delivery evidence images" className="grid w-full min-w-0 grid-cols-1 gap-docket-sm sm:grid-cols-2">
-            {message.attachments.map((attachment, index) => (
-              <EvidenceImage key={`${attachment.evidenceId}:${attachment.url}`} attachment={attachment} index={index} />
-            ))}
-          </div>
+          <ImageGallery images={message.attachments} />
         )}
         {message.citations.length > 0 && (
           <ul aria-label="Sources" className="flex min-w-0 max-w-full flex-col gap-docket-xs text-xs wrap-anywhere text-muted-foreground">

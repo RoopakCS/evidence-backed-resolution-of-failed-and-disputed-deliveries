@@ -23,10 +23,13 @@ After successful nonempty attempt-history retrieval, ChatService automatically
 executes the evidence tool through ToolExecutor, including status events and the
 existing per-turn cache. The model receives metadata and counts, never image URLs.
 The request-local tool instance holds URLs only until the response is returned.
-Message persistence remains text-only; history responses have empty attachments.
-No temporary signed URLs or attachment metadata are stored in the database.
+`Messages.EvidenceReferencesJson` stores only EvidenceId/AttemptId pairs. Both history
+paths refresh URLs through the existing tool with the current caller's JWT, once per
+distinct attempt per page, then match exact saved IDs back to their original messages.
+No temporary signed URLs are stored in the database or included in the model context.
+Access-denied, missing or unavailable evidence is omitted while message text survives.
 
-## Frontend contract (not implemented in this folder)
+## Frontend contract
 
 Both the normal chat response and SSE `final_response` now include an additive
 `assistantMessage.attachments` array:
@@ -44,21 +47,32 @@ Both the normal chat response and SSE `final_response` now include an additive
 }
 ```
 
-There is no React application inside ChatbotService. CustomerClient is outside the
-authorized scope and has not been modified. To display images it must retain this
-array from both response paths and render it separately from formatted message text,
-using a responsive grid, `img` elements with `max-width: 100%`, `object-fit: contain`,
-useful alt text and an image-load failure state. Do not attach the JWT to Cloudinary
-image requests or persist these URLs in browser conversation storage. Reloading old
-messages currently does not rehydrate images; obtaining fresh signed URLs would
-require a separately scoped history/attachment-reference design.
+CustomerClient already retains history message attachments and renders a responsive
+image grid. No frontend change is needed for history restoration. Do not attach the
+JWT to Cloudinary image requests or persist signed URLs in browser conversation storage.
+Messages created before this migration have null references and cannot be backfilled
+automatically: request the evidence again to create a message with saved references.
+
+## Deployment
+
+Migration `20261202180000_PersistEvidenceReferences` adds one nullable `longtext`
+column to Messages. Apply it to the ChatbotService database before starting the updated
+service. No DeliveryAttemptService migration or frontend rebuild is needed for this change.
+From the repository root (with the normal database configuration available):
+
+```powershell
+dotnet ef database update --project ChatbotService/ChatbotService.csproj
+dotnet build ChatbotService/ChatbotService.csproj
+```
+
+Restart ChatbotService after deployment. The migration has not been applied automatically.
 
 ## Verification
 
 Build the service first, then run the dependency-free executable regression checks:
 
 ```powershell
-dotnet build ChatbotService/ChatbotService.csproj --no-restore -p:BuildProjectReferences=false
+dotnet build ChatbotService/ChatbotService.csproj --no-restore -p:BuildProjectReferences=false --output ChatbotService/bin/EvidenceVerification
 dotnet run --project ChatbotService/Tests/EvidenceTests.csproj
 ```
 

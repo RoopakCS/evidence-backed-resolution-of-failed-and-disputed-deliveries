@@ -181,9 +181,7 @@ public class ChatController : ControllerBase
         [FromQuery, Range(1, 100)] int? pageSize = null,
         [FromQuery] Guid? beforeMessageId = null)
     {
-        var customerId = GetCustomerId();
-
-        if (customerId == null)
+        if (!TryGetAuthenticatedContext(out var customerId, out var accessToken))
         {
             _logger.LogWarning("Chat history request rejected: missing or invalid customer identifier claim");
             return Unauthorized();
@@ -191,14 +189,14 @@ public class ChatController : ControllerBase
 
         _logger.LogInformation(
             "Retrieving chat history for customer {CustomerId}",
-            customerId.Value);
+            customerId);
 
         if (beforeMessageId.HasValue && !pageSize.HasValue)
             return BadRequest("pageSize is required when using beforeMessageId.");
 
         var response = pageSize.HasValue
-            ? await _chatService.GetHistoryPageAsync(customerId.Value, pageSize.Value, beforeMessageId, cancellationToken)
-            : await _chatService.GetHistoryAsync(customerId.Value, cancellationToken);
+            ? await _chatService.GetHistoryPageAsync(customerId, pageSize.Value, beforeMessageId, accessToken, cancellationToken)
+            : await _chatService.GetHistoryAsync(customerId, accessToken, cancellationToken);
 
         return Ok(response);
     }

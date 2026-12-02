@@ -73,10 +73,14 @@ public class EvidenceService : IEvidenceService
 
         var signedParams = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
+            ["overwrite"] = "false",
             ["public_id"] = objectKey,
             ["timestamp"] = timestamp,
             ["type"] = DeliveryTypeAuthenticated
         };
+        var allowedFormat = Path.GetExtension(safeFileName).TrimStart('.').ToLowerInvariant();
+        if (allowedFormat.Length > 0 && allowedFormat.All(char.IsAsciiLetterOrDigit))
+            signedParams["allowed_formats"] = allowedFormat;
         var signature = SignCloudinaryParams(signedParams, _storage.ApiSecret);
 
         var evidence = new Evidence
@@ -107,13 +111,11 @@ public class EvidenceService : IEvidenceService
             Expiration = expiration,
             UploadMethod = "POST",
             RequiredUploadHeaders = new Dictionary<string, string>(),
-            UploadFormFields = new Dictionary<string, string>
+            // Return the exact signed parameter set so clients do not have to add options.
+            UploadFormFields = new Dictionary<string, string>(signedParams)
             {
                 ["api_key"] = _storage.ApiKey,
-                ["public_id"] = objectKey,
-                ["signature"] = signature,
-                ["timestamp"] = timestamp,
-                ["type"] = DeliveryTypeAuthenticated
+                ["signature"] = signature
             }
         };
     }

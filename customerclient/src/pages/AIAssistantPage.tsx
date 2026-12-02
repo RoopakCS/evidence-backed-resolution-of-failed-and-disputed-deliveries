@@ -9,7 +9,7 @@ import { Bubble, BubbleContent } from '../components/ui/bubble';
 import { Button } from '../components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '../components/ui/input-group';
-import { Message, MessageAvatar, MessageContent, MessageHeader } from '../components/ui/message';
+import { Message, MessageContent } from '../components/ui/message';
 import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem,
   MessageScrollerProvider, MessageScrollerViewport,
@@ -305,9 +305,7 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                       {activity && (
                         <MessageScrollerItem messageId="assistant-activity">
                           <Message>
-                            <MessageAvatar className="self-start"><DocketAvatar /></MessageAvatar>
                             <MessageContent>
-                              <MessageHeader>Docket AI</MessageHeader>
                               <Bubble variant="muted" className="w-full max-w-none">
                                 <BubbleContent className="w-full">
                                   <Trace role="status" aria-live="polite">

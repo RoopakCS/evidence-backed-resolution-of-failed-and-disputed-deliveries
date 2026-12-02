@@ -28,15 +28,13 @@ public sealed class GetDeliveryEvidenceTool(
         if (attempts.ErrorCode is not null)
             return CreateErrorResult(attempts.ErrorCode, attempts.ErrorMessage!);
 
-        var images = new Dictionary<Guid, EvidenceAttachmentDto>();
-        var unavailableAttempts = 0;
+        var attemptIds = new HashSet<Guid>();
         try
         {
             using var history = JsonDocument.Parse(attempts.Content!);
             if (history.RootElement.ValueKind != JsonValueKind.Array)
                 return CreateErrorResult("invalid_response", "Delivery attempt history has an unsupported format.");
 
-            var attemptIds = new HashSet<Guid>();
             foreach (var attempt in history.RootElement.EnumerateArray())
             {
                 if (attempt.ValueKind != JsonValueKind.Object ||
@@ -46,6 +44,29 @@ public sealed class GetDeliveryEvidenceTool(
                 attemptIds.Add(attemptId);
             }
 
+        }
+        catch (JsonException)
+        {
+            return CreateErrorResult("invalid_response", "Delivery attempt history returned invalid JSON.");
+        }
+        return await FetchAttemptsAsync(attemptIds, accessToken, cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<EvidenceAttachmentDto>> RefreshAttachmentsAsync(
+        IEnumerable<EvidenceReference> references, string accessToken, CancellationToken cancellationToken)
+    {
+        var saved = references.Where(r => r.EvidenceId != Guid.Empty && r.AttemptId != Guid.Empty).ToHashSet();
+        ClearAttachments();
+        await FetchAttemptsAsync(saved.Select(r => r.AttemptId).Distinct(), accessToken, cancellationToken);
+        return Attachments.Where(a => saved.Contains(new EvidenceReference(a.EvidenceId, a.AttemptId))).ToArray();
+    }
+
+    private async Task<string> FetchAttemptsAsync(IEnumerable<Guid> attemptIds, string accessToken, CancellationToken cancellationToken)
+    {
+        var images = new Dictionary<Guid, EvidenceAttachmentDto>();
+        var unavailableAttempts = 0;
+        try
+        {
             foreach (var attemptId in attemptIds)
             {
                 var result = await GetApiResponseAsync($"api/evidence/attempt/{attemptId:D}", accessToken, cancellationToken);

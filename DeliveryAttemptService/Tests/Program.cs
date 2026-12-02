@@ -96,6 +96,14 @@ var upload = await service.CreateUploadUrlAsync(repo.Attempt.DriverId, new Creat
     AttemptId = repo.Attempt.Id, FileName = "photo.png", MediaType = "image/png", FileSize = bytes.Length
 });
 Check(upload.UploadFormFields["public_id"] == upload.ObjectKey && !upload.ObjectKey.StartsWith("cloudinary:"), "existing upload contract unchanged");
+var fields = upload.UploadFormFields;
+Check(fields["allowed_formats"] == "png" && fields["overwrite"] == "false", "upload returns both optional fields used by Postman");
+var canonicalUpload = $"allowed_formats=png&overwrite=false&public_id={upload.ObjectKey}&timestamp={fields["timestamp"]}&type=authenticated";
+var uploadSignature = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(canonicalUpload + "test-secret")));
+Check(fields["signature"] == uploadSignature, "upload signature matches independently constructed Cloudinary canonical string");
+Check(fields.Keys.Order(StringComparer.Ordinal).SequenceEqual(new[] { "allowed_formats", "api_key", "overwrite", "public_id", "signature", "timestamp", "type" }), "no returned upload parameters omitted from signing");
+var withoutOptions = $"public_id={upload.ObjectKey}&timestamp={fields["timestamp"]}&type=authenticatedtest-secret";
+Check(fields["signature"] != Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(withoutOptions))), "regression: unsigned optional fields change the signature");
 Console.WriteLine($"Passed {checks} evidence download regression checks.");
 
 sealed class Handler(byte[] bytes) : HttpMessageHandler

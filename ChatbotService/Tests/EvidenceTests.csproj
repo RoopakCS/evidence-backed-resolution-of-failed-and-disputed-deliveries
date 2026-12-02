@@ -8,7 +8,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Reference Include="ChatbotService">
-      <HintPath>../bin/Debug/net10.0/ChatbotService.dll</HintPath>
+      <HintPath>../bin/EvidenceVerification/ChatbotService.dll</HintPath>
     </Reference>
   </ItemGroup>
 </Project>

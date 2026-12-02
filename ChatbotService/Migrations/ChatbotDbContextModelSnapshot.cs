@@ -52,6 +52,9 @@ namespace ChatbotService.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("EvidenceReferencesJson")
+                        .HasColumnType("longtext");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("char(36)");
 
