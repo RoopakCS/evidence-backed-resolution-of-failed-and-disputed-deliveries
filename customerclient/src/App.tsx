@@ -51,7 +51,7 @@ function App() {
           )
         }
       />
-      <Route path="/track" element={<PublicTrackingPage />} />
+      <Route path="/track" element={<PublicTrackingPage session={session} onSignOut={handleSignOut} />} />
       <Route
         path="/profile"
         element={

@@ -16,6 +16,9 @@ import {
   FieldLabel,
 } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { PortalHeader } from '../components/PortalHeader';
+import { cn } from '../lib/utils';
+import type { LoginResponse } from '../types/auth';
 import { trackShipment } from '../api/shipmentApi';
 import { AuthApiError } from '../api/authApi';
 import type { PublicTrackingResponse, ShipmentStatus } from '../types/shipment';
@@ -129,7 +132,10 @@ function TrackingResult({ tracking }: { tracking: PublicTrackingResponse }) {
   );
 }
 
-export function PublicTrackingPage() {
+export function PublicTrackingPage({ session, onSignOut }: {
+  session: LoginResponse | null;
+  onSignOut: () => Promise<void>;
+}) {
   const [trackingNumber, setTrackingNumber] = useState('');
   const [tracking, setTracking] = useState<PublicTrackingResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -158,14 +164,14 @@ export function PublicTrackingPage() {
   };
 
   return (
-    <div className="min-h-svh bg-docket-panel">
+    <div className={cn('min-h-svh bg-page-background', session && 'lg:pl-[280px]')}>
       <a
         href="#main-content"
         className="sr-only z-50 rounded-xl bg-background px-4 py-3 font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-[3px] focus:ring-ring/20"
       >
         Skip to content
       </a>
-      <header className="border-b border-border bg-background">
+      {session ? <PortalHeader session={session} activePage="track" onSignOut={onSignOut} /> : <header className="border-b border-border bg-background">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5 text-foreground no-underline">
             <span className="grid size-10 place-items-center rounded-xl bg-docket-accent font-display text-lg font-bold text-white">
@@ -177,7 +183,7 @@ export function PublicTrackingPage() {
             <Link to="/login">Sign in</Link>
           </Button>
         </div>
-      </header>
+      </header>}
 
       <main
         id="main-content"
