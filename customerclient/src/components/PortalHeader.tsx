@@ -184,7 +184,7 @@ export function PortalHeader({ session, activePage, onSignOut }: PortalHeaderPro
     <>
       <div className="px-docket-lg pt-docket-xl">
         <Brand />
-        <p className="mt-docket-sm text-xs text-muted-foreground">Customer portal</p>
+        {/* <p className="mt-docket-sm text-xs text-muted-foreground">Customer portal</p> */}
       </div>
       <nav aria-label="Portal navigation" className="mt-docket-2xl flex flex-col gap-docket-sm px-docket-md">
         {navigationItems.map(({ page, label, to, icon: Icon }) => (
@@ -208,13 +208,11 @@ export function PortalHeader({ session, activePage, onSignOut }: PortalHeaderPro
       <aside aria-label="Customer portal" className="fixed inset-y-0 left-0 hidden w-[280px] flex-col overflow-y-auto border-r border-border bg-background lg:flex">
         {sidebarContent}
       </aside>
-      <header className="sticky top-0 z-30 flex min-h-18 items-center justify-between gap-docket-md border-b border-border bg-background px-docket-md lg:hidden">
-        <Brand />
+      <header className="sticky top-0 z-30 flex shrink-0 items-center px-docket-sm py-docket-sm lg:hidden">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" aria-label="Open navigation">
-              <Menu data-icon="inline-start" aria-hidden="true" />
-              Menu
+            <Button variant="outline" size="icon" aria-label="Open navigation">
+              <Menu aria-hidden="true" />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="flex max-w-[calc(100vw-32px)] flex-col gap-0 overflow-y-auto p-0 data-[side=left]:w-[280px] data-[side=left]:sm:max-w-[280px]">

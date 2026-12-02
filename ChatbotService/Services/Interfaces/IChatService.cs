@@ -4,6 +4,12 @@ namespace ChatbotService.Services.Interfaces;
 
 public interface IChatService
 {
+    Task<ChatHistoryResponse> GetHistoryPageAsync(
+        Guid customerId,
+        int pageSize,
+        Guid? beforeMessageId,
+        CancellationToken cancellationToken = default);
+
     Task<SendMessageResponse> SendMessageAsync(
         Guid customerId,
         SendMessageRequest request,

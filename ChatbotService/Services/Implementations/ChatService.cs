@@ -152,6 +152,28 @@ public partial class ChatService : IChatService
         };
     }
 
+    public async Task<ChatHistoryResponse> GetHistoryPageAsync(
+        Guid customerId,
+        int pageSize,
+        Guid? beforeMessageId,
+        CancellationToken cancellationToken = default)
+    {
+        var conversation = await _conversationRepository.GetByCustomerIdAsync(customerId, cancellationToken);
+        if (conversation == null) return new ChatHistoryResponse { ConversationId = Guid.Empty };
+
+        var rows = await _messageRepository.GetHistoryPageAsync(
+            conversation.Id, pageSize, beforeMessageId, cancellationToken);
+        var hasMore = rows.Count > pageSize;
+        var page = rows.Take(pageSize).Reverse().ToList();
+        return new ChatHistoryResponse
+        {
+            ConversationId = conversation.Id,
+            Messages = page.Select(MapToMessageResponse).ToList(),
+            HasMore = hasMore,
+            NextBeforeMessageId = hasMore ? page[0].Id : null
+        };
+    }
+
     public async Task<ChatHistoryResponse> GetHistoryAsync(
         Guid customerId,
         CancellationToken cancellationToken = default)

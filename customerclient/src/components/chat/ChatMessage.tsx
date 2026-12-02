@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Bubble, BubbleContent } from '../ui/bubble';
 import { Message, MessageAvatar, MessageContent, MessageHeader } from '../ui/message';
 import type { ChatMessage } from '../../types/chat';
+import { cn } from '../../lib/utils';
 
 export function DocketAvatar() {
   return (
@@ -22,8 +23,12 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
       {!isUser && <MessageAvatar className="self-start"><DocketAvatar /></MessageAvatar>}
       <MessageContent>
         <MessageHeader>{isUser ? 'You' : 'Docket AI'}</MessageHeader>
-        <Bubble variant={isUser ? 'secondary' : 'muted'} align={isUser ? 'end' : 'start'}>
-          <BubbleContent>
+        <Bubble
+          variant={isUser ? 'secondary' : 'muted'}
+          align={isUser ? 'end' : 'start'}
+          className={cn(isUser ? 'max-w-[85%] sm:max-w-[min(75%,36rem)]' : 'w-full max-w-none')}
+        >
+          <BubbleContent className={cn(!isUser && 'w-full')}>
             {isUser ? <p className="whitespace-pre-wrap wrap-anywhere" dir="auto">{message.content}</p> : (
               <div className="assistant-markdown min-w-0 wrap-anywhere" dir="auto">
                 <Markdown
@@ -45,7 +50,7 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
           </BubbleContent>
         </Bubble>
         {message.citations.length > 0 && (
-          <ul aria-label="Sources" className="flex flex-col gap-docket-xs text-xs text-muted-foreground">
+          <ul aria-label="Sources" className="flex min-w-0 max-w-full flex-col gap-docket-xs text-xs wrap-anywhere text-muted-foreground">
             {message.citations.map((citation, index) => (
               <li key={`${citation.sourceId}-${index}`}>{citation.displayText}</li>
             ))}

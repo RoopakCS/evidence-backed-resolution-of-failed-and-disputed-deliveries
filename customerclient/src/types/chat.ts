@@ -16,6 +16,8 @@ export interface ChatMessage {
 export interface ChatHistoryResponse {
   conversationId: string;
   messages: ChatMessage[];
+  hasMore?: boolean;
+  nextBeforeMessageId?: string | null;
 }
 
 export interface SendMessageResponse {
@@ -48,6 +50,19 @@ export function isChatHistory(value: unknown): value is ChatHistoryResponse {
     && typeof value.conversationId === 'string' && value.conversationId.trim().length > 0
     && Array.isArray(value.messages) && value.messages.every(isChatMessage)
     && new Set(value.messages.map((message) => message.id)).size === value.messages.length;
+}
+
+export function isChatHistoryPage(value: unknown): value is ChatHistoryResponse {
+  return isChatHistory(value)
+    && typeof value.hasMore === 'boolean'
+    && (value.hasMore
+      ? value.messages.length > 0 && value.nextBeforeMessageId === value.messages[0].id
+      : value.nextBeforeMessageId === null);
+}
+
+export function prependChatMessages<T extends ChatMessage>(older: T[], current: T[]): T[] {
+  const existing = new Set(current.map((message) => message.id));
+  return [...older.filter((message) => !existing.has(message.id)), ...current];
 }
 
 export function isSendMessageResponse(value: unknown): value is SendMessageResponse {

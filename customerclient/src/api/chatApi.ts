@@ -1,5 +1,5 @@
 import { AuthApiError, fetchWithAuth } from './authApi';
-import { isChatHistory, isSendMessageResponse } from '../types/chat';
+import { isChatHistoryPage, isSendMessageResponse } from '../types/chat';
 import type { ChatHistoryResponse, SendMessageResponse } from '../types/chat';
 
 export class ChatApiError extends Error {
@@ -51,8 +51,10 @@ async function requestChat<T>(
   }
 }
 
-export function getChatHistory(signal?: AbortSignal): Promise<ChatHistoryResponse> {
-  return requestChat('/api/chat/history', { method: 'GET', signal }, isChatHistory);
+export function getChatHistory(signal?: AbortSignal, beforeMessageId?: string): Promise<ChatHistoryResponse> {
+  const query = new URLSearchParams({ pageSize: '10' });
+  if (beforeMessageId) query.set('beforeMessageId', beforeMessageId);
+  return requestChat(`/api/chat/history?${query}`, { method: 'GET', signal }, isChatHistoryPage);
 }
 
 export function sendChatMessage(message: string, signal?: AbortSignal): Promise<SendMessageResponse> {

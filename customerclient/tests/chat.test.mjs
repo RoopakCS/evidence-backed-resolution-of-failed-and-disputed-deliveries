@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chooseChatActivity } from '../src/lib/chatActivity.ts';
-import { isChatHistory, isChatMessage, isSendMessageResponse } from '../src/types/chat.ts';
+import { isChatHistory, isChatHistoryPage, isChatMessage, isSendMessageResponse, prependChatMessages } from '../src/types/chat.ts';
 
 const user = {
   id: '11111111-1111-1111-1111-111111111111', sender: 0,
@@ -13,6 +13,30 @@ test('accepts the real numeric-enum DTOs and the empty-history sentinel', () => 
   assert.ok(isSendMessageResponse({ userMessage: user, assistantMessage: assistant }));
   assert.ok(isChatHistory({ conversationId: '00000000-0000-0000-0000-000000000000', messages: [] }));
   assert.ok(isChatHistory({ conversationId: user.id, messages: [user, assistant] }));
+});
+
+test('history pages require an advancing oldest-message cursor and an explicit end', () => {
+  assert.ok(isChatHistoryPage({ conversationId: user.id, messages: [user, assistant], hasMore: true, nextBeforeMessageId: user.id }));
+  assert.ok(isChatHistoryPage({ conversationId: user.id, messages: [], hasMore: false, nextBeforeMessageId: null }));
+  for (const patch of [
+    { hasMore: true, nextBeforeMessageId: null },
+    { hasMore: true, nextBeforeMessageId: assistant.id },
+    { hasMore: false, nextBeforeMessageId: user.id },
+    { hasMore: 'true', nextBeforeMessageId: user.id },
+  ]) {
+    assert.equal(isChatHistoryPage({ conversationId: user.id, messages: [user, assistant], ...patch }), false);
+  }
+  assert.equal(isChatHistoryPage({ conversationId: user.id, messages: [], hasMore: true, nextBeforeMessageId: user.id }), false);
+});
+
+test('prepending overlapping pages preserves current messages and optimistic view identifiers', () => {
+  const currentUser = { ...user, viewId: 'pending-stable-id' };
+  const newest = { ...assistant, id: 'newest' };
+  const older = { ...user, id: 'older' };
+  const result = prependChatMessages([older, user, assistant], [currentUser, assistant, newest]);
+  assert.deepEqual(result.map((message) => message.id), ['older', user.id, assistant.id, 'newest']);
+  assert.equal(result[1], currentUser);
+  assert.deepEqual(prependChatMessages([], result), result);
 });
 
 test('rejects null, absent and malformed completion payloads', () => {

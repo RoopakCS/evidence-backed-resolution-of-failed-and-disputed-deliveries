@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using ChatbotService.DTOs;
+using System.ComponentModel.DataAnnotations;
 using ChatbotService.Services.Interfaces;
 using Docket.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -72,7 +73,9 @@ public class ChatController : ControllerBase
 
     [HttpGet("history")]
     public async Task<ActionResult<ChatHistoryResponse>> GetHistory(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery, Range(1, 100)] int? pageSize = null,
+        [FromQuery] Guid? beforeMessageId = null)
     {
         var customerId = GetCustomerId();
 
@@ -86,9 +89,12 @@ public class ChatController : ControllerBase
             "Retrieving chat history for customer {CustomerId}",
             customerId.Value);
 
-        var response = await _chatService.GetHistoryAsync(
-            customerId.Value,
-            cancellationToken);
+        if (beforeMessageId.HasValue && !pageSize.HasValue)
+            return BadRequest("pageSize is required when using beforeMessageId.");
+
+        var response = pageSize.HasValue
+            ? await _chatService.GetHistoryPageAsync(customerId.Value, pageSize.Value, beforeMessageId, cancellationToken)
+            : await _chatService.GetHistoryAsync(customerId.Value, cancellationToken);
 
         return Ok(response);
     }

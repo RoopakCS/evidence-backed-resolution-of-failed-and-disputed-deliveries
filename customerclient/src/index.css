@@ -2,6 +2,13 @@
 @import '../../design-system/tokens.css';
 
 @layer components {
+  .assistant-scroll-fade {
+    /* A spatial alpha mask: scrolling through the top 24px fades content in either
+       direction without timers, event handlers, or covering the composer. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--space-lg));
+    mask-image: linear-gradient(to bottom, transparent, black var(--space-lg));
+  }
+
   .assistant-markdown {
     @apply text-sm leading-relaxed;
     & > * + * { @apply mt-3; }
