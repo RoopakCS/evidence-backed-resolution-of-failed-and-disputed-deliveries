@@ -1,0 +1,57 @@
+import { Sparkles } from 'lucide-react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Avatar, AvatarFallback } from '../ui/avatar';
+import { Bubble, BubbleContent } from '../ui/bubble';
+import { Message, MessageAvatar, MessageContent, MessageHeader } from '../ui/message';
+import type { ChatMessage } from '../../types/chat';
+
+export function DocketAvatar() {
+  return (
+    <Avatar className="size-8" aria-hidden="true">
+      <AvatarFallback className="[&_svg]:size-4"><Sparkles /></AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function ChatMessageView({ message }: { message: ChatMessage }) {
+  const isUser = message.sender === 0;
+
+  return (
+    <Message align={isUser ? 'end' : 'start'}>
+      {!isUser && <MessageAvatar className="self-start"><DocketAvatar /></MessageAvatar>}
+      <MessageContent>
+        <MessageHeader>{isUser ? 'You' : 'Docket AI'}</MessageHeader>
+        <Bubble variant={isUser ? 'secondary' : 'muted'} align={isUser ? 'end' : 'start'}>
+          <BubbleContent>
+            {isUser ? <p className="whitespace-pre-wrap wrap-anywhere" dir="auto">{message.content}</p> : (
+              <div className="assistant-markdown min-w-0 wrap-anywhere" dir="auto">
+                <Markdown
+                  remarkPlugins={[remarkGfm]}
+                  skipHtml
+                  unwrapDisallowed
+                  allowedElements={['p', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'br', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'code']}
+                  components={{
+                    a: ({ href, children }) => href && /^https?:\/\//i.test(href)
+                      ? <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{children}</a>
+                      : <span>{children}</span>,
+                    table: ({ children }) => <div className="max-w-full overflow-x-auto"><table>{children}</table></div>,
+                  }}
+                >
+                  {message.content}
+                </Markdown>
+              </div>
+            )}
+          </BubbleContent>
+        </Bubble>
+        {message.citations.length > 0 && (
+          <ul aria-label="Sources" className="flex flex-col gap-docket-xs text-xs text-muted-foreground">
+            {message.citations.map((citation, index) => (
+              <li key={`${citation.sourceId}-${index}`}>{citation.displayText}</li>
+            ))}
+          </ul>
+        )}
+      </MessageContent>
+    </Message>
+  );
+}

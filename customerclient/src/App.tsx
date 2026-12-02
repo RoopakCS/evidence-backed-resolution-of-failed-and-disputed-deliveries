@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { loadAuthSession, revokeAuthSession, setSessionChangeListener } from './api/authApi';
 import { AuthLayout } from './components/AuthLayout';
@@ -9,9 +9,12 @@ import { PublicTrackingPage } from './pages/PublicTrackingPage';
 import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
 import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
+import { PortalHeader } from './components/PortalHeader';
 import type { LoginResponse } from './types/auth';
 import loginHero from './assets/login-hero.webp';
 import registerHero from './assets/register-hero.webp';
+
+const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then((module) => ({ default: module.AIAssistantPage })));
 
 function App() {
   const [session, setSession] = useState<LoginResponse | null>(() => loadAuthSession());
@@ -52,6 +55,19 @@ function App() {
         }
       />
       <Route path="/track" element={<PublicTrackingPage session={session} onSignOut={handleSignOut} />} />
+      <Route
+        path="/assistant"
+        element={session
+          ? <Suspense fallback={
+              <div className="min-h-svh bg-page-background lg:pl-[280px]">
+                <PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} />
+                <p role="status" className="p-docket-xl text-muted-foreground">Loading Docket AI…</p>
+              </div>
+            }>
+              <AIAssistantPage key={session.user.id} session={session} onSignOut={handleSignOut} />
+            </Suspense>
+          : <Navigate to="/login" replace />}
+      />
       <Route
         path="/profile"
         element={

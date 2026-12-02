@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Package, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Package, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Alert } from './ui/alert';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -20,13 +20,14 @@ import { cn } from '../lib/utils';
 
 interface PortalHeaderProps {
   session: LoginResponse;
-  activePage: 'shipments' | 'profile' | 'track';
+  activePage: 'shipments' | 'profile' | 'track' | 'assistant';
   onSignOut: () => Promise<void>;
 }
 
 const navigationItems = [
   { page: 'shipments', label: 'My Shipments', to: '/shipments', icon: Package },
   { page: 'track', label: 'Track Shipment', to: '/track', icon: Search },
+  { page: 'assistant', label: 'AI Assistant', to: '/assistant', icon: Sparkles },
 ] as const;
 
 function Brand() {

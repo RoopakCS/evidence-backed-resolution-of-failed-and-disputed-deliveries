@@ -13,6 +13,11 @@ export default defineConfig({
   server: {
     port: 55434,
     proxy: {
+      '/api/chat': {
+        target: process.env.VITE_CHATBOT_API_URL || 'http://localhost:5004',
+        changeOrigin: true,
+        secure: false,
+      },
       '/api/shipments': {
         target: process.env.VITE_SHIPMENT_API_URL || 'http://localhost:5001',
         changeOrigin: true,

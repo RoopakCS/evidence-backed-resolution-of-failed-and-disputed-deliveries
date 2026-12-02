@@ -1,2 +1,22 @@
 @import 'tailwindcss';
 @import '../../design-system/tokens.css';
+
+@layer components {
+  .assistant-markdown {
+    @apply text-sm leading-relaxed;
+    & > * + * { @apply mt-3; }
+    & p { @apply whitespace-pre-wrap; }
+    & ul { @apply list-disc pl-5; }
+    & ol { @apply list-decimal pl-5; }
+    & li + li { @apply mt-1; }
+    & li > p + p { @apply mt-2; }
+    & :is(h1, h2, h3, h4, h5, h6) { @apply font-heading text-base font-semibold; }
+    & a { @apply text-primary underline underline-offset-2; }
+    & a:focus-visible { @apply rounded-sm outline-2 outline-ring outline-offset-2; }
+    & blockquote { @apply border-l-2 border-border pl-3 text-muted-foreground; }
+    & code { @apply font-mono text-xs whitespace-pre-wrap; }
+    & table { @apply min-w-full border-collapse text-left; }
+    & :is(th, td) { @apply border border-border p-2 align-top; }
+    & th { @apply font-semibold; }
+  }
+}

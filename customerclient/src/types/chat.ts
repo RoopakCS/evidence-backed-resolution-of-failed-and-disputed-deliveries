@@ -1,0 +1,58 @@
+// ChatbotService.DTOs; MessageSender is serialized as a numeric enum.
+export interface AssistantCitation {
+  sourceType: string;
+  sourceId: string;
+  displayText: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 0 | 1 | 2;
+  content: string;
+  createdAt: string;
+  citations: AssistantCitation[];
+}
+
+export interface ChatHistoryResponse {
+  conversationId: string;
+  messages: ChatMessage[];
+}
+
+export interface SendMessageResponse {
+  userMessage: ChatMessage;
+  assistantMessage: ChatMessage;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isCitation(value: unknown): value is AssistantCitation {
+  return isRecord(value)
+    && typeof value.sourceType === 'string'
+    && typeof value.sourceId === 'string'
+    && typeof value.displayText === 'string';
+}
+
+export function isChatMessage(value: unknown): value is ChatMessage {
+  return isRecord(value)
+    && typeof value.id === 'string' && value.id.trim().length > 0
+    && (value.sender === 0 || value.sender === 1 || value.sender === 2)
+    && typeof value.content === 'string' && value.content.trim().length > 0
+    && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+    && Array.isArray(value.citations) && value.citations.every(isCitation);
+}
+
+export function isChatHistory(value: unknown): value is ChatHistoryResponse {
+  return isRecord(value)
+    && typeof value.conversationId === 'string' && value.conversationId.trim().length > 0
+    && Array.isArray(value.messages) && value.messages.every(isChatMessage)
+    && new Set(value.messages.map((message) => message.id)).size === value.messages.length;
+}
+
+export function isSendMessageResponse(value: unknown): value is SendMessageResponse {
+  return isRecord(value)
+    && isChatMessage(value.userMessage) && value.userMessage.sender === 0
+    && isChatMessage(value.assistantMessage) && value.assistantMessage.sender === 1
+    && value.userMessage.id !== value.assistantMessage.id;
+}
