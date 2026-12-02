@@ -546,7 +546,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   );
 
   return (
-    <div className="min-h-svh bg-page-background lg:pl-[280px]">
+    <div className="min-h-svh bg-page-background portal-shell">
       <a
         href="#main-content"
         className="sr-only z-50 rounded-xl bg-background px-4 py-3 font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-[3px] focus:ring-ring/20"

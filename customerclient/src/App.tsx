@@ -59,7 +59,7 @@ function App() {
         path="/assistant"
         element={session
           ? <Suspense fallback={
-              <div className="min-h-svh bg-page-background lg:pl-[280px]">
+              <div className="min-h-svh bg-page-background portal-shell">
                 <PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} />
                 <p role="status" className="p-docket-xl text-muted-foreground">Loading Docket AI…</p>
               </div>

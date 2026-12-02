@@ -2,6 +2,19 @@
 @import '../../design-system/tokens.css';
 
 @layer components {
+  @media (min-width: 64rem) {
+    .portal-shell {
+      padding-left: var(--portal-sidebar-width, 280px);
+      transition: padding-left 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .portal-shell {
+      transition: none;
+    }
+  }
+
   .assistant-scroll-fade {
     /* A spatial alpha mask: scrolling through the top 24px fades content in either
        direction without timers, event handlers, or covering the composer. */
@@ -25,5 +38,26 @@
     & table { @apply min-w-full border-collapse text-left; }
     & :is(th, td) { @apply border border-border p-2 align-top; }
     & th { @apply font-semibold; }
+  }
+
+  @keyframes tracking-result-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .tracking-result-enter {
+    animation: tracking-result-enter 280ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tracking-result-enter {
+      animation: none;
+    }
   }
 }

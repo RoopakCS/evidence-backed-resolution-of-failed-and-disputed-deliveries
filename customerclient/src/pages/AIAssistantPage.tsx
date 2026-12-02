@@ -222,7 +222,7 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
   };
 
   return (
-    <div ref={pageRef} className="fixed inset-x-0 top-[var(--assistant-top,0px)] flex h-[var(--assistant-height,100dvh)] min-h-0 flex-col overflow-hidden bg-page-background lg:static lg:h-dvh lg:pl-[280px]">
+    <div ref={pageRef} className="fixed inset-x-0 top-[var(--assistant-top,0px)] flex h-[var(--assistant-height,100dvh)] min-h-0 flex-col overflow-hidden bg-page-background portal-shell lg:static lg:h-dvh">
       <a href="#main-content" className="sr-only rounded-lg bg-background px-docket-md py-docket-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:ring-2 focus:ring-ring">Skip to content</a>
       <PortalHeader session={session} activePage="assistant" onSignOut={onSignOut} />
       <main id="main-content" className="mx-auto flex min-h-0 min-w-0 w-full max-w-7xl flex-1 flex-col gap-docket-lg px-docket-md py-docket-lg sm:px-docket-lg lg:px-docket-xl lg:py-docket-xl">
