@@ -26,3 +26,65 @@ export function chooseChatActivity(
   const choices = pool.filter((message) => message !== previous);
   return choices[Math.min(choices.length - 1, Math.max(0, Math.floor(random() * choices.length)))];
 }
+
+export type StatusCategory =
+  | 'thinking'
+  | 'get_my_shipments'
+  | 'get_delivery_attempt_history'
+  | 'get_delivery_instructions'
+  | 'preparing';
+
+const STATUS_VARIATIONS: Record<StatusCategory, readonly string[]> = {
+  thinking: [
+    'Thinking...',
+    'Putting on my logistics hat...',
+    'Connecting the dots on your request...',
+    'Consulting the delivery oracle...',
+    'Processing your request — no cardboard boxes harmed yet...',
+  ],
+  get_my_shipments: [
+    'Getting your shipment details...',
+    'Scanning the tracking board for your packages...',
+    'Rummaging through the manifests for your shipments...',
+    'Rounding up your shipments — hopefully none took the scenic route...',
+    'Pulling up your shipment roster...',
+  ],
+  get_delivery_attempt_history: [
+    'Finding delivery attempts...',
+    'Reviewing every knock, ring, and attempted drop-off...',
+    'Checking the delivery attempt logs...',
+    'Tracing when our drivers swung by...',
+    'Digging into the delivery attempt history...',
+  ],
+  get_delivery_instructions: [
+    'Checking delivery instructions...',
+    'Reading the fine print on your delivery preferences...',
+    'Seeing if you asked for the porch, the garage, or a secret handshake...',
+    'Pulling up your drop-off instructions...',
+    'Checking where you want your package to land...',
+  ],
+  preparing: [
+    'Preparing your response...',
+    'Translating logistics jargon into plain English...',
+    'Wrapping up the details — neatly taped and labeled...',
+    'Putting the final bow on your update...',
+    'Almost ready — just double-checking the clipboard...',
+  ],
+};
+
+function resolveStatusCategory(category: string): StatusCategory {
+  return Object.hasOwn(STATUS_VARIATIONS, category)
+    ? (category as StatusCategory)
+    : 'thinking';
+}
+
+export function pickStatusMessage(
+  category: string,
+  previous: string | null,
+  random: () => number = Math.random,
+): string {
+  const pool = STATUS_VARIATIONS[resolveStatusCategory(category)];
+  const choices = pool.filter((message) => message !== previous);
+  const candidates = choices.length > 0 ? choices : pool;
+  return candidates[Math.min(candidates.length - 1, Math.max(0, Math.floor(random() * candidates.length)))];
+}

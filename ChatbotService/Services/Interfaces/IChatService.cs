@@ -1,4 +1,4 @@
-﻿using ChatbotService.DTOs;
+using ChatbotService.DTOs;
 
 namespace ChatbotService.Services.Interfaces;
 
@@ -14,6 +14,13 @@ public interface IChatService
         Guid customerId,
         SendMessageRequest request,
         string accessToken,
+        CancellationToken cancellationToken = default);
+
+    Task<SendMessageResponse> SendMessageAsync(
+        Guid customerId,
+        SendMessageRequest request,
+        string accessToken,
+        Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken = default);
 
     Task<ChatHistoryResponse> GetHistoryAsync(

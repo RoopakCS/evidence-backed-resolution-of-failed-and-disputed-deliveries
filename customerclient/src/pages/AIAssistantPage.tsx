@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Package, Send, ShieldCheck, Sparkles, Truck } from 'lucide-react';
-import { ChatApiError, getChatErrorMessage, getChatHistory, sendChatMessage } from '../api/chatApi';
+import { ChatApiError, getChatErrorMessage, getChatHistory, sendChatMessageStream } from '../api/chatApi';
 import { ChatMessageView, DocketAvatar } from '../components/chat/ChatMessage';
 import { ChatAutoScroll } from '../components/chat/ChatAutoScroll';
 import { PortalHeader } from '../components/PortalHeader';
@@ -17,7 +17,7 @@ import {
 import { Skeleton } from '../components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '../components/ui/trace';
-import { chooseChatActivity } from '../lib/chatActivity';
+import { pickStatusMessage } from '../lib/chatActivity';
 import type { LoginResponse } from '../types/auth';
 import type { ChatMessage } from '../types/chat';
 import { prependChatMessages } from '../types/chat';
@@ -163,8 +163,6 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
     const controller = new AbortController();
     sendController.current = controller;
     const optimisticId = `pending-${crypto.randomUUID()}`;
-    const nextActivity = chooseChatActivity(content, lastActivity.current);
-    lastActivity.current = nextActivity;
     setError(null);
     setAuthRequired(false);
     // Save before the request: the existing auth flow can redirect on a failed refresh.
@@ -173,12 +171,26 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
     setMessages((current) => [...current, {
       id: optimisticId, sender: 0, content, createdAt: new Date().toISOString(), citations: [],
     }]);
-    setActivity(nextActivity);
+    const initialStatus = pickStatusMessage('thinking', lastActivity.current);
+    lastActivity.current = initialStatus;
+    setActivity(initialStatus);
     setSendCount((count) => count + 1);
     inputRef.current?.focus();
 
     try {
-      const response = await sendChatMessage(content, controller.signal);
+      const response = await sendChatMessageStream(
+        content,
+        (statusEvent) => {
+          if (controller.signal.aborted) return;
+          const category = statusEvent.type === 'tool_completed'
+            ? 'preparing'
+            : statusEvent.toolName;
+          const nextStatus = pickStatusMessage(category, lastActivity.current);
+          lastActivity.current = nextStatus;
+          setActivity(nextStatus);
+        },
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
       setMessages((current) => [
         ...current.filter((message) => ![optimisticId, response.userMessage.id, response.assistantMessage.id].includes(message.id)),

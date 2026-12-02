@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseChatActivity } from '../src/lib/chatActivity.ts';
+import { chooseChatActivity, pickStatusMessage } from '../src/lib/chatActivity.ts';
 import { isChatHistory, isChatHistoryPage, isChatMessage, isSendMessageResponse, prependChatMessages } from '../src/types/chat.ts';
 
 const user = {
@@ -86,4 +86,26 @@ test('serious, ambiguous and non-English questions receive neutral wording', () 
 
 test('random source chooses different neutral lines without inventing processing phases', () => {
   assert.notEqual(chooseChatActivity('A question', null, () => 0), chooseChatActivity('A question', null, () => 0.9));
+});
+
+test('pickStatusMessage selects varied messages per category and avoids consecutive repeats', () => {
+  for (const category of [
+    'thinking',
+    'get_my_shipments',
+    'get_delivery_attempt_history',
+    'get_delivery_instructions',
+    'preparing',
+    'unknown_tool_name',
+  ]) {
+    let previous = null;
+    const seen = new Set();
+    for (let i = 0; i < 10; i++) {
+      const msg = pickStatusMessage(category, previous, () => (i % 4) / 4);
+      assert.notEqual(msg, previous);
+      assert.ok(msg.length > 0);
+      seen.add(msg);
+      previous = msg;
+    }
+    assert.ok(seen.size > 1);
+  }
 });
