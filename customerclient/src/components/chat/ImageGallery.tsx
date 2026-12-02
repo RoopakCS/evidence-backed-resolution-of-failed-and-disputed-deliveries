@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Images, Maximize2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Download, Images, LoaderCircle, Maximize2 } from 'lucide-react';
 import { Attachment, AttachmentContent, AttachmentTitle, AttachmentDescription } from '../ui/attachment';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '../ui/dialog';
 import { Button } from '../ui/button';
 import type { EvidenceAttachment } from '../../types/chat';
 import { cn } from '../../lib/utils';
+import { downloadEvidence } from '../../lib/downloadEvidence';
 
 function GalleryImage({ image, className, alt }: { image: EvidenceAttachment; className: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -15,11 +16,19 @@ function GalleryImage({ image, className, alt }: { image: EvidenceAttachment; cl
 
 export function ImageGallery({ images, context, trigger, initialIndex = 0 }: { images: EvidenceAttachment[]; context?: string; trigger?: ReactNode; initialIndex?: number }) {
   const [selected, setSelected] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
+  const downloadController = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadController.current?.abort(), []);
   const index = Math.min(selected, Math.max(0, images.length - 1));
   if (!images.length) return null;
   const choose = (next: number) => setSelected(Math.max(0, Math.min(images.length - 1, next)));
   return (
-    <Dialog onOpenChange={(open) => { if (open) choose(initialIndex); }}>
+    <Dialog onOpenChange={(open) => {
+      setDownloadError(false);
+      if (open) choose(initialIndex);
+      else downloadController.current?.abort();
+    }}>
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : (
       <Attachment orientation="vertical" state="done" className="w-full max-w-xl border-0 focus-within:ring-0 gap-docket-sm has-data-[slot=attachment-content]:w-full">
         <AttachmentContent className="flex w-full items-center gap-docket-sm">
@@ -45,8 +54,24 @@ export function ImageGallery({ images, context, trigger, initialIndex = 0 }: { i
       }}>
         <div className="flex items-center gap-docket-sm pr-12">
           <Images className="size-8 rounded-lg bg-secondary p-docket-xs text-primary" aria-hidden="true" />
-          <div><DialogTitle className="font-heading font-semibold">Delivery Evidence</DialogTitle><p aria-live="polite" className="text-xs text-muted-foreground">{index + 1} of {images.length}</p></div>
+          <div className="min-w-0 flex-1"><DialogTitle className="font-heading font-semibold">Delivery Evidence</DialogTitle><p aria-live="polite" className="text-xs text-muted-foreground">{index + 1} of {images.length}</p></div>
+          <Button type="button" variant="ghost" size="icon" disabled={downloading}
+            aria-label={downloading ? 'Downloading image' : `Download image ${index + 1}`} title="Download image"
+            onClick={async () => {
+              const controller = new AbortController();
+              downloadController.current = controller;
+              setDownloading(true); setDownloadError(false);
+              try { await downloadEvidence(images[index], controller.signal); }
+              catch { if (!controller.signal.aborted) setDownloadError(true); }
+              finally { setDownloading(false); }
+            }}>
+            {downloading ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Download />}
+          </Button>
         </div>
+        {downloadError && <p role="alert" className="text-sm text-destructive">
+          Download unavailable. The link may have expired or your browser may block direct downloads.{' '}
+          <a href={images[index].url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">Open the original image</a> to save it using your browser.
+        </p>}
         <DialogDescription className="sr-only">Delivery evidence gallery. Use left and right arrow keys to navigate, and Escape to close.</DialogDescription>
         <div className="flex min-h-0 items-center justify-center gap-docket-xs">
           {images.length > 1 && <Button variant="subtle" size="icon" aria-label="Previous image" disabled={index === 0} onClick={() => choose(index - 1)}><ChevronLeft /></Button>}

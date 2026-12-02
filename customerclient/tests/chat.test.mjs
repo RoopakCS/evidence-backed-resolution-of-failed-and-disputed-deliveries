@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { downloadEvidence } from '../src/lib/downloadEvidence.ts';
 import { getAvailableEvidence } from '../src/lib/evidence.ts';
 import { consumeChatSseStream, sendChatMessage } from '../src/api/chatApi.ts';
 import { clearAuthSession, saveAuthSession } from '../src/api/authApi.ts';
@@ -15,6 +16,42 @@ const evidence = {
   evidenceId: '33333333-3333-3333-3333-333333333333', attemptId: user.id,
   mediaType: 'image/jpeg', url: 'https://res.cloudinary.com/docket/image/upload/proof.jpg?signature=temporary',
 };
+
+test('gallery download saves the selected image without authentication and releases the object URL', async () => {
+  const original = { fetch: globalThis.fetch, document: globalThis.document, create: URL.createObjectURL, revoke: URL.revokeObjectURL, timeout: globalThis.setTimeout };
+  const actions = []; const link = { click() { actions.push('click'); }, remove() { actions.push('remove'); } };
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, evidence.url);
+      assert.equal(init.credentials, 'omit'); assert.equal(init.referrerPolicy, 'no-referrer');
+      assert.equal(init.headers, undefined);
+      return new Response(new Blob(['image bytes'], { type: 'image/jpeg' }));
+    };
+    globalThis.document = { createElement: () => link, body: { append: () => actions.push('append') } };
+    URL.createObjectURL = () => 'blob:local-image';
+    URL.revokeObjectURL = url => { assert.equal(url, 'blob:local-image'); actions.push('revoke'); };
+    globalThis.setTimeout = callback => { callback(); return 0; };
+    await downloadEvidence(evidence);
+    assert.equal(link.download, `docket-evidence-${evidence.evidenceId}.jpg`);
+    assert.equal(link.href, 'blob:local-image');
+    assert.deepEqual(actions, ['append', 'click', 'remove', 'revoke']);
+  } finally {
+    globalThis.fetch = original.fetch; globalThis.document = original.document;
+    URL.createObjectURL = original.create; URL.revokeObjectURL = original.revoke; globalThis.setTimeout = original.timeout;
+  }
+});
+
+test('gallery download rejects expired links, non-image responses and untrusted hosts', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response('Expired', { status: 403 });
+    await assert.rejects(downloadEvidence(evidence), /download failed/);
+    globalThis.fetch = async () => new Response('<html>Error</html>', { headers: { 'Content-Type': 'text/html' } });
+    await assert.rejects(downloadEvidence(evidence), /not an image/);
+    globalThis.fetch = async () => { throw new Error('must not fetch an untrusted host'); };
+    await assert.rejects(downloadEvidence({ ...evidence, url: 'https://untrusted.invalid/image' }), /Invalid image URL/);
+  } finally { globalThis.fetch = originalFetch; }
+});
 
 test('shipment evidence lists only confirmed image links that the browser can load', async () => {
   const previous = globalThis.Image;
