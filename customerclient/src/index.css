@@ -52,6 +52,13 @@
 }
 
 @layer components {
+  /* The public reference uses a quiet lavender wash; portal surfaces stay unchanged. */
+  .docket-landing {
+    background-image:
+      radial-gradient(ellipse at 20% 42%, color-mix(in srgb, var(--secondary) 65%, transparent), transparent 65%),
+      radial-gradient(ellipse at 85% 48%, color-mix(in srgb, var(--secondary) 70%, transparent), transparent 65%);
+  }
+
   @media (min-width: 64rem) {
     .portal-shell {
       padding-left: var(--portal-sidebar-width, 280px);
