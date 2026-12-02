@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, PackageCheck, Pencil, Plus } from 'lucide-react';
+import { MapPin, Package, PackageCheck, Pencil, Plus, Search } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
 import { getMyShipments } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
@@ -9,12 +9,11 @@ import { Button } from '../components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from '../components/ui/card';
-import { Input } from '../components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
 import { isShipmentEditable, type ShipmentStatus, type ShipmentSummary } from '../types/shipment';
@@ -52,12 +51,11 @@ function formatDate(value: string): string {
 
 function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
   return (
-    <Card className="h-full">
-      <CardHeader className="pb-4">
+    <Card className="h-full min-w-0">
+      <CardHeader className="pb-docket-md">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardDescription>Tracking number</CardDescription>
-            <CardTitle className="break-all font-mono text-base sm:text-lg">
+            <CardTitle className="break-all text-base">
               {shipment.trackingNumber}
             </CardTitle>
           </div>
@@ -70,8 +68,8 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
             <MapPin aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{shipment.recipientName}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm font-semibold wrap-anywhere">{shipment.recipientName}</p>
+            <p className="text-sm text-muted-foreground wrap-anywhere">
               {[shipment.city, shipment.state].filter(Boolean).join(', ')}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -91,12 +89,12 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="justify-between gap-3 border-t border-border pt-4">
+      <CardFooter className="mt-auto flex-wrap justify-between gap-docket-sm border-t border-border pt-docket-md">
         <Button asChild variant="outline">
           <Link to={`/shipments/${shipment.id}`}>View details</Link>
         </Button>
         {isShipmentEditable(shipment.status) && (
-          <Button asChild variant="outline">
+          <Button asChild variant="subtle">
             <Link to={`/shipments/${shipment.id}/edit`}>
               <Pencil data-icon="inline-start" aria-hidden="true" />
               Edit shipment
@@ -188,56 +186,74 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
   }, [search, shipments]);
 
   return (
-    <div className="min-h-svh bg-docket-panel">
+    <div className="min-h-svh bg-page-background portal-shell">
       <a
         href="#main-content"
         className="sr-only z-50 rounded-xl bg-background px-4 py-3 font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-[3px] focus:ring-ring/20"
       >
         Skip to content
       </a>
-      <PortalHeader session={session} activePage="shipments" onSignOut={onSignOut} />
+      <PortalHeader
+        session={session}
+        activePage="shipments"
+        onSignOut={onSignOut}
+        mobileActions={(
+          <Button asChild>
+            <Link to="/shipments/new">
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Create shipment
+            </Link>
+          </Button>
+        )}
+      />
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12"
+        className="mx-auto w-full max-w-7xl px-docket-md pt-docket-sm pb-docket-lg sm:px-docket-lg lg:px-docket-2xl lg:py-docket-xl"
       >
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 text-sm font-semibold text-docket-accent">CUSTOMER PORTAL</p>
-            <h1 className="font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
-              My shipments
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Check delivery status and review your recent shipments.
-            </p>
-          </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+        <div className="relative mb-docket-xl flex flex-col gap-docket-lg">
+          <div className="hidden justify-end lg:absolute lg:right-0 lg:top-0 lg:flex">
             <Button asChild>
               <Link to="/shipments/new">
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 Create shipment
               </Link>
             </Button>
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              {filteredShipments.length} {filteredShipments.length === 1 ? 'shipment' : 'shipments'} shown
+          </div>
+          <div className="flex flex-col items-center gap-docket-sm text-center">
+            <span className="grid size-12 place-items-center rounded-xl bg-secondary text-secondary-foreground" aria-hidden="true">
+              <Package className="size-6" />
+            </span>
+            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              My shipments
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Check delivery status and review your recent shipments.
             </p>
           </div>
+            <p className="sr-only" aria-live="polite">
+              {filteredShipments.length} {filteredShipments.length === 1 ? 'shipment' : 'shipments'} shown
+            </p>
         </div>
 
         <section aria-label="Shipment list">
-          <div className="mb-6 max-w-md">
-            <label htmlFor="shipment-search" className="mb-2 block text-sm font-medium">
+          <div className="mx-auto mb-docket-xl w-full max-w-[425px]">
+            <label htmlFor="shipment-search" className="sr-only">
               Search shipments
             </label>
-            <Input
+            <InputGroup className="h-11 rounded-xl border-border bg-background shadow-xs">
+              <InputGroupAddon className="pl-docket-md"><Search aria-hidden="true" /></InputGroupAddon>
+              <InputGroupInput
+              className="h-full pr-docket-md py-docket-sm placeholder:text-muted-foreground"
               id="shipment-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Tracking number, recipient, or city"
               aria-describedby="shipment-search-help"
-            />
-            <p id="shipment-search-help" className="mt-2 text-xs text-muted-foreground">
+              />
+            </InputGroup>
+            <p id="shipment-search-help" className="sr-only">
               Search loaded shipments. Load more to include older shipments.
             </p>
           </div>
@@ -260,7 +276,7 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
               Loading shipments…
             </p>
           ) : filteredShipments.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-docket-lg md:grid-cols-2">
               {filteredShipments.map((shipment) => (
                 <ShipmentCard key={shipment.id} shipment={shipment} />
               ))}

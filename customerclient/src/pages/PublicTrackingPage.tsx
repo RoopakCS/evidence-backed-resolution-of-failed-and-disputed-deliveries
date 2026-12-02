@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { LoaderCircle, Package, Search } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import {
@@ -10,12 +11,14 @@ import {
   CardTitle,
 } from '../components/ui/card';
 import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '../components/ui/field';
-import { Input } from '../components/ui/input';
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../components/ui/input-group';
+import { Skeleton } from '../components/ui/skeleton';
+import { PortalHeader } from '../components/PortalHeader';
+import { cn } from '../lib/utils';
+import type { LoginResponse } from '../types/auth';
 import { trackShipment } from '../api/shipmentApi';
 import { AuthApiError } from '../api/authApi';
 import type { PublicTrackingResponse, ShipmentStatus } from '../types/shipment';
@@ -61,7 +64,7 @@ function TrackingResult({ tracking }: { tracking: PublicTrackingResponse }) {
   );
 
   return (
-    <div className="mt-6 flex flex-col gap-6" aria-live="polite">
+    <div className="flex flex-col gap-docket-lg" aria-live="polite">
       <Card>
         <CardHeader>
           <CardDescription>Tracking number</CardDescription>
@@ -129,11 +132,15 @@ function TrackingResult({ tracking }: { tracking: PublicTrackingResponse }) {
   );
 }
 
-export function PublicTrackingPage() {
+export function PublicTrackingPage({ session, onSignOut }: {
+  session: LoginResponse | null;
+  onSignOut: () => Promise<void>;
+}) {
   const [trackingNumber, setTrackingNumber] = useState('');
   const [tracking, setTracking] = useState<PublicTrackingResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -144,6 +151,7 @@ export function PublicTrackingPage() {
       return;
     }
 
+    setHasSearched(true);
     setTracking(null);
     setError(null);
     setIsSearching(true);
@@ -157,15 +165,17 @@ export function PublicTrackingPage() {
     }
   };
 
+  const isCompactTop = hasSearched || isSearching || tracking !== null;
+
   return (
-    <div className="min-h-svh bg-docket-panel">
+    <div className={cn('flex min-h-svh flex-col bg-page-background', session && 'portal-shell')}>
       <a
         href="#main-content"
         className="sr-only z-50 rounded-xl bg-background px-4 py-3 font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-[3px] focus:ring-ring/20"
       >
         Skip to content
       </a>
-      <header className="border-b border-border bg-background">
+      {session ? <PortalHeader session={session} activePage="track" onSignOut={onSignOut} /> : <header className="border-b border-border bg-background">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5 text-foreground no-underline">
             <span className="grid size-10 place-items-center rounded-xl bg-docket-accent font-display text-lg font-bold text-white">
@@ -177,71 +187,94 @@ export function PublicTrackingPage() {
             <Link to="/login">Sign in</Link>
           </Button>
         </div>
-      </header>
+      </header>}
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8"
+        className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-docket-md py-docket-xl sm:px-docket-lg lg:px-docket-xl"
       >
-        <div className="mb-7">
-          <p className="mb-2 text-sm font-semibold text-docket-accent">PUBLIC TRACKING</p>
-          <h1 className="font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
+        <div
+          aria-hidden="true"
+          className={cn(
+            'shrink-0 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            isCompactTop ? 'h-0' : 'h-[16svh] sm:h-[22svh]',
+          )}
+        />
+
+        <section className="mx-auto flex w-full max-w-xl flex-col items-center text-center">
+          <div className="mb-docket-md grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
+            <Search className="size-5" aria-hidden="true" />
+          </div>
+
+          <h1 className="font-display text-3xl font-bold tracking-[-0.04em] text-foreground sm:text-4xl">
             Track a shipment
           </h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">
-            Enter your tracking number to see delivery progress. Public tracking does not show recipient
-            contact details or a street address.
+          <p className="mt-docket-sm text-sm text-muted-foreground sm:text-base">
+            Enter your tracking number to view real-time delivery status and updates.
           </p>
-        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Find your shipment</CardTitle>
-            <CardDescription>Use the tracking number provided when the shipment was created.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit}>
-              <FieldGroup className="sm:flex-row sm:items-end">
-                <Field className="flex-1">
-                  <FieldLabel htmlFor="tracking-number">Tracking number</FieldLabel>
-                  <Input
-                    id="tracking-number"
-                    name="trackingNumber"
-                    type="search"
-                    placeholder="DKT-XXXXXXXXXX"
-                    autoComplete="off"
-                    maxLength={50}
-                    value={trackingNumber}
-                    onChange={(event) => {
-                      setTrackingNumber(event.target.value);
-                      setTracking(null);
-                      setError(null);
-                    }}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? 'tracking-error' : 'tracking-help'}
-                    required
-                    disabled={isSearching}
-                  />
-                  {!error && (
-                    <FieldDescription id="tracking-help">
-                      The number is not case-sensitive.
-                    </FieldDescription>
+          <form onSubmit={handleSubmit} className="mt-docket-lg w-full" aria-label="Track a shipment">
+            <InputGroup className="h-14 rounded-full border-border bg-background px-2 shadow-card">
+              <InputGroupAddon align="inline-start" className="pl-3 text-muted-foreground">
+                <Package className="size-5" aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="tracking-number"
+                name="trackingNumber"
+                type="search"
+                aria-label="Tracking number"
+                placeholder="DKT-XXXXXXXXXX"
+                autoComplete="off"
+                maxLength={50}
+                value={trackingNumber}
+                onChange={(event) => {
+                  setTrackingNumber(event.target.value);
+                  setError(null);
+                }}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'tracking-error' : undefined}
+                disabled={isSearching}
+                className="h-full text-base [&::-webkit-search-cancel-button]:hidden"
+              />
+              <InputGroupAddon align="inline-end" className="pr-1">
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={isSearching}
+                  aria-label={isSearching ? 'Searching shipment' : 'Search shipment'}
+                  className="size-10 rounded-full"
+                >
+                  {isSearching ? (
+                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Search className="size-4" aria-hidden="true" />
                   )}
-                  {error && (
-                    <p id="tracking-error" className="text-sm font-medium text-destructive" role="alert">
-                      {error}
-                    </p>
-                  )}
-                </Field>
-                <Button type="submit" className="w-full sm:w-auto" disabled={isSearching}>
-                  {isSearching ? 'Searching…' : 'Track shipment'}
                 </Button>
-              </FieldGroup>
-            </form>
-          </CardContent>
-        </Card>
+              </InputGroupAddon>
+            </InputGroup>
 
-        {tracking && <TrackingResult tracking={tracking} />}
+            {error && (
+              <p id="tracking-error" className="mt-docket-sm text-sm font-medium text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+        </section>
+
+        {isCompactTop && (
+          <section className="mx-auto mt-docket-xl w-full max-w-3xl">
+            {isSearching ? (
+              <div className="tracking-result-enter flex flex-col gap-docket-lg" role="status" aria-label="Loading tracking details">
+                <Skeleton className="h-44 w-full rounded-2xl" />
+                <Skeleton className="h-56 w-full rounded-2xl" />
+              </div>
+            ) : tracking ? (
+              <div key={tracking.trackingNumber} className="tracking-result-enter">
+                <TrackingResult tracking={tracking} />
+              </div>
+            ) : null}
+          </section>
+        )}
       </main>
     </div>
   );

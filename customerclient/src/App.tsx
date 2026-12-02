@@ -1,30 +1,63 @@
-import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { loadAuthSession, revokeAuthSession, setSessionChangeListener } from './api/authApi';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { loadAuthSession, restoreAuthSession, revokeAuthSession, setSessionChangeListener, subscribeToAuthStorage } from './api/authApi';
 import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { PublicTrackingPage } from './pages/PublicTrackingPage';
+import { LandingPage } from './pages/LandingPage';
 import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
 import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
+import { PortalHeader } from './components/PortalHeader';
 import type { LoginResponse } from './types/auth';
-import loginHero from './assets/login-hero.webp';
-import registerHero from './assets/register-hero.webp';
+import loginHero from './assets/Docket-Image.png';
+import { Button } from './components/ui/button';
+import { Alert } from './components/ui/alert';
+
+const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then((module) => ({ default: module.AIAssistantPage })));
 
 function App() {
-  const [session, setSession] = useState<LoginResponse | null>(() => loadAuthSession());
+  const { pathname } = useLocation();
+  const [session, setSession] = useState<LoginResponse | null>(null);
+  const [authState, setAuthState] = useState<'restoring' | 'ready' | 'error'>('restoring');
+  const [restoreError, setRestoreError] = useState('');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
 
   useEffect(() => {
-    setSessionChangeListener(setSession);
-    return () => setSessionChangeListener(null);
-  }, []);
+    let active = true;
+    setSessionChangeListener((next) => {
+      if (active) { setSession(next); setAuthState('ready'); }
+    });
+    const unsubscribe = subscribeToAuthStorage();
+    void restoreAuthSession().then(() => {
+      if (!active) return;
+      setSession(loadAuthSession());
+      setAuthState('ready');
+    }).catch((error: unknown) => {
+      if (!active) return;
+      if (!loadAuthSession()) { setSession(null); setAuthState('ready'); return; }
+      setRestoreError(error instanceof Error ? error.message : 'Unable to restore your session. Please try again.');
+      setAuthState('error');
+    });
+    return () => { active = false; unsubscribe(); setSessionChangeListener(null); };
+  }, [restoreAttempt]);
 
   const handleSignOut = async () => {
     await revokeAuthSession();
   };
 
+  if (authState === 'restoring' && pathname !== '/track' && pathname !== '/') return <main className="grid min-h-svh place-items-center bg-page-background p-docket-lg"><p role="status">Restoring your session…</p></main>;
+  if (authState === 'error' && pathname !== '/track' && pathname !== '/') return (
+    <main className="grid min-h-svh place-items-center bg-page-background p-docket-lg">
+      <Alert className="flex max-w-md flex-col gap-docket-md">
+        <p>{restoreError}</p>
+        <Button onClick={() => { setAuthState('restoring'); setRestoreAttempt((attempt) => attempt + 1); }}>Retry</Button>
+        <Button variant="outline" onClick={() => { void revokeAuthSession(); setSession(null); setAuthState('ready'); }}>Sign out</Button>
+      </Alert>
+    </main>
+  );
   return (
     <Routes>
       <Route
@@ -33,7 +66,7 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout heroImage={loginHero}>
+            <AuthLayout heroImage={loginHero} login>
               <LoginPage onSuccess={setSession} />
             </AuthLayout>
           )
@@ -45,64 +78,26 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout heroImage={registerHero}>
+            <AuthLayout heroImage={loginHero} registration>
               <RegisterPage onSuccess={setSession} />
             </AuthLayout>
           )
         }
       />
-      <Route path="/track" element={<PublicTrackingPage />} />
-      <Route
-        path="/profile"
-        element={
-          session ? (
-            <ProfilePage session={session} onSignOut={handleSignOut} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/shipments/new"
-        element={
-          session ? (
-            <ShipmentFormPage session={session} onSignOut={handleSignOut} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/shipments/:shipmentId/edit"
-        element={
-          session ? (
-            <ShipmentFormPage session={session} onSignOut={handleSignOut} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/shipments/:shipmentId"
-        element={
-          session ? (
-            <ShipmentDetailsPage session={session} onSignOut={handleSignOut} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/shipments"
-        element={
-          session ? (
-            <ShipmentsPage session={session} onSignOut={handleSignOut} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route path="/" element={<Navigate to={session ? '/profile' : '/login'} replace />} />
+      <Route path="/track" element={<PublicTrackingPage session={session} onSignOut={handleSignOut} />} />
+      <Route element={session ? <Outlet /> : <Navigate to="/login" replace />}>
+        <Route path="/assistant" element={session && (
+          <Suspense fallback={<div className="min-h-svh bg-page-background portal-shell"><PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} /><p role="status" className="p-docket-xl">Loading Docket AI…</p></div>}>
+            <AIAssistantPage key={session.user.id} session={session} onSignOut={handleSignOut} />
+          </Suspense>
+        )} />
+        <Route path="/profile" element={session && <ProfilePage session={session} onSignOut={handleSignOut} />} />
+        <Route path="/shipments/new" element={session && <ShipmentFormPage session={session} onSignOut={handleSignOut} />} />
+        <Route path="/shipments/:shipmentId/edit" element={session && <ShipmentFormPage session={session} onSignOut={handleSignOut} />} />
+        <Route path="/shipments/:shipmentId" element={session && <ShipmentDetailsPage session={session} onSignOut={handleSignOut} />} />
+        <Route path="/shipments" element={session && <ShipmentsPage session={session} onSignOut={handleSignOut} />} />
+      </Route>
+      <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<Navigate to={session ? '/profile' : '/login'} replace />} />
     </Routes>
   );

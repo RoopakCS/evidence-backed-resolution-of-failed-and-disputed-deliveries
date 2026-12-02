@@ -45,6 +45,7 @@ export interface UserResponse {
   role: UserRole;
   isActive: boolean;
   address?: string | null;
+  createdAt?: string;
 }
 
 export interface LoginResponse {

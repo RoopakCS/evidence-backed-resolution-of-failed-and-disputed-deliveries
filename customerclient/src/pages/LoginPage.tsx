@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, LockKeyhole } from 'lucide-react';
 import { AuthApiError, loginCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+import { InputGroup, InputGroupInput, InputGroupAddon } from '../components/ui/input-group';
+import { Field, FieldGroup, FieldLabel } from '../components/ui/field';
+import { Separator } from '../components/ui/separator';
 import type { LoginResponse } from '../types/auth';
 
 interface LoginPageProps {
@@ -30,6 +31,8 @@ function validateLoginForm(values: LoginFormValues): LoginFormErrors {
 
   if (!values.emailOrPhone.trim()) {
     errors.emailOrPhone = 'Email or phone number is required';
+  } else if (values.emailOrPhone.includes('@') ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.emailOrPhone.trim()) : !/^[+\d\s().-]{7,20}$/.test(values.emailOrPhone.trim())) {
+    errors.emailOrPhone = 'Enter a valid email address or phone number';
   }
 
   if (!values.password) {
@@ -57,7 +60,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault(); if (isSubmitting) return;
     setFormError(null);
 
     const validationErrors = validateLoginForm(values);
@@ -90,23 +93,26 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
   };
 
   return (
-    <Card className="border-0 shadow-none">
-      <CardHeader className="px-6 pb-5 pt-7 sm:px-8 sm:pt-8">
-        <CardTitle className="text-[30px]">Sign in</CardTitle>
-        <CardDescription>Access your shipments and delivery evidence.</CardDescription>
+    <Card className="auth-form border-0 shadow-none">
+      <CardHeader className="px-0 pb-docket-lg pt-0">
+        <CardTitle role="heading" aria-level={1} className="text-3xl">Sign in to Docket</CardTitle>
+        <CardDescription>Sign in to view and track your shipments.</CardDescription>
       </CardHeader>
 
-      <CardContent className="px-6 pb-6 sm:px-8 sm:pb-8">
+      <CardContent className="px-0 pb-docket-lg">
         {formError && (
           <Alert variant="destructive" className="mb-5">
             {formError}
           </Alert>
         )}
 
-        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-          <div className="space-y-2">
-            <Label htmlFor="loginEmailOrPhone">Email or phone number</Label>
-            <Input
+        <form onSubmit={handleSubmit} noValidate>
+          <FieldGroup>
+          <Field data-invalid={Boolean(fieldErrors.emailOrPhone || (values.emailOrPhone.trim() && validateLoginForm(values).emailOrPhone))}>
+            <FieldLabel htmlFor="loginEmailOrPhone">Email or phone number</FieldLabel>
+            <InputGroup className="h-11">
+            <InputGroupAddon><Mail aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput
               id="loginEmailOrPhone"
               name="emailOrPhone"
               type="text"
@@ -115,27 +121,28 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               value={values.emailOrPhone}
               onChange={(event) => handleChange('emailOrPhone', event.target.value)}
               disabled={isSubmitting}
-              aria-invalid={Boolean(fieldErrors.emailOrPhone)}
+              aria-invalid={Boolean(fieldErrors.emailOrPhone || (values.emailOrPhone.trim() && validateLoginForm(values).emailOrPhone))}
               aria-describedby={fieldErrors.emailOrPhone ? 'loginEmailError' : undefined}
               required
             />
+            </InputGroup>
             {fieldErrors.emailOrPhone && (
               <p id="loginEmailError" className="text-sm font-medium text-destructive">
                 {fieldErrors.emailOrPhone}
               </p>
             )}
-          </div>
+          </Field>
 
-          <div className="space-y-2">
-            <Label htmlFor="loginPassword">Password</Label>
-            <div className="relative">
-              <Input
+          <Field data-invalid={Boolean(fieldErrors.password)}>
+            <FieldLabel htmlFor="loginPassword">Password</FieldLabel>
+            <InputGroup className="h-11">
+              <InputGroupAddon><LockKeyhole aria-hidden="true" /></InputGroupAddon>
+              <InputGroupInput
                 id="loginPassword"
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 placeholder="Enter your password"
-                className="pr-14"
                 value={values.password}
                 onChange={(event) => handleChange('password', event.target.value)}
                 disabled={isSubmitting}
@@ -143,11 +150,12 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                 aria-describedby={fieldErrors.password ? 'loginPasswordError' : undefined}
                 required
               />
+              <InputGroupAddon align="inline-end">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-0 rounded-xl text-muted-foreground hover:text-foreground"
+                disabled={isSubmitting}
                 onClick={() => setShowPassword((previous) => !previous)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
@@ -158,15 +166,16 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   <Eye aria-hidden="true" />
                 )}
               </Button>
-            </div>
+              </InputGroupAddon>
+            </InputGroup>
             {fieldErrors.password && (
               <p id="loginPasswordError" className="text-sm font-medium text-destructive">
                 {fieldErrors.password}
               </p>
             )}
-          </div>
+          </Field>
 
-          <Button type="submit" className="mt-1 w-full" disabled={isSubmitting}>
+          <Button type="submit" className="mt-1 w-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100" disabled={isSubmitting || Object.keys(validateLoginForm(values)).length > 0}>
             {isSubmitting ? (
               <>
                 <LoaderCircle className="animate-spin" aria-hidden="true" />
@@ -174,22 +183,18 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               </>
             ) : (
               <>
-                Sign in
+                Sign in to Docket
                 <ArrowRight aria-hidden="true" />
               </>
             )}
           </Button>
+          </FieldGroup>
         </form>
       </CardContent>
 
-      <CardFooter className="justify-center gap-1.5 px-6 py-5 text-sm sm:px-8">
-        <span className="text-muted-foreground">New to Docket?</span>
-        <Link
-          to="/register"
-          className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-docket-accent underline-offset-4 hover:bg-secondary hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
-        >
-          Create customer account
-        </Link>
+      <CardFooter className="flex-col gap-docket-lg px-0 pb-0 text-sm">
+        <div className="flex w-full items-center gap-docket-md"><Separator className="flex-1" /><span className="shrink-0 text-muted-foreground">New to Docket?</span><Separator className="flex-1" /></div>
+        <Button asChild variant="outline" className="w-full"><Link to="/register">Create a customer account</Link></Button>
       </CardFooter>
     </Card>
   );

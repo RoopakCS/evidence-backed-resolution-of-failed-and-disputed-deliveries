@@ -1,2 +1,120 @@
 @import 'tailwindcss';
 @import '../../design-system/tokens.css';
+
+/* Auth input groups own the surface and border. Keep these scoped overrides
+   outside Tailwind layers so control height/hover utilities cannot split it. */
+.auth-form [data-slot="input-group"] {
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.auth-form [data-slot="input-group-control"] {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  max-height: 100%;
+  padding-block: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.auth-form [data-slot="input-group-addon"] {
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 100%;
+  padding-block: 0;
+  border: 0;
+  background-color: transparent;
+}
+
+.auth-form [data-slot="input-group-addon"] button {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.auth-form [data-slot="input-group-addon"] button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+
+.auth-form input:is(:autofill, :-webkit-autofill) {
+  -webkit-box-shadow: 0 0 0 1000px var(--background) inset !important;
+  box-shadow: 0 0 0 1000px var(--background) inset !important;
+  -webkit-text-fill-color: var(--foreground);
+}
+
+@layer components {
+  /* The public reference uses a quiet lavender wash; portal surfaces stay unchanged. */
+  .docket-landing {
+    background-image:
+      radial-gradient(ellipse at 20% 42%, color-mix(in srgb, var(--secondary) 65%, transparent), transparent 65%),
+      radial-gradient(ellipse at 85% 48%, color-mix(in srgb, var(--secondary) 70%, transparent), transparent 65%);
+  }
+
+  @media (min-width: 64rem) {
+    .portal-shell {
+      padding-left: var(--portal-sidebar-width, 280px);
+      transition: padding-left 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .portal-shell {
+      transition: none;
+    }
+  }
+
+  .assistant-scroll-fade {
+    /* A spatial alpha mask: scrolling through the top 24px fades content in either
+       direction without timers, event handlers, or covering the composer. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--space-lg));
+    mask-image: linear-gradient(to bottom, transparent, black var(--space-lg));
+  }
+
+  .assistant-markdown {
+    @apply text-sm leading-relaxed;
+    & > * + * { @apply mt-3; }
+    & p { @apply whitespace-pre-wrap; }
+    & ul { @apply list-disc pl-5; }
+    & ol { @apply list-decimal pl-5; }
+    & li + li { @apply mt-1; }
+    & li > p + p { @apply mt-2; }
+    & :is(h1, h2, h3, h4, h5, h6) { @apply font-heading text-base font-semibold; }
+    & a { @apply text-primary underline underline-offset-2; }
+    & a:focus-visible { @apply rounded-sm outline-2 outline-ring outline-offset-2; }
+    & blockquote { @apply border-l-2 border-border pl-3 text-muted-foreground; }
+    & code { @apply font-mono text-xs whitespace-pre-wrap; }
+    & table { @apply min-w-full border-collapse text-left; }
+    & :is(th, td) { @apply border border-border p-2 align-top; }
+    & th { @apply font-semibold; }
+  }
+
+  @keyframes tracking-result-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .tracking-result-enter {
+    animation: tracking-result-enter 280ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tracking-result-enter {
+      animation: none;
+    }
+  }
+}

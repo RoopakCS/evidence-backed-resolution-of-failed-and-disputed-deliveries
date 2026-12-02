@@ -24,6 +24,19 @@ public partial class ChatService : IChatService
     private const string MalformedToolCallResponse =
         "I couldn't complete that request because the tool response was invalid.";
 
+    private static readonly IReadOnlyDictionary<string, string> ToolStatusMessages =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["get_my_shipments"] = "Getting your shipment details...",
+            ["get_delivery_attempt_history"] = "Finding delivery attempts...",
+            ["get_delivery_instructions"] = "Checking delivery instructions..."
+        };
+
+    private static string GetToolStatusMessage(string toolName) =>
+        ToolStatusMessages.TryGetValue(toolName, out var message)
+            ? message
+            : "Gathering information...";
+
     private readonly IConversationRepository _conversationRepository;
     private readonly IMessageRepository _messageRepository;
     private readonly GroqClient _groqClient;
@@ -56,10 +69,23 @@ public partial class ChatService : IChatService
         _logger = logger;
     }
 
+    public Task<SendMessageResponse> SendMessageAsync(
+        Guid customerId,
+        SendMessageRequest request,
+        string accessToken,
+        CancellationToken cancellationToken = default)
+        => SendMessageAsync(
+            customerId,
+            request,
+            accessToken,
+            onToolStatus: null,
+            cancellationToken);
+
     public async Task<SendMessageResponse> SendMessageAsync(
         Guid customerId,
         SendMessageRequest request,
         string accessToken,
+        Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken = default)
     {
         var conversation = await _conversationRepository
@@ -116,6 +142,7 @@ public partial class ChatService : IChatService
                 groqMessages,
                 customerId,
                 accessToken,
+                onToolStatus,
                 cancellationToken);
         }
         catch (GroqServiceException ex)
@@ -149,6 +176,28 @@ public partial class ChatService : IChatService
         {
             UserMessage = MapToMessageResponse(userMessage),
             AssistantMessage = MapToMessageResponse(assistantMessage)
+        };
+    }
+
+    public async Task<ChatHistoryResponse> GetHistoryPageAsync(
+        Guid customerId,
+        int pageSize,
+        Guid? beforeMessageId,
+        CancellationToken cancellationToken = default)
+    {
+        var conversation = await _conversationRepository.GetByCustomerIdAsync(customerId, cancellationToken);
+        if (conversation == null) return new ChatHistoryResponse { ConversationId = Guid.Empty };
+
+        var rows = await _messageRepository.GetHistoryPageAsync(
+            conversation.Id, pageSize, beforeMessageId, cancellationToken);
+        var hasMore = rows.Count > pageSize;
+        var page = rows.Take(pageSize).Reverse().ToList();
+        return new ChatHistoryResponse
+        {
+            ConversationId = conversation.Id,
+            Messages = page.Select(MapToMessageResponse).ToList(),
+            HasMore = hasMore,
+            NextBeforeMessageId = hasMore ? page[0].Id : null
         };
     }
 
@@ -241,6 +290,7 @@ public partial class ChatService : IChatService
         List<GroqMessageDto> groqMessages,
         Guid customerId,
         string accessToken,
+        Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken)
     {
         var toolCallRounds = 0;
@@ -331,6 +381,7 @@ public partial class ChatService : IChatService
                     customerId,
                     accessToken,
                     toolResultCache,
+                    onToolStatus,
                     cancellationToken);
 
                 groqMessages.Add(new GroqMessageDto
@@ -360,6 +411,7 @@ public partial class ChatService : IChatService
         Guid customerId,
         string accessToken,
         Dictionary<string, string> toolResultCache,
+        Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken)
     {
         var function = toolCall.Function;
@@ -423,6 +475,14 @@ public partial class ChatService : IChatService
 
             try
             {
+                if (onToolStatus is not null)
+                {
+                    await onToolStatus(new ToolExecutionEvent(
+                        "tool_status",
+                        function.Name,
+                        GetToolStatusMessage(function.Name)));
+                }
+
                 var toolResult = await _toolExecutor.ExecuteAsync(
                     function.Name,
                     argumentsDocument.RootElement,
@@ -433,6 +493,13 @@ public partial class ChatService : IChatService
                 if (!IsErrorToolPayload(toolResult))
                 {
                     toolResultCache[cacheKey] = toolResult;
+                }
+
+                if (onToolStatus is not null)
+                {
+                    await onToolStatus(new ToolExecutionEvent(
+                        "tool_completed",
+                        function.Name));
                 }
 
                 return toolResult;
