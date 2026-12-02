@@ -1,6 +1,4 @@
 using System.Text.Json.Serialization;
-using Amazon;
-using Amazon.S3;
 using DeliveryAttemptService.Configuration;
 using DeliveryAttemptService.Data;
 using DeliveryAttemptService.Middleware;
@@ -27,15 +25,8 @@ builder.Services.AddControllers()
     });
 
 // ── Configuration & Security ─────────────────────────────────────────────────
-var evidenceStorageSettings = builder.Configuration
-    .GetSection(EvidenceStorageSettings.SectionName)
-    .Get<EvidenceStorageSettings>()
-    ?? throw new InvalidOperationException("Evidence storage configuration is missing.");
-
 builder.Services.Configure<EvidenceStorageSettings>(
     builder.Configuration.GetSection(EvidenceStorageSettings.SectionName));
-builder.Services.AddSingleton<IAmazonS3>(
-    _ => new AmazonS3Client(RegionEndpoint.GetBySystemName(evidenceStorageSettings.Region)));
 
 builder.Services.AddDocketSecurity(builder.Configuration);
 
@@ -70,7 +61,7 @@ builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IInstructionDecisionService, InstructionDecisionService>();
 builder.Services.AddScoped<IAttemptService, AttemptService>();
-builder.Services.AddScoped<IEvidenceService, EvidenceService>();
+builder.Services.AddHttpClient<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IOfflineSyncService, OfflineSyncService>();
 
 var app = builder.Build();

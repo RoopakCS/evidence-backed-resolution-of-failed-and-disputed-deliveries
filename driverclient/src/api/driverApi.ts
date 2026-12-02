@@ -446,7 +446,9 @@ export async function uploadAttemptEvidence(
   const upload = await readJson<{
     evidenceId: string
     uploadUrl: string
-    requiredUploadHeaders: Record<string, string>
+    uploadMethod?: string
+    requiredUploadHeaders?: Record<string, string>
+    uploadFormFields?: Record<string, string>
   }>(uploadUrlResponse, 'DeliveryAttemptService')
 
   if (!upload.uploadUrl || !upload.evidenceId) {
@@ -456,12 +458,26 @@ export async function uploadAttemptEvidence(
     )
   }
 
+  const formFields = upload.uploadFormFields ?? {}
+  const hasFormFields = Object.keys(formFields).length > 0
+  let uploadBody: BodyInit = file
+  const uploadHeaders = { ...(upload.requiredUploadHeaders ?? {}) }
+
+  if (hasFormFields) {
+    const formData = new FormData()
+    for (const [key, value] of Object.entries(formFields)) {
+      formData.append(key, value)
+    }
+    formData.append('file', file)
+    uploadBody = formData
+  }
+
   const storageResponse = await fetchFromService(
     upload.uploadUrl,
     {
-      method: 'PUT',
-      headers: upload.requiredUploadHeaders,
-      body: file,
+      method: upload.uploadMethod ?? (hasFormFields ? 'POST' : 'PUT'),
+      headers: uploadHeaders,
+      body: uploadBody,
     },
     'evidence storage',
   )

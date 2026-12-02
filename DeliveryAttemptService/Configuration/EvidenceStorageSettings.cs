@@ -4,9 +4,13 @@ public sealed class EvidenceStorageSettings
 {
     public const string SectionName = "EvidenceStorage";
 
-    public string BucketName { get; set; } = "docket-evidence-dev";
+    public string CloudName { get; set; } = string.Empty;
 
-    public string Region { get; set; } = "us-east-1";
+    public string ApiKey { get; set; } = string.Empty;
+
+    public string ApiSecret { get; set; } = string.Empty;
+
+    public string Folder { get; set; } = "docket/evidence";
 
     public int UploadUrlExpiryMinutes { get; set; } = 15;
 

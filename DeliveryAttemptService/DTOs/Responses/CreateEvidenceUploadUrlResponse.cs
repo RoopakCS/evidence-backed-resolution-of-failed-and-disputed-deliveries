@@ -16,5 +16,9 @@ public class CreateEvidenceUploadUrlResponse
 
     public DateTime Expiration { get; set; }
 
+    public string UploadMethod { get; set; } = "POST";
+
     public Dictionary<string, string> RequiredUploadHeaders { get; set; } = new();
+
+    public Dictionary<string, string> UploadFormFields { get; set; } = new();
 }
