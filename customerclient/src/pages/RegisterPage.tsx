@@ -228,7 +228,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
         </form>
       </CardContent>
       <CardFooter className="flex-wrap justify-center gap-docket-xs px-0 pt-0 pb-0 text-sm">
-        <span className="text-muted-foreground">Already have an account?</span><Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
+        <span className="text-muted-foreground">Already have an account?</span><Link to="/login" className="inline-flex min-h-11 items-center rounded-sm px-docket-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sign in</Link>
       </CardFooter>
     </Card>
   );
