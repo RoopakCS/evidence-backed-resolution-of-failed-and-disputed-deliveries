@@ -1,75 +1,30 @@
-# React + TypeScript + Vite
+# Docket Admin Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The admin-facing delivery operations interface, built with React, TypeScript, Vite, Tailwind CSS v4, and shadcn/ui (Base UI).
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From this directory:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Use `npm run build` for a production build and `npm run lint` for ESLint.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+The admin client signs in through IdentityService and loads shipment pages, shipment history, public tracking, returns, reschedules, and delivery instructions from ShipmentManagementService. It also reads attempts, evidence, driver instruction decisions, and creates driver assignments through DeliveryAttemptService. The account sheet reads and updates the signed-in profile and can update driver verification through IdentityService. Sign in with an account whose role is `Administrator`. Metrics are derived only from the loaded shipment pages and attempt responses; ticket/dispute data is not shown because the backend does not expose an admin ticket endpoint.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Shipment creation and driver assignment require existing IdentityService IDs. The backend does not expose an administrator customer or driver directory, so those IDs must be obtained from the existing identity records.
 
-```
+The Vite development server proxies API requests to local services using these defaults:
+
+| Service | Default URL | Override |
+| --- | --- | --- |
+| IdentityService | `http://localhost:5000` | `VITE_IDENTITY_API_URL` |
+| ShipmentManagementService | `http://localhost:5001` | `VITE_SHIPMENT_API_URL` |
+| DeliveryAttemptService | `http://localhost:5002` | `VITE_DELIVERY_ATTEMPT_API_URL` |
+
+Set overrides in the shell or an `adminclient/.env.local` file when services use different URLs. A production deployment must provide equivalent same-origin routes: `/api/auth`, `/api/users`, and `/api/drivers` to IdentityService; `/api/shipments` to ShipmentManagementService; and `/api/driver`, `/api/attempts`, and `/api/evidence` to DeliveryAttemptService.
+
+shadcn configuration lives in `components.json`; reusable UI primitives are in `src/components/ui`.

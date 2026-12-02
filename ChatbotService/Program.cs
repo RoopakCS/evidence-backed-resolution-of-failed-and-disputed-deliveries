@@ -1,10 +1,15 @@
 using ChatbotService.AI;
 using ChatbotService.Configuration;
 using ChatbotService.Data;
+using ChatbotService.Middleware;
 using ChatbotService.Repositories.Implementations;
 using ChatbotService.Repositories.Interfaces;
 using ChatbotService.Services.Implementations;
 using ChatbotService.Services.Interfaces;
+using ChatbotService.Tools;
+using ChatbotService.Tools.DeliveryAttemptTools;
+using ChatbotService.Tools.Interfaces;
+using ChatbotService.Tools.ShipmentTools;
 using Docket.Security.Extensions;
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +18,13 @@ using MySqlConnector;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
+
+var contentRootEnvPath = Path.Combine(builder.Environment.ContentRootPath, ".env");
+if (File.Exists(contentRootEnvPath))
+{
+    Env.NoClobber().Load(contentRootEnvPath);
+    builder.Configuration.AddEnvironmentVariables();
+}
 
 builder.Services.AddControllers();
 
@@ -50,6 +62,24 @@ builder.Services.AddSingleton<PromptLoader>();
 
 builder.Services.AddHttpClient<GroqClient>();
 
+builder.Services.AddHttpClient<GetMyShipmentsTool>();
+
+builder.Services.AddTransient<IChatTool>(
+    sp => sp.GetRequiredService<GetMyShipmentsTool>()
+);
+
+builder.Services.AddHttpClient<GetDeliveryAttemptHistoryTool>();
+builder.Services.AddHttpClient<GetDeliveryInstructionsTool>();
+
+builder.Services.AddTransient<IChatTool>(
+    sp => sp.GetRequiredService<GetDeliveryAttemptHistoryTool>());
+
+builder.Services.AddTransient<IChatTool>(
+    sp => sp.GetRequiredService<GetDeliveryInstructionsTool>());
+
+builder.Services.AddScoped<ToolRegistry>();
+builder.Services.AddScoped<ToolExecutor>();
+
 builder.Services.Configure<ChatbotSettings>(
     builder.Configuration.GetSection("Chatbot"));
 
@@ -63,6 +93,8 @@ builder.Services.PostConfigure<GroqSettings>(options =>
 });
 
 var app = builder.Build();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseHttpsRedirection();
 

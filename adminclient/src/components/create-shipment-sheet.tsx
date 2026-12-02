@@ -1,0 +1,197 @@
+import { useState, type FormEvent } from 'react'
+import { LoaderCircle, PackagePlus } from 'lucide-react'
+import { ApiError, mutateAdminJson, type ShipmentDetail } from '@/api/admin-api'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+
+function optionalNumber(value: FormDataEntryValue | null) {
+  const text = String(value ?? '').trim()
+  if (!text) return null
+  const number = Number(text)
+  return Number.isFinite(number) ? number : null
+}
+
+function formValue(form: FormData, name: string) {
+  return String(form.get(name) ?? '').trim()
+}
+
+export function CreateShipmentSheet({
+  open,
+  onOpenChange,
+  onCreated,
+  onUnauthorized,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated: (shipment: ShipmentDetail) => void
+  onUnauthorized: () => void
+}) {
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setIsSaving(true)
+
+    const form = new FormData(event.currentTarget)
+    const expectedDeliveryDate = new Date(formValue(form, 'expectedDeliveryDate'))
+    if (Number.isNaN(expectedDeliveryDate.getTime())) {
+      setError('Enter a valid expected delivery date.')
+      setIsSaving(false)
+      return
+    }
+
+    const body = {
+      customerId: formValue(form, 'customerId'),
+      recipientName: formValue(form, 'recipientName'),
+      recipientPhone: formValue(form, 'recipientPhone'),
+      addressLine1: formValue(form, 'addressLine1'),
+      addressLine2: formValue(form, 'addressLine2') || null,
+      city: formValue(form, 'city'),
+      state: formValue(form, 'state'),
+      postalCode: formValue(form, 'postalCode'),
+      country: formValue(form, 'country'),
+      latitude: optionalNumber(form.get('latitude')),
+      longitude: optionalNumber(form.get('longitude')),
+      expectedDeliveryDate: expectedDeliveryDate.toISOString(),
+    }
+
+    try {
+      const shipment = await mutateAdminJson<ShipmentDetail>(
+        '/api/shipments',
+        'POST',
+        body,
+      )
+      onCreated(shipment)
+      onOpenChange(false)
+    } catch (submitError) {
+      if (submitError instanceof ApiError && submitError.statusCode === 401) {
+        onUnauthorized()
+        return
+      }
+      setError(
+        submitError instanceof ApiError
+          ? submitError.message
+          : 'Shipment could not be created.',
+      )
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="admin-workflow-sheet sm:max-w-2xl">
+        <SheetHeader>
+          <SheetTitle>Create shipment</SheetTitle>
+          <SheetDescription>
+            Add a shipment through ShipmentManagementService. Enter the customer&apos;s
+            existing IdentityService ID.
+          </SheetDescription>
+        </SheetHeader>
+
+        <form id="create-shipment-form" onSubmit={(event) => void handleSubmit(event)}>
+          <div className="workflow-form-scroll">
+            {error && (
+              <Alert variant="destructive" className="workflow-alert">
+                <AlertTitle>Shipment was not created</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <FieldGroup className="workflow-form-grid">
+              <Field>
+                <FieldLabel htmlFor="create-customer-id">Customer ID</FieldLabel>
+                <Input
+                  id="create-customer-id"
+                  name="customerId"
+                  autoComplete="off"
+                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                  title="Enter a valid user ID."
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-expected-date">Expected delivery</FieldLabel>
+                <Input
+                  id="create-expected-date"
+                  name="expectedDeliveryDate"
+                  type="datetime-local"
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-recipient-name">Recipient name</FieldLabel>
+                <Input id="create-recipient-name" name="recipientName" maxLength={150} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-recipient-phone">Recipient phone</FieldLabel>
+                <Input
+                  id="create-recipient-phone"
+                  name="recipientPhone"
+                  type="tel"
+                  maxLength={20}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-address-line-1">Address line 1</FieldLabel>
+                <Input id="create-address-line-1" name="addressLine1" maxLength={200} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-address-line-2">Address line 2</FieldLabel>
+                <Input id="create-address-line-2" name="addressLine2" maxLength={200} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-city">City</FieldLabel>
+                <Input id="create-city" name="city" maxLength={100} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-state">State</FieldLabel>
+                <Input id="create-state" name="state" maxLength={100} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-postal-code">Postal code</FieldLabel>
+                <Input id="create-postal-code" name="postalCode" maxLength={20} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-country">Country</FieldLabel>
+                <Input id="create-country" name="country" maxLength={100} required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-latitude">Latitude (optional)</FieldLabel>
+                <Input id="create-latitude" name="latitude" type="number" step="any" min="-90" max="90" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-longitude">Longitude (optional)</FieldLabel>
+                <Input id="create-longitude" name="longitude" type="number" step="any" min="-180" max="180" />
+              </Field>
+            </FieldGroup>
+          </div>
+          <SheetFooter>
+            <Button type="submit" form="create-shipment-form" disabled={isSaving}>
+              {isSaving
+                ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
+                : <PackagePlus data-icon="inline-start" aria-hidden="true" />}
+              {isSaving ? 'Creating shipment…' : 'Create shipment'}
+            </Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  )
+}
