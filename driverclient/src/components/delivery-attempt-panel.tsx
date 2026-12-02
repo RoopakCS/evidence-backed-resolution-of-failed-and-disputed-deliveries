@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
+  Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   FileCheck2,
   LoaderCircle,
   Upload,
+  X,
 } from 'lucide-react'
 import {
   getDriverAttempts,
@@ -34,17 +38,16 @@ import {
 } from '@/components/ui/card'
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/utils'
 
 const failureReasons: { value: FailureReason; label: string }[] = [
   { value: 'RecipientUnavailable', label: 'Recipient unavailable' },
@@ -82,6 +85,12 @@ function formatCapturedAt(value: string): string {
   }).format(new Date(value))
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 function sortAttempts(attempts: DeliveryAttempt[]): DeliveryAttempt[] {
   return [...attempts].sort(
     (left, right) =>
@@ -99,6 +108,7 @@ export function DeliveryAttemptPanel({
   const [historyVersion, setHistoryVersion] = useState(0)
   const [isLoadingHistory, setIsLoadingHistory] = useState(true)
   const [historyError, setHistoryError] = useState<string | null>(null)
+  const [showAllAttempts, setShowAllAttempts] = useState(false)
   const [result, setResult] = useState<AttemptResult>('Delivered')
   const [failureReason, setFailureReason] = useState<FailureReason | null>(null)
   const [failureReasonError, setFailureReasonError] = useState(false)
@@ -114,6 +124,7 @@ export function DeliveryAttemptPanel({
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
   const [evidenceFileError, setEvidenceFileError] = useState<string | null>(null)
   const [evidenceError, setEvidenceError] = useState<string | null>(null)
+  const [evidenceSuccess, setEvidenceSuccess] = useState(false)
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -144,13 +155,30 @@ export function DeliveryAttemptPanel({
     return () => controller.abort()
   }, [historyVersion, onSessionExpired, shipmentId])
 
+  const evidencePreviewUrl = useMemo(() => {
+    if (!evidenceFile || !evidenceFile.type.startsWith('image/')) return null
+    return URL.createObjectURL(evidenceFile)
+  }, [evidenceFile])
+
+  useEffect(() => {
+    return () => {
+      if (evidencePreviewUrl) {
+        URL.revokeObjectURL(evidencePreviewUrl)
+      }
+    }
+  }, [evidencePreviewUrl])
+
   const latestAttempt = attempts[0] ?? null
+  const previousAttempts = attempts.slice(1)
   const confirmedEvidence =
     latestAttempt?.evidence.filter((evidence) => Boolean(evidence.contentHash)) ??
     []
   const hasDelivered =
     deliveryState.toLowerCase() === 'delivered' ||
     latestAttempt?.result === 'Delivered'
+
+  const stepOneDone = Boolean(latestAttempt) && !isRecordingAnotherAttempt
+  const stepTwoActive = Boolean(latestAttempt)
 
   function handleResultChange(value: readonly string[]) {
     const nextResult = value[0]
@@ -221,14 +249,22 @@ export function DeliveryAttemptPanel({
     setEvidenceFile(file)
     setEvidenceFileError(null)
     setEvidenceError(null)
+    setEvidenceSuccess(false)
     if (file && (file.size < 1 || file.size > 100 * 1024 * 1024)) {
       setEvidenceFileError('Choose a file that is no larger than 100 MB.')
     }
   }
 
+  function clearSelectedFile() {
+    setEvidenceFile(null)
+    setEvidenceFileError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
   async function handleUploadEvidence(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setEvidenceError(null)
+    setEvidenceSuccess(false)
 
     if (!evidenceFile) {
       setEvidenceFileError('Choose a photo or evidence file to upload.')
@@ -259,6 +295,7 @@ export function DeliveryAttemptPanel({
       )
       setEvidenceFile(null)
       setEvidenceType('DeliveryPhoto')
+      setEvidenceSuccess(true)
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (error) {
       if (!loadDriverSession()) {
@@ -274,17 +311,75 @@ export function DeliveryAttemptPanel({
   return (
     <section aria-labelledby="delivery-outcome-heading">
       <Separator />
-      <div className="flex flex-col gap-4 pt-5">
-        <div>
-          <h3
-            id="delivery-outcome-heading"
-            className="font-heading text-base font-semibold"
+      <div className="flex flex-col gap-docket-md pt-docket-md">
+        <div className="space-y-3">
+          <div>
+            <h3
+              id="delivery-outcome-heading"
+              className="font-heading text-base font-semibold"
+            >
+              Delivery outcome
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Record what happened at this stop, then attach supporting proof.
+            </p>
+          </div>
+
+          <ol
+            aria-label="Delivery recording steps"
+            className="grid grid-cols-2 gap-2"
           >
-            Delivery outcome
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Record what happened at this stop and attach supporting evidence.
-          </p>
+            <li
+              className={cn(
+                'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold',
+                stepOneDone
+                  ? 'border-success/30 bg-docket-green-tint text-success-foreground'
+                  : 'border-primary/40 bg-secondary text-secondary-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold',
+                  stepOneDone
+                    ? 'bg-success text-success-foreground'
+                    : 'bg-primary text-primary-foreground',
+                )}
+                aria-hidden="true"
+              >
+                {stepOneDone ? <Check className="size-3" /> : '1'}
+              </span>
+              <span>Record outcome</span>
+            </li>
+            <li
+              className={cn(
+                'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold',
+                stepTwoActive
+                  ? confirmedEvidence.length > 0
+                    ? 'border-success/30 bg-docket-green-tint text-success-foreground'
+                    : 'border-primary/40 bg-secondary text-secondary-foreground'
+                  : 'border-border bg-muted/40 text-muted-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold',
+                  stepTwoActive
+                    ? confirmedEvidence.length > 0
+                      ? 'bg-success text-success-foreground'
+                      : 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground',
+                )}
+                aria-hidden="true"
+              >
+                {confirmedEvidence.length > 0 ? (
+                  <Check className="size-3" />
+                ) : (
+                  '2'
+                )}
+              </span>
+              <span>Attach proof</span>
+            </li>
+          </ol>
         </div>
 
         {isLoadingHistory ? (
@@ -300,7 +395,6 @@ export function DeliveryAttemptPanel({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 onClick={retryHistory}
               >
                 Refresh route
@@ -310,60 +404,126 @@ export function DeliveryAttemptPanel({
         ) : (
           <>
             {latestAttempt && (
-              <Card size="sm">
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <CardTitle className="text-sm">
-                        Most recent attempt
-                      </CardTitle>
-                      <CardDescription className="mt-1 inline-flex items-center gap-1">
-                        <Clock3 aria-hidden="true" data-icon="inline-start" />
-                        {formatCapturedAt(latestAttempt.capturedAt)}
-                      </CardDescription>
+              <div className="space-y-2">
+                <Card size="sm">
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-sm">
+                          Most recent attempt
+                        </CardTitle>
+                        <CardDescription className="mt-1 inline-flex items-center gap-1">
+                          <Clock3
+                            aria-hidden="true"
+                            data-icon="inline-start"
+                          />
+                          {formatCapturedAt(latestAttempt.capturedAt)}
+                        </CardDescription>
+                      </div>
+                      <Badge
+                        variant={
+                          latestAttempt.result === 'Delivered'
+                            ? 'success'
+                            : 'destructive'
+                        }
+                      >
+                        {latestAttempt.result}
+                      </Badge>
                     </div>
-                    <Badge
-                      variant={
-                        latestAttempt.result === 'Delivered'
-                          ? 'success'
-                          : 'destructive'
-                      }
+                  </CardHeader>
+                  {latestAttempt.failureReason && (
+                    <CardContent className="pt-0 text-sm text-muted-foreground">
+                      Reason:{' '}
+                      {failureReasons.find(
+                        ({ value }) => value === latestAttempt.failureReason,
+                      )?.label ?? latestAttempt.failureReason}
+                    </CardContent>
+                  )}
+                </Card>
+
+                {previousAttempts.length > 0 && (
+                  <div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground"
+                      aria-expanded={showAllAttempts}
+                      onClick={() => setShowAllAttempts((prev) => !prev)}
                     >
-                      {latestAttempt.result}
-                    </Badge>
+                      {showAllAttempts ? (
+                        <ChevronUp
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ChevronDown
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {showAllAttempts
+                        ? 'Hide previous attempts'
+                        : `Show previous attempts (${previousAttempts.length})`}
+                    </Button>
+
+                    {showAllAttempts && (
+                      <ul className="mt-2 flex flex-col gap-2">
+                        {previousAttempts.map((attempt) => (
+                          <li
+                            key={attempt.attemptId}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium text-foreground">
+                                {formatCapturedAt(attempt.capturedAt)}
+                              </p>
+                              {attempt.failureReason && (
+                                <p className="text-muted-foreground">
+                                  {failureReasons.find(
+                                    ({ value }) =>
+                                      value === attempt.failureReason,
+                                  )?.label ?? attempt.failureReason}
+                                </p>
+                              )}
+                            </div>
+                            <Badge
+                              variant={
+                                attempt.result === 'Delivered'
+                                  ? 'success'
+                                  : 'destructive'
+                              }
+                            >
+                              {attempt.result}
+                            </Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                </CardHeader>
-                {latestAttempt.failureReason && (
-                  <CardContent className="pt-0 text-sm text-muted-foreground">
-                    Reason:{' '}
-                    {failureReasons.find(
-                      ({ value }) => value === latestAttempt.failureReason,
-                    )?.label ?? latestAttempt.failureReason}
-                  </CardContent>
                 )}
-              </Card>
+              </div>
             )}
 
             {hasDelivered ? (
               <Alert>
                 <Check aria-hidden="true" />
-                <AlertTitle>Delivery recorded</AlertTitle>
+                <AlertTitle>
+                  {attemptSuccess ? 'Delivery recorded' : 'Stop marked delivered'}
+                </AlertTitle>
                 <AlertDescription>
-                  This stop is marked delivered. You can still add evidence to
-                  the latest attempt.
+                  You can attach or review delivery proof for this stop below.
                 </AlertDescription>
               </Alert>
-            ) : null}
-
-            {attemptSuccess && (
+            ) : attemptSuccess ? (
               <Alert>
                 <Check aria-hidden="true" />
                 <AlertTitle>Attempt recorded</AlertTitle>
                 <AlertDescription>
-                  The delivery outcome has been saved.
+                  The delivery outcome has been saved. Attach supporting proof below if needed.
                 </AlertDescription>
               </Alert>
-            )}
+            ) : null}
 
             {!hasDelivered &&
               latestAttempt?.result === 'Failed' &&
@@ -371,7 +531,7 @@ export function DeliveryAttemptPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 w-full"
+                  className="w-full"
                   onClick={() => {
                     setIsRecordingAnotherAttempt(true)
                     setAttemptSuccess(false)
@@ -383,107 +543,127 @@ export function DeliveryAttemptPanel({
 
             {!hasDelivered &&
               (!latestAttempt || isRecordingAnotherAttempt) && (
-              <form
-                className="flex flex-col gap-4"
-                onSubmit={handleRecordAttempt}
-              >
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel>What happened?</FieldLabel>
-                    <ToggleGroup
-                      value={[result]}
-                      onValueChange={handleResultChange}
-                      variant="outline"
-                      aria-label="Delivery outcome"
-                      className="w-full"
-                    >
-                      <ToggleGroupItem
-                        value="Delivered"
-                        aria-label="Mark as delivered"
-                        className="flex-1"
-                      >
-                        <Check data-icon="inline-start" aria-hidden="true" />
-                        Delivered
-                      </ToggleGroupItem>
-                      <ToggleGroupItem
-                        value="Failed"
-                        aria-label="Mark as failed"
-                        className="flex-1"
-                      >
-                        <AlertCircle
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        Failed
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  </Field>
-
-                  {result === 'Failed' && (
-                    <Field data-invalid={failureReasonError}>
-                      <FieldLabel>Failure reason</FieldLabel>
+                <form
+                  className="flex flex-col gap-4"
+                  onSubmit={handleRecordAttempt}
+                >
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel>What happened?</FieldLabel>
                       <ToggleGroup
-                        value={failureReason ? [failureReason] : []}
-                        onValueChange={(value) => {
-                          const nextReason = value[0]
-                          const matchingReason = failureReasons.find(
-                            ({ value: reason }) => reason === nextReason,
-                          )
-                          if (matchingReason) {
-                            setFailureReason(matchingReason.value)
-                            setFailureReasonError(false)
-                            setAttemptError(null)
-                          }
-                        }}
+                        value={[result]}
+                        onValueChange={handleResultChange}
                         variant="outline"
-                        orientation="vertical"
-                        aria-label="Failure reason"
+                        aria-label="Delivery outcome"
                         className="w-full"
                       >
-                        {failureReasons.map(({ value, label }) => (
-                          <ToggleGroupItem
-                            key={value}
-                            value={value}
-                            aria-label={label}
-                            className="w-full justify-start"
-                          >
-                            {label}
-                          </ToggleGroupItem>
-                        ))}
+                        <ToggleGroupItem
+                          value="Delivered"
+                          aria-label="Mark as delivered"
+                          className="flex-1"
+                        >
+                          <Check data-icon="inline-start" aria-hidden="true" />
+                          Delivered
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
+                          value="Failed"
+                          aria-label="Mark as failed"
+                          className="flex-1"
+                        >
+                          <AlertCircle
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Failed
+                        </ToggleGroupItem>
                       </ToggleGroup>
-                      {failureReasonError && (
-                        <FieldError>Select a reason for the failed delivery.</FieldError>
-                      )}
                     </Field>
-                  )}
-                </FieldGroup>
 
-                {attemptError && (
-                  <Alert variant="destructive">
-                    <AlertCircle aria-hidden="true" />
-                    <AlertTitle>Could not record this attempt</AlertTitle>
-                    <AlertDescription>{attemptError}</AlertDescription>
-                  </Alert>
-                )}
-                <Button
-                  type="submit"
-                  className="min-h-11 w-full"
-                  disabled={isSubmittingAttempt}
-                >
-                  {isSubmittingAttempt ? (
-                    <>
-                      <LoaderCircle
-                        className="animate-spin"
-                        data-icon="inline-start"
-                        aria-hidden="true"
-                      />
-                      Saving attempt
-                    </>
-                  ) : (
-                    'Save delivery outcome'
+                    {result === 'Failed' && (
+                      <Field data-invalid={failureReasonError}>
+                        <FieldLabel>Failure reason</FieldLabel>
+                        <ToggleGroup
+                          value={failureReason ? [failureReason] : []}
+                          onValueChange={(value) => {
+                            const nextReason = value[0]
+                            const matchingReason = failureReasons.find(
+                              ({ value: reason }) => reason === nextReason,
+                            )
+                            if (matchingReason) {
+                              setFailureReason(matchingReason.value)
+                              setFailureReasonError(false)
+                              setAttemptError(null)
+                            }
+                          }}
+                          variant="outline"
+                          orientation="vertical"
+                          aria-label="Failure reason"
+                          className="w-full"
+                        >
+                          {failureReasons.map(({ value, label }) => (
+                            <ToggleGroupItem
+                              key={value}
+                              value={value}
+                              aria-label={label}
+                              className="w-full justify-start"
+                            >
+                              {label}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                        {failureReasonError && (
+                          <FieldError>
+                            Select a reason for the failed delivery.
+                          </FieldError>
+                        )}
+                      </Field>
+                    )}
+                  </FieldGroup>
+
+                  {attemptError && (
+                    <Alert variant="destructive">
+                      <AlertCircle aria-hidden="true" />
+                      <AlertTitle>Could not record this attempt</AlertTitle>
+                      <AlertDescription>{attemptError}</AlertDescription>
+                    </Alert>
                   )}
-                </Button>
-              </form>
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    {isRecordingAnotherAttempt && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="sm:w-auto"
+                        disabled={isSubmittingAttempt}
+                        onClick={() => {
+                          setIsRecordingAnotherAttempt(false)
+                          setAttemptError(null)
+                          setFailureReasonError(false)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                    <Button
+                      type="submit"
+                      className="flex-1"
+                      disabled={isSubmittingAttempt}
+                    >
+                      {isSubmittingAttempt ? (
+                        <>
+                          <LoaderCircle
+                            className="animate-spin"
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Saving attempt
+                        </>
+                      ) : (
+                        'Save delivery outcome'
+                      )}
+                    </Button>
+                  </div>
+                </form>
               )}
 
             {latestAttempt && (
@@ -491,9 +671,11 @@ export function DeliveryAttemptPanel({
                 <Separator />
                 <div className="flex flex-col gap-4">
                   <div>
-                    <h4 className="text-sm font-semibold">Evidence</h4>
+                    <h4 className="font-heading text-sm font-semibold">
+                      Supporting evidence
+                    </h4>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Upload a photo or other proof for the latest attempt.
+                      Attach a photo or proof for the latest attempt.
                     </p>
                   </div>
 
@@ -526,6 +708,16 @@ export function DeliveryAttemptPanel({
                         </li>
                       ))}
                     </ul>
+                  )}
+
+                  {evidenceSuccess && (
+                    <Alert>
+                      <Check aria-hidden="true" />
+                      <AlertTitle>Evidence uploaded</AlertTitle>
+                      <AlertDescription>
+                        Your file has been saved and linked to this attempt.
+                      </AlertDescription>
+                    </Alert>
                   )}
 
                   {evidenceError && (
@@ -571,17 +763,19 @@ export function DeliveryAttemptPanel({
                           ))}
                         </ToggleGroup>
                       </Field>
+
                       <Field data-invalid={Boolean(evidenceFileError)}>
                         <FieldLabel htmlFor={`evidence-file-${shipmentId}`}>
                           Photo or evidence file
                         </FieldLabel>
-                        <Input
+
+                        <input
                           ref={fileInputRef}
                           id={`evidence-file-${shipmentId}`}
                           type="file"
                           accept="image/*,audio/*,application/pdf"
-                          className="min-h-11"
-                          required
+                          capture="environment"
+                          className="sr-only"
                           aria-invalid={Boolean(evidenceFileError)}
                           onChange={(event) =>
                             handleEvidenceFileChange(
@@ -589,9 +783,69 @@ export function DeliveryAttemptPanel({
                             )
                           }
                         />
-                        <FieldDescription>
-                          Images, audio, or PDF. Maximum file size: 100 MB.
-                        </FieldDescription>
+
+                        {evidenceFile ? (
+                          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
+                            {evidencePreviewUrl ? (
+                              <img
+                                src={evidencePreviewUrl}
+                                alt="Selected evidence preview"
+                                className="size-14 shrink-0 rounded-lg border border-border object-cover"
+                              />
+                            ) : (
+                              <span
+                                className="grid size-14 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground"
+                                aria-hidden="true"
+                              >
+                                <FileCheck2 className="size-6" />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                {evidenceFile.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {formatFileSize(evidenceFile.size)}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Remove selected file"
+                              disabled={isUploadingEvidence}
+                              onClick={clearSelectedFile}
+                            >
+                              <X aria-hidden="true" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor={`evidence-file-${shipmentId}`}
+                            className={cn(
+                              'flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-muted/25 p-docket-md text-center transition-colors hover:border-primary/40 hover:bg-muted/40 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+                              evidenceFileError
+                                ? 'border-destructive'
+                                : 'border-border',
+                            )}
+                          >
+                            <span
+                              className="grid size-10 place-items-center rounded-xl bg-secondary text-secondary-foreground"
+                              aria-hidden="true"
+                            >
+                              <Camera className="size-5" />
+                            </span>
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                Tap to take a photo or choose a file
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Images, audio, or PDF · Maximum size 100 MB
+                              </p>
+                            </div>
+                          </label>
+                        )}
+
                         {evidenceFileError && (
                           <FieldError>{evidenceFileError}</FieldError>
                         )}
@@ -601,7 +855,7 @@ export function DeliveryAttemptPanel({
                     <Button
                       type="submit"
                       variant="outline"
-                      className="min-h-11 w-full"
+                      className="w-full"
                       disabled={isUploadingEvidence}
                     >
                       {isUploadingEvidence ? (

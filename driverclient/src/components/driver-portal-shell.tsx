@@ -6,6 +6,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  RotateCcw,
   Route,
   Truck,
 } from 'lucide-react'
@@ -47,7 +48,7 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-export type RouteFilter = 'all' | 'remaining' | 'delivered'
+export type RouteFilter = 'all' | 'remaining' | 'failed' | 'delivered'
 
 interface DriverPortalShellProps {
   user: DriverUser
@@ -55,6 +56,7 @@ interface DriverPortalShellProps {
   counts: {
     all: number
     remaining: number
+    failed: number
     delivered: number
   }
   onSelectFilter: (filter: RouteFilter) => void
@@ -263,6 +265,7 @@ export function DriverPortalShell({
   }[] = [
     { id: 'all', label: 'All stops', count: counts.all, icon: Route },
     { id: 'remaining', label: 'To deliver', count: counts.remaining, icon: Truck },
+    { id: 'failed', label: 'Needs retry', count: counts.failed, icon: RotateCcw },
     {
       id: 'delivered',
       label: 'Delivered',

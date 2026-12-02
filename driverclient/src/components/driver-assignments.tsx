@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
   Check,
   ChevronRight,
+  Copy,
   MapPin,
+  Navigation,
   PackageCheck,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   Truck,
+  UserRound,
 } from 'lucide-react'
 import type { DriverAssignment, DriverUser } from '@/api/driverApi'
 import {
@@ -42,12 +45,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 
 interface DriverAssignmentsProps {
@@ -62,6 +60,18 @@ interface DriverAssignmentsProps {
 
 function isDelivered(assignment: DriverAssignment): boolean {
   return assignment.deliveryState.toLowerCase() === 'delivered'
+}
+
+function isFailedAttempt(assignment: DriverAssignment): boolean {
+  return assignment.deliveryState.toLowerCase() === 'attemptfailed'
+}
+
+function getPriorityRank(assignment: DriverAssignment): number {
+  const state = assignment.deliveryState.toLowerCase()
+  if (state === 'assigned') return 0
+  if (state === 'attemptfailed') return 1
+  if (state === 'delivered') return 3
+  return 2
 }
 
 function getStatusLabel(state: string): string {
@@ -129,10 +139,12 @@ function AssignmentStatus({ state }: { state: string }) {
 function AssignmentCard({
   assignment,
   isSelected,
+  isUpNext,
   onSelect,
 }: {
   assignment: DriverAssignment
   isSelected: boolean
+  isUpNext: boolean
   onSelect: () => void
 }) {
   return (
@@ -146,6 +158,7 @@ function AssignmentCard({
         className={cn(
           'transition-colors hover:border-primary/40',
           isSelected && 'border-primary ring-2 ring-primary/20',
+          !isSelected && isUpNext && 'border-primary/35',
         )}
       >
         <CardHeader className="pb-docket-sm">
@@ -155,7 +168,10 @@ function AssignmentCard({
                 {assignment.trackingNumber}
               </CardTitle>
             </div>
-            <AssignmentStatus state={assignment.deliveryState} />
+            <div className="flex shrink-0 items-center gap-1.5">
+              {isUpNext && <Badge variant="primary">Up next</Badge>}
+              <AssignmentStatus state={assignment.deliveryState} />
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -199,6 +215,10 @@ function AssignmentCard({
   )
 }
 
+function formatInstructionType(value: string): string {
+  return value.replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
 function AssignmentDetails({
   assignment,
   onBack,
@@ -210,145 +230,226 @@ function AssignmentDetails({
   onAttemptRecorded: () => void
   onSessionExpired: () => void
 }) {
+  const [copiedTracking, setCopiedTracking] = useState(false)
   const address = getAddress(assignment)
+
+  useEffect(() => {
+    if (!copiedTracking) return
+    const timer = window.setTimeout(() => setCopiedTracking(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [copiedTracking])
+
+  async function handleCopyTracking() {
+    try {
+      await navigator.clipboard.writeText(assignment.trackingNumber)
+      setCopiedTracking(true)
+    } catch {
+      /* Clipboard API may be unavailable in restricted contexts. */
+    }
+  }
 
   return (
     <Card>
-      <CardHeader>
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground">
-            DELIVERY DETAILS
-          </p>
-          <AssignmentStatus state={assignment.deliveryState} />
-        </div>
-        <CardTitle className="font-display text-xl font-bold tracking-tight">
-          {assignment.recipientName}
-        </CardTitle>
-        <CardDescription>
-          Tracking number{' '}
-          <span className="font-semibold text-foreground">
-            {assignment.trackingNumber}
-          </span>
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="flex flex-col gap-5">
+      <CardHeader className="border-b border-border pb-docket-md">
         <Button
           type="button"
-          variant="outline"
-          className="w-fit md:hidden"
+          variant="ghost"
+          className="mb-2 -ml-2 w-fit md:hidden"
           onClick={onBack}
         >
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Back to stops
         </Button>
 
-        <section aria-labelledby="delivery-address-heading" className="space-y-3">
-          <div className="flex items-center gap-3">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground">
+            DELIVERY DETAILS
+          </p>
+          <AssignmentStatus state={assignment.deliveryState} />
+        </div>
+
+        <CardTitle className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+          {assignment.recipientName}
+        </CardTitle>
+
+        <CardDescription className="flex flex-wrap items-center gap-2">
+          <span>
+            Tracking{' '}
+            <span className="font-semibold text-foreground">
+              {assignment.trackingNumber}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void handleCopyTracking()
+            }}
+            aria-label={
+              copiedTracking
+                ? 'Tracking number copied'
+                : 'Copy tracking number'
+            }
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            {copiedTracking ? (
+              <>
+                <Check
+                  className="size-3 text-success-foreground"
+                  aria-hidden="true"
+                />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="size-3" aria-hidden="true" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-docket-md pt-docket-md">
+        <div
+          role="group"
+          aria-label="Quick stop actions"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          <a
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              'w-full justify-center',
+            )}
+            href={getMapUrl(assignment)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Navigation data-icon="inline-start" aria-hidden="true" />
+            Directions
+            <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+          </a>
+
+          {assignment.recipientPhone ? (
+            <a
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'w-full justify-center',
+              )}
+              href={`tel:${assignment.recipientPhone}`}
+            >
+              <Phone data-icon="inline-start" aria-hidden="true" />
+              Call {assignment.recipientPhone}
+            </a>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled
+              className="w-full justify-center"
+            >
+              <Phone data-icon="inline-start" aria-hidden="true" />
+              No phone on file
+            </Button>
+          )}
+        </div>
+
+        {assignment.instructions.length > 0 ? (
+          <section
+            aria-labelledby="instructions-heading"
+            className="space-y-3 rounded-xl border border-primary/25 bg-secondary/45 p-docket-md"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"
+                  aria-hidden="true"
+                >
+                  <PackageCheck className="size-4" />
+                </span>
+                <h3
+                  id="instructions-heading"
+                  className="font-heading text-sm font-semibold text-foreground"
+                >
+                  Delivery instructions
+                </h3>
+              </div>
+              <Badge>{assignment.instructions.length}</Badge>
+            </div>
+
+            <ul className="flex flex-col gap-2.5">
+              {assignment.instructions.map((instruction) => (
+                <li
+                  className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3"
+                  key={instruction.id}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-secondary-foreground">
+                      {formatInstructionType(instruction.instructionType)}
+                    </span>
+                    <Badge variant="outline">{instruction.status}</Badge>
+                  </div>
+                  <p className="text-sm leading-6 text-foreground">
+                    {instruction.instructionText}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/35 px-docket-md py-3 text-xs font-medium text-muted-foreground">
+            <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
+            <span>No special delivery instructions for this stop.</span>
+          </div>
+        )}
+
+        <section
+          aria-labelledby="delivery-address-heading"
+          className="grid gap-docket-md rounded-xl border border-border bg-muted/25 p-docket-md sm:grid-cols-2"
+        >
+          <div className="flex items-start gap-3">
             <span
               className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground"
               aria-hidden="true"
             >
               <MapPin className="size-4" />
             </span>
-            <h3
-              id="delivery-address-heading"
-              className="font-heading text-sm font-semibold"
-            >
-              Delivery address
-            </h3>
-          </div>
-          <p className="pl-12 text-sm leading-6 text-muted-foreground">
-            {address}
-          </p>
-          <div className="pl-12">
-            <a
-              className={buttonVariants({ variant: 'outline' })}
-              href={getMapUrl(assignment)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MapPin data-icon="inline-start" aria-hidden="true" />
-              Open directions
-              <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-            </a>
-          </div>
-        </section>
-
-        <Separator />
-
-        <section aria-labelledby="recipient-heading" className="space-y-3">
-          <div className="flex items-center gap-3">
-            <span
-              className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground"
-              aria-hidden="true"
-            >
-              <Phone className="size-4" />
-            </span>
-            <h3
-              id="recipient-heading"
-              className="font-heading text-sm font-semibold"
-            >
-              Recipient
-            </h3>
-          </div>
-          <p className="pl-12 text-sm font-medium text-foreground">
-            {assignment.recipientName}
-          </p>
-          {assignment.recipientPhone && (
-            <div className="pl-12">
-              <a
-                className={buttonVariants({ variant: 'outline' })}
-                href={`tel:${assignment.recipientPhone}`}
+            <div className="min-w-0">
+              <h3
+                id="delivery-address-heading"
+                className="text-xs font-semibold tracking-wide text-muted-foreground"
               >
-                <Phone data-icon="inline-start" aria-hidden="true" />
-                {assignment.recipientPhone}
-              </a>
+                DROP-OFF ADDRESS
+              </h3>
+              <p className="mt-1 text-sm leading-6 text-foreground wrap-anywhere">
+                {address}
+              </p>
             </div>
-          )}
-        </section>
+          </div>
 
-        <Separator />
-
-        <section aria-labelledby="instructions-heading" className="space-y-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3">
             <span
               className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground"
               aria-hidden="true"
             >
-              <PackageCheck className="size-4" />
+              <UserRound className="size-4" />
             </span>
-            <h3
-              id="instructions-heading"
-              className="font-heading text-sm font-semibold"
-            >
-              Delivery instructions
-            </h3>
+            <div className="min-w-0">
+              <h3
+                id="recipient-heading"
+                className="text-xs font-semibold tracking-wide text-muted-foreground"
+              >
+                RECIPIENT
+              </h3>
+              <p className="mt-1 text-sm font-semibold text-foreground wrap-anywhere">
+                {assignment.recipientName}
+              </p>
+              {assignment.recipientPhone && (
+                <p className="text-xs text-muted-foreground">
+                  {assignment.recipientPhone}
+                </p>
+              )}
+            </div>
           </div>
-          {assignment.instructions.length > 0 ? (
-            <ul className="flex flex-col gap-3 pl-12">
-              {assignment.instructions.map((instruction) => (
-                <li
-                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-3"
-                  key={instruction.id}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-foreground">
-                      {instruction.instructionType}
-                    </span>
-                    <Badge variant="outline">{instruction.status}</Badge>
-                  </div>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    {instruction.instructionText}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="pl-12 text-sm text-muted-foreground">
-              No special instructions for this stop.
-            </p>
-          )}
         </section>
 
         <DeliveryAttemptPanel
@@ -399,17 +500,35 @@ export function DriverAssignments({
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
 
   const deliveredCount = assignments.filter(isDelivered).length
+  const failedCount = assignments.filter(isFailedAttempt).length
   const remainingCount = assignments.length - deliveredCount
-  const failedCount = assignments.filter(
-    (assignment) => assignment.deliveryState.toLowerCase() === 'attemptfailed',
-  ).length
+  const completionPct =
+    assignments.length > 0
+      ? Math.round((deliveredCount / assignments.length) * 100)
+      : 0
+
+  const prioritizedAssignments = useMemo(
+    () =>
+      [...assignments].sort(
+        (left, right) => getPriorityRank(left) - getPriorityRank(right),
+      ),
+    [assignments],
+  )
+
+  const upNextId = useMemo(
+    () =>
+      prioritizedAssignments.find((assignment) => !isDelivered(assignment))
+        ?.shipmentId ?? null,
+    [prioritizedAssignments],
+  )
 
   const visibleAssignments = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
 
-    return assignments.filter((assignment) => {
+    return prioritizedAssignments.filter((assignment) => {
       if (filter === 'delivered' && !isDelivered(assignment)) return false
       if (filter === 'remaining' && isDelivered(assignment)) return false
+      if (filter === 'failed' && !isFailedAttempt(assignment)) return false
       if (!normalizedQuery) return true
 
       return [
@@ -422,28 +541,38 @@ export function DriverAssignments({
         .toLowerCase()
         .includes(normalizedQuery)
     })
-  }, [assignments, filter, query])
+  }, [prioritizedAssignments, filter, query])
 
   const selectedAssignment =
     visibleAssignments.find((assignment) => assignment.shipmentId === selectedId) ??
     visibleAssignments[0] ??
     null
 
-  const handleFilterChange = (value: readonly string[]) => {
-    const nextFilter = value[0] ?? 'all'
-    if (
-      nextFilter === 'all' ||
-      nextFilter === 'remaining' ||
-      nextFilter === 'delivered'
-    ) {
-      setFilter(nextFilter)
-    }
-  }
-
   function handleAttemptRecorded() {
-    setFilter('all')
     onRefresh()
   }
+
+  const filterChips: {
+    id: RouteFilter
+    label: string
+    count: number
+    tone?: 'default' | 'destructive' | 'success'
+  }[] = [
+    { id: 'all', label: 'All stops', count: assignments.length },
+    { id: 'remaining', label: 'To deliver', count: remainingCount },
+    {
+      id: 'failed',
+      label: 'Needs retry',
+      count: failedCount,
+      tone: failedCount > 0 ? 'destructive' : 'default',
+    },
+    {
+      id: 'delivered',
+      label: 'Delivered',
+      count: deliveredCount,
+      tone: deliveredCount > 0 ? 'success' : 'default',
+    },
+  ]
 
   return (
     <DriverPortalShell
@@ -452,6 +581,7 @@ export function DriverAssignments({
       counts={{
         all: assignments.length,
         remaining: remainingCount,
+        failed: failedCount,
         delivered: deliveredCount,
       }}
       onSelectFilter={(nextFilter) => {
@@ -479,63 +609,128 @@ export function DriverAssignments({
         id="main-content"
         className="mx-auto flex w-full max-w-7xl flex-col gap-docket-lg px-docket-md pt-docket-md pb-docket-xl sm:px-docket-lg lg:px-docket-2xl lg:py-docket-xl"
       >
-        <div className="relative flex flex-col gap-docket-lg">
-          <div className="hidden justify-end lg:absolute lg:right-0 lg:top-0 lg:flex">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onRefresh}
-              disabled={isLoading}
-            >
-              <RefreshCw
-                data-icon="inline-start"
-                aria-hidden="true"
-                className={cn(isLoading && 'animate-spin')}
-              />
-              Refresh route
-            </Button>
-          </div>
+        <Card size="sm">
+          <CardContent className="flex flex-col gap-docket-md py-1">
+            <div className="flex flex-wrap items-start justify-between gap-docket-sm">
+              <div className="flex items-center gap-docket-sm">
+                <span
+                  className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground"
+                  aria-hidden="true"
+                >
+                  <Truck className="size-5" />
+                </span>
+                <div>
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                    Your route
+                  </h1>
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    {formatRouteDate()}{' '}
+                    <span aria-label="Coordinated Universal Time">(UTC)</span>
+                  </p>
+                </div>
+              </div>
 
-          <div className="flex flex-col items-center gap-docket-sm text-center">
-            <span
-              className="grid size-12 place-items-center rounded-xl bg-secondary text-secondary-foreground"
-              aria-hidden="true"
-            >
-              <Truck className="size-6" />
-            </span>
-            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              Your route
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {formatRouteDate()}{' '}
-              <span aria-label="Coordinated Universal Time">(UTC)</span> · Review
-              assigned stops and capture delivery proof.
-            </p>
-          </div>
-        </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="hidden lg:inline-flex"
+                onClick={onRefresh}
+                disabled={isLoading}
+              >
+                <RefreshCw
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                  className={cn(isLoading && 'animate-spin')}
+                />
+                Refresh route
+              </Button>
+            </div>
 
-        <section
-          aria-label="Route summary"
-          className="grid gap-docket-md sm:grid-cols-3"
-        >
-          <SummaryCard
-            label="Assigned stops"
-            value={assignments.length}
-            icon={<Truck className="size-5" aria-hidden="true" />}
-          />
-          <SummaryCard
-            label="Delivered"
-            value={deliveredCount}
-            tone="success"
-            icon={<Check className="size-5" aria-hidden="true" />}
-          />
-          <SummaryCard
-            label="Needs another attempt"
-            value={failedCount}
-            tone={failedCount > 0 ? 'destructive' : 'default'}
-            icon={<AlertCircle className="size-5" aria-hidden="true" />}
-          />
-        </section>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium sm:text-sm">
+                <span className="text-foreground">
+                  {assignments.length === 0
+                    ? 'No stops assigned yet'
+                    : `${deliveredCount} of ${assignments.length} stops delivered`}
+                </span>
+                <span className="text-muted-foreground tabular-nums">
+                  {assignments.length === 0
+                    ? '0%'
+                    : remainingCount === 0
+                      ? 'Route complete'
+                      : `${remainingCount} remaining (${completionPct}%)`}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Route delivery progress"
+                aria-valuemin={0}
+                aria-valuemax={assignments.length || 1}
+                aria-valuenow={deliveredCount}
+                className="h-2 w-full overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none',
+                    completionPct === 100 && assignments.length > 0
+                      ? 'bg-success'
+                      : 'bg-primary',
+                  )}
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Filter assigned stops"
+              className="flex flex-wrap gap-2"
+            >
+              {filterChips.map(({ id, label, count, tone = 'default' }) => {
+                const isActive = filter === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setFilter(id)
+                      setMobileDetailOpen(false)
+                    }}
+                    className={cn(
+                      'inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      isActive
+                        ? 'border-primary/40 bg-secondary font-semibold text-secondary-foreground'
+                        : 'border-border bg-background text-foreground hover:bg-muted',
+                    )}
+                  >
+                    {id === 'failed' && count > 0 && (
+                      <RotateCcw
+                        className="size-3.5 text-destructive"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{label}</span>
+                    <span
+                      className={cn(
+                        'rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                        isActive
+                          ? 'bg-background text-secondary-foreground'
+                          : tone === 'destructive'
+                            ? 'bg-destructive/10 text-destructive'
+                            : tone === 'success'
+                              ? 'bg-docket-green-tint text-success-foreground'
+                              : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
 
         {error && (
           <Alert variant="destructive">
@@ -569,9 +764,10 @@ export function DriverAssignments({
                   id="assigned-stops-heading"
                   className="font-heading text-lg font-semibold"
                 >
-                  Assigned stops
+                  {filterChips.find((chip) => chip.id === filter)?.label ??
+                    'Assigned stops'}
                 </h2>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-sm text-muted-foreground tabular-nums">
                   {visibleAssignments.length} shown
                 </span>
               </div>
@@ -594,45 +790,6 @@ export function DriverAssignments({
                   />
                 </InputGroup>
               </div>
-
-              <ToggleGroup
-                value={[filter]}
-                onValueChange={handleFilterChange}
-                variant="outline"
-                aria-label="Filter assigned stops"
-                className="w-full flex-wrap"
-              >
-                <ToggleGroupItem
-                  value="all"
-                  aria-label={`All stops, ${assignments.length}`}
-                  className="flex-1"
-                >
-                  All{' '}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {assignments.length}
-                  </span>
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="remaining"
-                  aria-label={`To deliver, ${remainingCount}`}
-                  className="flex-1"
-                >
-                  To deliver{' '}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {remainingCount}
-                  </span>
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="delivered"
-                  aria-label={`Delivered, ${deliveredCount}`}
-                  className="flex-1"
-                >
-                  Delivered{' '}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {deliveredCount}
-                  </span>
-                </ToggleGroupItem>
-              </ToggleGroup>
             </div>
 
             {isLoading && assignments.length === 0 ? (
@@ -643,6 +800,7 @@ export function DriverAssignments({
                   <AssignmentCard
                     key={assignment.shipmentId}
                     assignment={assignment}
+                    isUpNext={assignment.shipmentId === upNextId}
                     isSelected={
                       selectedAssignment?.shipmentId === assignment.shipmentId
                     }
@@ -719,40 +877,5 @@ export function DriverAssignments({
         </div>
       </main>
     </DriverPortalShell>
-  )
-}
-
-function SummaryCard({
-  icon,
-  label,
-  value,
-  tone = 'default',
-}: {
-  icon: ReactNode
-  label: string
-  value: number
-  tone?: 'default' | 'success' | 'destructive'
-}) {
-  return (
-    <Card size="sm">
-      <CardContent className="flex items-center justify-between gap-3 py-1">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{label}</p>
-          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-foreground">
-            {value}
-          </p>
-        </div>
-        <div
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-xl',
-            tone === 'success' && 'bg-docket-green-tint text-success-foreground',
-            tone === 'destructive' && 'bg-destructive/10 text-destructive',
-            tone === 'default' && 'bg-secondary text-secondary-foreground',
-          )}
-        >
-          {icon}
-        </div>
-      </CardContent>
-    </Card>
   )
 }
