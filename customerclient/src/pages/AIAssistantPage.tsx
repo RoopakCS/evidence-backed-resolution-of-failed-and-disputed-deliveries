@@ -18,6 +18,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '../components/ui/trace';
 import { pickStatusMessage } from '../lib/chatActivity';
+import { createChatDraft, chatLoadingCategory, createChatTiming } from '../lib/chatDraft';
 import type { LoginResponse } from '../types/auth';
 import type { ChatMessage } from '../types/chat';
 import { prependChatMessages } from '../types/chat';
@@ -50,6 +51,7 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
   const [authRequired, setAuthRequired] = useState(false);
   const [needsReconciliation, setNeedsReconciliation] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [sendCount, setSendCount] = useState(0);
   const lastActivity = useRef<string | null>(null);
   const inFlight = useRef(false);
@@ -160,9 +162,41 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
     const content = text.trim();
     if (!content || inFlight.current || historyState !== 'ready' || needsReconciliation) return;
     inFlight.current = true;
+    setIsGenerating(true);
     const controller = new AbortController();
     sendController.current = controller;
     const optimisticId = `pending-${crypto.randomUUID()}`;
+    const draftId = `${optimisticId}-assistant`;
+    const markTiming = createChatTiming(optimisticId);
+    markTiming('submitted');
+    let processingStage = 'thinking';
+    const activeTools: string[] = [];
+    let statusTimer: ReturnType<typeof setInterval> | undefined;
+    const rotateStatus = () => {
+      const category = chatLoadingCategory(processingStage, activeTools);
+      if (!category) { setActivity(null); return; }
+      const next = pickStatusMessage(category, lastActivity.current);
+      lastActivity.current = next;
+      setActivity(next);
+    };
+    let streamRound = 0;
+    let firstPaint = true;
+    const draftPresenter = createChatDraft(visibleText => {
+      if (controller.signal.aborted) return;
+      if (firstPaint && visibleText) {
+        firstPaint = false;
+        markTiming('first_draft_paint');
+      }
+      setMessages(current => current.map(message =>
+        message.id === draftId ? { ...message, content: visibleText } : message));
+    });
+    const stopReveal = () => {
+      draftPresenter.stop();
+      clearInterval(statusTimer);
+      setActivity(null);
+      setIsGenerating(false);
+    };
+    controller.signal.addEventListener('abort', stopReveal, { once: true });
     setError(null);
     setAuthRequired(false);
     // Save before the request: the existing auth flow can redirect on a failed refresh.
@@ -170,10 +204,8 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
     setDraft('');
     setMessages((current) => [...current, {
       id: optimisticId, sender: 0, content, createdAt: new Date().toISOString(), citations: [],
-    }]);
-    const initialStatus = pickStatusMessage('thinking', lastActivity.current);
-    lastActivity.current = initialStatus;
-    setActivity(initialStatus);
+    }, { id: draftId, sender: 1, content: '', createdAt: new Date().toISOString(), citations: [] }]);
+    setActivity(null);
     setSendCount((count) => count + 1);
     inputRef.current?.focus();
 
@@ -182,19 +214,43 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
         content,
         (statusEvent) => {
           if (controller.signal.aborted) return;
-          const category = statusEvent.type === 'tool_completed'
-            ? 'preparing'
-            : statusEvent.toolName;
-          const nextStatus = pickStatusMessage(category, lastActivity.current);
-          lastActivity.current = nextStatus;
-          setActivity(nextStatus);
+          if (statusEvent.type === 'acknowledgement') {
+            draftPresenter.commitAcknowledgement(statusEvent.text);
+            return;
+          }
+          if (statusEvent.type === 'acknowledgement_delta') {
+            draftPresenter.acknowledge(statusEvent.text);
+            return;
+          }
+          if (statusEvent.type === 'processing') {
+            processingStage = statusEvent.stage;
+            rotateStatus();
+            return;
+          }
+          if (statusEvent.type === 'text_delta' || statusEvent.type === 'text_reset') {
+            if (statusEvent.roundId > streamRound || statusEvent.type === 'text_reset') draftPresenter.reset();
+            streamRound = statusEvent.roundId;
+            if (statusEvent.type === 'text_delta') draftPresenter.append(statusEvent.text);
+            return;
+          }
+          if (statusEvent.type === 'tool_status') activeTools.push(statusEvent.toolName);
+          else {
+            const at = activeTools.lastIndexOf(statusEvent.toolName);
+            if (at >= 0) activeTools.splice(at, 1);
+          }
+          clearInterval(statusTimer);
+          rotateStatus();
+          if (activeTools.length) statusTimer = setInterval(rotateStatus, 3000);
         },
         controller.signal,
       );
       if (controller.signal.aborted) return;
+      const finalText = await draftPresenter.finishWhenRevealed(response.assistantMessage.content);
+      if (controller.signal.aborted) return;
+      markTiming('final_reconciled');
       setMessages((current) => [
-        ...current.filter((message) => ![optimisticId, response.userMessage.id, response.assistantMessage.id].includes(message.id)),
-        { ...response.userMessage, viewId: optimisticId }, response.assistantMessage,
+        ...current.filter((message) => ![optimisticId, draftId, response.userMessage.id, response.assistantMessage.id].includes(message.id)),
+        { ...response.userMessage, viewId: optimisticId }, { ...response.assistantMessage, content: finalText },
       ]);
       storeDraft('');
     } catch (sendError) {
@@ -206,15 +262,19 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
       // The API can save the user's turn before a later failure. Do not blindly replay a POST.
       setNeedsReconciliation(true);
     } finally {
+      draftPresenter.stop();
+      clearInterval(statusTimer);
+      controller.signal.removeEventListener('abort', stopReveal);
       inFlight.current = false;
       if (!controller.signal.aborted) {
         setActivity(null);
+        setIsGenerating(false);
         sendController.current = null;
       }
     }
   };
 
-  const isSending = activity !== null;
+  const isSending = isGenerating;
   const canCompose = historyState === 'ready' && !needsReconciliation;
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -226,10 +286,10 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
       <a href="#main-content" className="sr-only rounded-lg bg-background px-docket-md py-docket-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:ring-2 focus:ring-ring">Skip to content</a>
       <PortalHeader session={session} activePage="assistant" onSignOut={onSignOut} />
       <main id="main-content" className="mx-auto flex min-h-0 min-w-0 w-full max-w-7xl flex-1 flex-col gap-docket-lg px-docket-md py-docket-lg sm:px-docket-lg lg:px-docket-xl lg:py-docket-xl">
-        <header className="hidden shrink-0 flex-col items-center gap-docket-sm text-center lg:flex">
+        {messages.length > 0 && <header className="hidden shrink-0 flex-col items-center gap-docket-sm text-center lg:flex">
           <DocketAvatar />
           <h1 className="font-display text-lg font-semibold tracking-tight sm:text-xl">Docket AI</h1>
-        </header>
+        </header>}
 
         <section aria-label="Conversation with Docket AI" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 min-w-0 flex-1">
@@ -257,10 +317,10 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                       if (event.deltaY < 0 && event.currentTarget.scrollTop < 80 && !olderError) void loadOlder();
                     }}
                   >
-                    <header className="flex flex-col items-center gap-docket-sm py-docket-lg text-center lg:hidden">
+                    {messages.length > 0 && <header className="flex flex-col items-center gap-docket-sm py-docket-lg text-center lg:hidden">
                       <DocketAvatar />
                       <h1 className="font-display text-lg font-semibold tracking-tight">Docket AI</h1>
-                    </header>
+                    </header>}
                     {olderCursor && (
                       <div className="flex min-h-14 items-center justify-center px-docket-md" aria-live="polite">
                         {olderError ? (
@@ -278,9 +338,9 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                     )}
                     <MessageScrollerContent role="log" aria-live="polite" aria-relevant="additions" className="mx-auto min-h-0 w-full max-w-[900px] p-docket-md sm:p-docket-lg lg:min-h-full">
                       {messages.length === 0 && historyState === 'ready' && !needsReconciliation && (
-                        <MessageScrollerItem messageId="welcome" className="my-auto">
+                        <MessageScrollerItem messageId="welcome" className="my-auto lg:-translate-y-6">
                           <Empty>
-                            <EmptyHeader className="hidden lg:flex">
+                            <EmptyHeader>
                               <EmptyMedia variant="assistant"><Sparkles aria-hidden="true" /></EmptyMedia>
                               <EmptyTitle role="heading" aria-level={2}>Hello, I&apos;m Docket AI</EmptyTitle>
                               <EmptyDescription>Your personal assistant for shipments and deliveries. Ask me anything!</EmptyDescription>
@@ -300,26 +360,27 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                       {messages.map((message) => (
                         <MessageScrollerItem key={message.viewId ?? message.id} messageId={message.viewId ?? message.id}>
                           <ChatMessageView message={message} />
+                          {message.id.startsWith('pending-') && message.sender === 1 && activity && (
+                            <div className="mt-docket-sm">
+                              <Message>
+                                <MessageContent>
+                                  <Bubble variant="muted" className="w-full max-w-none">
+                                    <BubbleContent className="w-full">
+                                      <Trace role="status" aria-live="polite">
+                                        <TraceLine status="running">
+                                          <TraceIcon><LoaderCircle className="animate-spin motion-reduce:animate-none" /></TraceIcon>
+                                          <TraceTitle>{activity}</TraceTitle>
+                                        </TraceLine>
+                                      </Trace>
+                                    </BubbleContent>
+                                  </Bubble>
+                                </MessageContent>
+                              </Message>
+                            </div>
+                          )}
+
                         </MessageScrollerItem>
                       ))}
-                      {activity && (
-                        <MessageScrollerItem messageId="assistant-activity">
-                          <Message>
-                            <MessageContent>
-                              <Bubble variant="muted" className="w-full max-w-none">
-                                <BubbleContent className="w-full">
-                                  <Trace role="status" aria-live="polite">
-                                    <TraceLine status="running">
-                                      <TraceIcon><LoaderCircle className="animate-spin motion-reduce:animate-none" /></TraceIcon>
-                                      <TraceTitle>{activity}</TraceTitle>
-                                    </TraceLine>
-                                  </Trace>
-                                </BubbleContent>
-                              </Bubble>
-                            </MessageContent>
-                          </Message>
-                        </MessageScrollerItem>
-                      )}
                       {error && (
                         <MessageScrollerItem messageId="conversation-error">
                           <Alert variant="destructive" className="mx-auto flex w-full max-w-[820px] flex-col items-start gap-docket-sm">

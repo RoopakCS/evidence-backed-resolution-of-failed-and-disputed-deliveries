@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace ChatbotService.AI;
 
-public class GroqClient
+public partial class GroqClient
 {
     private const string RateLimitedUserMessage =
         "I'm currently experiencing high demand and couldn't complete your request right now. Please try again in a few moments.";

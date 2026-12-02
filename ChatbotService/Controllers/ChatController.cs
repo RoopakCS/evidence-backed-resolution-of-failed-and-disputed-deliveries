@@ -62,6 +62,8 @@ public class ChatController : ControllerBase
         [FromBody] SendMessageRequest request,
         CancellationToken cancellationToken)
     {
+        var timing = System.Diagnostics.Stopwatch.StartNew();
+        _logger.LogInformation("Chat timing: request_received trace={TraceId} utc={Utc}", HttpContext.TraceIdentifier, DateTimeOffset.UtcNow);
         if (!TryGetAuthenticatedContext(out var customerId, out var accessToken))
         {
             Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -80,11 +82,15 @@ public class ChatController : ControllerBase
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.Headers.ContentType = "text/event-stream; charset=utf-8";
-        Response.Headers.CacheControl = "no-cache, no-store";
+        Response.Headers.CacheControl = "no-cache, no-store, no-transform";
         Response.Headers["X-Accel-Buffering"] = "no";
+        Response.Headers["X-Chat-Trace-Id"] = HttpContext.TraceIdentifier;
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        await Response.StartAsync(cancellationToken);
+        _logger.LogInformation("Chat timing: sse_started trace={TraceId} elapsedMs={ElapsedMs}", HttpContext.TraceIdentifier, timing.Elapsed.TotalMilliseconds);
 
         using var writeLock = new SemaphoreSlim(1, 1);
+        var firstEvents = new HashSet<string>();
 
         async Task WriteSseEventAsync(string eventName, object payload, CancellationToken ct)
         {
@@ -94,6 +100,8 @@ public class ChatController : ControllerBase
             {
                 await Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", ct);
                 await Response.Body.FlushAsync(ct);
+                if (firstEvents.Add(eventName))
+                    _logger.LogInformation("Chat timing: first_event_flushed event={Event} trace={TraceId} elapsedMs={ElapsedMs}", eventName, HttpContext.TraceIdentifier, timing.Elapsed.TotalMilliseconds);
             }
             finally
             {
@@ -109,7 +117,17 @@ public class ChatController : ControllerBase
                 accessToken,
                 async toolEvent =>
                 {
-                    object payload = toolEvent.EventType == "tool_status"
+                    object payload = toolEvent.EventType == "acknowledgement_delta"
+                        ? new { text = toolEvent.Message, sequence = toolEvent.Sequence }
+                        : toolEvent.EventType == "processing"
+                        ? new { stage = toolEvent.ToolName, roundId = toolEvent.RoundId }
+                        : toolEvent.EventType == "acknowledgement"
+                        ? new { text = toolEvent.Message }
+                        : toolEvent.EventType == "text_delta"
+                        ? new { roundId = toolEvent.RoundId, sequence = toolEvent.Sequence, text = toolEvent.Message }
+                        : toolEvent.EventType == "text_reset"
+                        ? new { roundId = toolEvent.RoundId }
+                        : toolEvent.EventType == "tool_status"
                         ? new { toolName = toolEvent.ToolName, message = toolEvent.Message }
                         : new { toolName = toolEvent.ToolName };
 
@@ -124,6 +142,12 @@ public class ChatController : ControllerBase
             _logger.LogDebug(
                 "Streaming chat request cancelled by client for customer {CustomerId}",
                 customerId);
+        }
+        catch (ChatbotService.Exceptions.GroqServiceException ex)
+        {
+            _logger.LogWarning("Groq streaming request failed (HTTP {StatusCode}, RateLimited={RateLimited}): {Reason}", ex.StatusCode, ex.IsRateLimited, ex.Message);
+            if (!cancellationToken.IsCancellationRequested)
+                await WriteSseEventAsync("error", new { message = ex.UserMessage }, cancellationToken);
         }
         catch (Exception ex)
         {

@@ -11,7 +11,7 @@ const lightheartedMessages = [
   'Let’s put the pieces together.',
 ] as const;
 
-// There are no tool events in the current API. These report only a pending reply.
+// General pending-reply copy; tool-specific work uses the status pools below.
 // Be conservative: humour is allowed only for clearly casual English requests.
 export function chooseChatActivity(
   question: string,
@@ -32,43 +32,42 @@ export type StatusCategory =
   | 'get_my_shipments'
   | 'get_delivery_attempt_history'
   | 'get_delivery_instructions'
+  | 'get_delivery_evidence'
   | 'preparing';
 
 const STATUS_VARIATIONS: Record<StatusCategory, readonly string[]> = {
   thinking: [
     'Thinking...',
-    'Putting on my logistics hat...',
-    'Connecting the dots on your request...',
-    'Consulting the delivery oracle...',
-    'Processing your request — no cardboard boxes harmed yet...',
+    'Looking into your question...',
+    'Reviewing your request...',
+    'Working on your question...',
+    'Taking a closer look...',
   ],
   get_my_shipments: [
-    'Getting your shipment details...',
-    'Scanning the tracking board for your packages...',
-    'Rummaging through the manifests for your shipments...',
-    'Rounding up your shipments — hopefully none took the scenic route...',
-    'Pulling up your shipment roster...',
+    'Looking into your shipment details...',
+    'Checking your available shipments...',
+    'Retrieving your shipment information...',
   ],
   get_delivery_attempt_history: [
-    'Finding delivery attempts...',
-    'Reviewing every knock, ring, and attempted drop-off...',
-    'Checking the delivery attempt logs...',
-    'Tracing when our drivers swung by...',
-    'Digging into the delivery attempt history...',
+    'Checking your delivery history...',
+    'Looking through recorded delivery attempts...',
+    'Retrieving delivery attempt details...',
   ],
   get_delivery_instructions: [
-    'Checking delivery instructions...',
-    'Reading the fine print on your delivery preferences...',
-    'Seeing if you asked for the porch, the garage, or a secret handshake...',
-    'Pulling up your drop-off instructions...',
-    'Checking where you want your package to land...',
+    'Checking your delivery instructions...',
+    'Retrieving your delivery preferences...',
+    'Looking through the delivery instructions...',
+  ],
+  get_delivery_evidence: [
+    'Gathering the available evidence...',
+    'Checking confirmed delivery evidence...',
+    'Retrieving the available delivery images...',
   ],
   preparing: [
     'Preparing your response...',
-    'Translating logistics jargon into plain English...',
-    'Wrapping up the details — neatly taped and labeled...',
-    'Putting the final bow on your update...',
-    'Almost ready — just double-checking the clipboard...',
+    'Working on your answer...',
+    'Putting the available details together...',
+    'Preparing an update for you...',
   ],
 };
 

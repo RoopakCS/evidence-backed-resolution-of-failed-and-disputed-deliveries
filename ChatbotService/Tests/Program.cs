@@ -10,6 +10,7 @@ using ChatbotService.Tools.DeliveryAttemptTools;
 using ChatbotService.Tools.Interfaces;
 using ChatbotService.Models;
 using ChatbotService.Enums;
+using ChatbotService.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -153,6 +154,112 @@ try
 catch (OperationCanceledException) { checks++; }
 Check(new MessageResponse().Attachments.Count == 0, "history DTO defaults to empty attachments");
 Console.WriteLine($"Passed {checks} assertions (including JWT forwarding on each request).");
+
+string Chunk(object delta, string? finish = null) => "data: " + JsonSerializer.Serialize(new { choices = new[] { new { index = 0, delta, finish_reason = finish } } }) + "\n\n";
+var groqPayload = Chunk(new { content = "Hello " }) + Chunk(new { content = "there" }, "stop") + "data: [DONE]\n\n";
+var groq = new GroqClient(new HttpClient(new Handler(_ => groqPayload)), Options.Create(new GroqSettings { ApiKey = "test", BaseUrl = "https://groq.invalid" }), NullLogger<GroqClient>.Instance);
+var deltas = new List<string>();
+async Task<ChatbotService.DTOs.Groq.GroqChatResponseDto> Stream() => await groq.GetStreamingCompletionAsync(new(), text => { deltas.Add(text); return Task.CompletedTask; });
+var streamed = await Stream();
+Check(string.Concat(deltas) == "Hello there" && streamed.Choices[0].Message.Content == "Hello there", "content deltas assemble final answer");
+groqPayload = Chunk(new { tool_calls = new[] { new { index = 0, id = "call-a", function = new { name = "tool", arguments = "{\"id\":" } }, new { index = 1, id = "call-b", function = new { name = "other", arguments = "{" } } } })
+    + Chunk(new { tool_calls = new[] { new { index = 1, function = new { arguments = "}" } }, new { index = 0, function = new { arguments = "1}" } } } }, "tool_calls") + "data: [DONE]\n\n";
+streamed = await Stream();
+Check(streamed.Choices[0].Message.ToolCalls is { Count: 2 } tools && tools[0].Function.Arguments == "{\"id\":1}" && tools[1].Id == "call-b", "interleaved tool fragments assembled by index");
+groqPayload = Chunk(new { reasoning = "private reasoning", content = (string?)null, tool_calls = (object?)null })
+    + Chunk(new { content = "Visible answer", tool_calls = (object?)null })
+    + Chunk((object?)null!, "stop") + "data: [DONE]";
+deltas.Clear();
+streamed = await Stream();
+Check(streamed.Choices[0].Message.Content == "Visible answer" && string.Concat(deltas) == "Visible answer", "nullable Groq fields and reasoning-only deltas do not reject or expose reasoning");
+groqPayload = Chunk(new { reasoning = "private reasoning", content = (string?)null }, "length") + "data: [DONE]\n\n";
+try { await Stream(); throw new Exception("FAILED: reasoning-only truncated stream accepted"); }
+catch (ChatbotService.Exceptions.GroqServiceException ex)
+{ Check(ex.Message.Contains("token_limit") && ex.UserMessage.Contains("response limit"), "token exhaustion has a diagnostic reason and safe user message"); }
+foreach (var badStream in new[] { "data: broken\n\n", Chunk(new { content = "partial" }, "stop"), Chunk(new { content = "cut" }, "length") + "data: [DONE]\n\n" })
+{
+    groqPayload = badStream;
+    try { await Stream(); throw new Exception("FAILED: incomplete stream accepted"); }
+    catch (ChatbotService.Exceptions.GroqServiceException) { checks++; }
+}
+Console.WriteLine($"Passed {checks} total assertions including Groq streaming.");
+
+handler.Status = HttpStatusCode.OK;
+payload = JsonSerializer.Serialize(new[] { Image(evidenceId) });
+attemptsPayload = JsonSerializer.Serialize(new[] { new { id = attemptId } });
+var rounds = new Queue<string>();
+string ToolRound() => Chunk(new { content = "Let me check", tool_calls = new[] { new { index = 0, id = "history-call", function = new { name = "get_delivery_attempt_history", arguments = argsDoc.RootElement.GetRawText() } } } }, "tool_calls") + "data: [DONE]\n\n";
+rounds.Enqueue(ToolRound());
+rounds.Enqueue(Chunk(new { content = "Final answer" }, "stop") + "data: [DONE]\n\n");
+var orchestrationGroq = new GroqClient(new HttpClient(new Handler(_ => rounds.Dequeue())), Options.Create(new GroqSettings { ApiKey = "test", BaseUrl = "https://groq.invalid" }), NullLogger<GroqClient>.Instance);
+var streamingService = new ChatService(null!, null!, orchestrationGroq, null!, registry,
+    new ToolExecutor(registry, NullLogger<ToolExecutor>.Instance), Options.Create(new ChatbotSettings()), Options.Create(new GroqSettings()), NullLogger<ChatService>.Instance);
+var process = typeof(ChatService).GetMethod("ProcessWithToolLoopAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var events = new List<ToolExecutionEvent>();
+Func<ToolExecutionEvent, Task> sink = ev => { events.Add(ev); return Task.CompletedTask; };
+async Task<string> RunRounds() => await (Task<string>)process.Invoke(streamingService,
+    new object[] { new List<GroqMessageDto>(), Guid.NewGuid(), "test-token", sink, CancellationToken.None })!;
+Check(await RunRounds() == "Final answer", "multi-round streaming returns only final text");
+Check(events.Any(e => e.EventType == "text_reset" && e.RoundId == 1)
+    && events.Any(e => e.ToolName == "get_delivery_evidence") && tool.Attachments.Count == 1, "provisional reset preserves automatic evidence execution");
+for (var i = 0; i < 6; i++) rounds.Enqueue(ToolRound());
+Check((await RunRounds()).Contains("too many tool calls"), "streaming preserves tool round limit");
+Console.WriteLine($"Passed {checks} total regression assertions.");
+
+var rateHandler = new Handler(_ => Chunk(new { content = "Recovered" }, "stop") + "data: [DONE]\n\n") { Status = HttpStatusCode.TooManyRequests };
+var retryDelays = 0;
+var rateClient = new GroqClient(new HttpClient(rateHandler), Options.Create(new GroqSettings { ApiKey = "test", BaseUrl = "https://groq.invalid", MaxRetries = 1 }), NullLogger<GroqClient>.Instance,
+    TimeProvider.System, (_, _) => { retryDelays++; rateHandler.Status = HttpStatusCode.OK; return Task.CompletedTask; });
+var recovered = await rateClient.GetStreamingCompletionAsync(new(), _ => Task.CompletedTask);
+Check(recovered.Choices[0].Message.Content == "Recovered" && rateHandler.Calls == 2 && retryDelays == 1, "429 retries before streaming and recovers");
+rateHandler.Status = HttpStatusCode.TooManyRequests;
+var noRetryClient = new GroqClient(new HttpClient(rateHandler), Options.Create(new GroqSettings { ApiKey = "test", BaseUrl = "https://groq.invalid", MaxRetries = 0 }), NullLogger<GroqClient>.Instance);
+try { await noRetryClient.GetStreamingCompletionAsync(new(), _ => Task.CompletedTask); throw new Exception("FAILED: 429 accepted"); }
+catch (ChatbotService.Exceptions.GroqServiceException ex)
+{ Check(ex.StatusCode == 429 && ex.IsRateLimited && ex.UserMessage.Contains("high demand"), "rate limits preserve status and safe user feedback"); }
+Console.WriteLine($"Passed {checks} total regression assertions including rate limits.");
+foreach (var (question, investigation) in new[] {
+    ("DKT-P9EHB6PTBF, what happened with this delivery?", true),
+    ("Hey!", false), ("Tell me something funny.", false), ("Where is my latest shipment?", true) })
+{
+    rounds.Clear(); events.Clear();
+    if (investigation) rounds.Enqueue(ToolRound());
+    rounds.Enqueue(Chunk(new { content = "Model answer" }, "stop") + "data: [DONE]\n\n");
+    var scenarioAnswer = await (Task<string>)process.Invoke(streamingService,
+        new object[] { new List<GroqMessageDto> { new() { Role = "user", Content = question } }, Guid.NewGuid(), "test-token", sink, CancellationToken.None })!;
+    Check(scenarioAnswer == "Model answer" && rounds.Count == 0, "scenario completes without an unnecessary acknowledgement request: " + question);
+    Check(events.Any(e => e.EventType == "acknowledgement") == investigation, "model tool decision gates acknowledgement: " + question);
+    Check(events.Any(e => e.EventType == "tool_status") == investigation, "ordinary chat has no investigation status: " + question);
+    if (investigation) Check(events.Single(e => e.EventType == "acknowledgement").Message == "Let me check", "acknowledgement uses the model content verbatim");
+}
+rounds.Clear(); events.Clear();
+rounds.Enqueue(Chunk(new { tool_calls = new[] { new { index = 0, id = "tool-only", function = new { name = "get_delivery_attempt_history", arguments = argsDoc.RootElement.GetRawText() } } } }, "tool_calls") + "data: [DONE]\n\n");
+rounds.Enqueue(Chunk(new { content = "I'll retrace this delivery." }, "stop") + "data: [DONE]\n\n");
+rounds.Enqueue(Chunk(new { content = "The result." }, "stop") + "data: [DONE]\n\n");
+Check(await RunRounds() == "The result." && rounds.Count == 0, "tool-only completion uses one necessary model acknowledgement call");
+Check(events.FindIndex(e => e.EventType == "acknowledgement_delta") < events.FindIndex(e => e.EventType == "tool_status")
+    && events.Any(e => e.EventType == "acknowledgement_delta" && e.Message == "I'll retrace this delivery."), "fallback acknowledgement is generated and streamed before tool execution");
+Console.WriteLine($"Passed {checks} total regression assertions including model acknowledgements.");
+
+groqPayload = "data: " + JsonSerializer.Serialize(new { error = new { code = "tool_use_failed", type = "invalid_request_error", message = "Sensitive provider details", failed_generation = "Sensitive generated text" } }) + "\n\n";
+try { await Stream(); throw new Exception("FAILED: provider error accepted"); }
+catch (ChatbotService.Exceptions.GroqServiceException ex)
+{
+    Check(ex.Message.Contains("tool_use_failed") && ex.Message.Contains("invalid_request_error"), "in-band provider error preserves safe code and type");
+    Check(!ex.Message.Contains("Sensitive") && !ex.UserMessage.Contains("Sensitive"), "provider messages and failed generation remain private");
+}
+groqPayload = "data: " + JsonSerializer.Serialize(new { error = new { code = "rate_limit_exceeded", type = "tokens" } }) + "\n\n";
+try { await Stream(); throw new Exception("FAILED: in-band rate limit accepted"); }
+catch (ChatbotService.Exceptions.GroqServiceException ex)
+{ Check(ex.StatusCode == 429 && ex.IsRateLimited, "in-band provider rate limit is classified correctly without replaying the stream"); }
+Console.WriteLine($"Passed {checks} total regression assertions including provider errors.");
+var dailyHandler = new Handler(_ => JsonSerializer.Serialize(new { error = new { code = "rate_limit_exceeded", message = "Rate limit reached: tokens per day" } })) { Status = HttpStatusCode.TooManyRequests };
+var dailyClient = new GroqClient(new HttpClient(dailyHandler), Options.Create(new GroqSettings { ApiKey = "test", BaseUrl = "https://groq.invalid", MaxRetries = 3 }), NullLogger<GroqClient>.Instance,
+    TimeProvider.System, (_, _) => throw new Exception("FAILED: daily quota must not be retried"));
+try { await dailyClient.GetStreamingCompletionAsync(new(), _ => Task.CompletedTask); throw new Exception("FAILED: daily quota accepted"); }
+catch (ChatbotService.Exceptions.GroqServiceException ex)
+{ Check(dailyHandler.Calls == 1 && ex.StatusCode == 429 && ex.UserMessage.Contains("daily usage"), "daily quota is reported clearly without pointless retries"); }
+Console.WriteLine($"Passed {checks} total regression assertions including daily quotas.");
 
 sealed class Handler(Func<HttpRequestMessage, string> response) : HttpMessageHandler
 {

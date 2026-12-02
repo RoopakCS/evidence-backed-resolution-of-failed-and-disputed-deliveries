@@ -90,6 +90,7 @@ public partial class ChatService : IChatService
         Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken = default)
     {
+        var timing = System.Diagnostics.Stopwatch.StartNew();
         var evidenceTool = _toolRegistry.GetTool("get_delivery_evidence") as GetDeliveryEvidenceTool;
         evidenceTool?.ClearAttachments();
         var conversation = await _conversationRepository
@@ -123,6 +124,7 @@ public partial class ChatService : IChatService
         };
 
         userMessage = await _messageRepository.CreateAsync(userMessage, cancellationToken);
+        _logger.LogInformation("Chat timing: user_persisted elapsedMs={ElapsedMs}", timing.Elapsed.TotalMilliseconds);
 
         var history = await _messageRepository.GetByConversationIdAsync(
             conversation.Id,
@@ -149,7 +151,7 @@ public partial class ChatService : IChatService
                 onToolStatus,
                 cancellationToken);
         }
-        catch (GroqServiceException ex)
+        catch (GroqServiceException ex) when (onToolStatus is null)
         {
             _logger.LogError(
                 ex,
@@ -174,6 +176,7 @@ public partial class ChatService : IChatService
 
         assistantMessage = await _messageRepository
             .CreateAsync(assistantMessage, cancellationToken);
+        _logger.LogInformation("Chat timing: final_persisted elapsedMs={ElapsedMs}", timing.Elapsed.TotalMilliseconds);
 
         conversation.UpdatedAt = DateTime.UtcNow;
 
@@ -326,22 +329,32 @@ public partial class ChatService : IChatService
         var toolDefinitions = _toolRegistry.GetToolDefinitions();
         var toolResultCache = new Dictionary<string, string>(StringComparer.Ordinal);
         string? assistantContent = null;
+        var acknowledged = false;
 
         while (true)
         {
-            var groqResponse = await _groqClient.GetChatCompletionAsync(
-                new GroqChatRequestDto
+            var roundId = toolCallRounds + 1;
+            var sequence = 0;
+            if (onToolStatus is not null && acknowledged)
+                await onToolStatus(new ToolExecutionEvent("processing", "generating", RoundId: roundId));
+            _logger.LogInformation("Chat timing: groq_round_started round={Round} utc={Utc}", roundId, DateTimeOffset.UtcNow);
+            var completionRequest = new GroqChatRequestDto
                 {
                     Model = _groqSettings.Model,
                     Temperature = _groqSettings.Temperature,
                     MaxCompletionTokens = _groqSettings.MaxTokens,
+                    ReasoningEffort = _groqSettings.Model.StartsWith("openai/gpt-oss-", StringComparison.OrdinalIgnoreCase) ? "low" : null,
                     Messages = groqMessages,
                     Tools = toolDefinitions.Count > 0 ? toolDefinitions : null
-                },
-                cancellationToken);
+                };
+            var groqResponse = onToolStatus is null
+                ? await _groqClient.GetChatCompletionAsync(completionRequest, cancellationToken)
+                : await _groqClient.GetStreamingCompletionAsync(completionRequest,
+                    text => onToolStatus(new ToolExecutionEvent("text_delta", "", text, roundId, ++sequence)), cancellationToken);
 
             var choice = groqResponse.Choices?.FirstOrDefault();
             var assistantResponse = choice?.Message;
+            _logger.LogInformation("Chat timing: groq_round_completed round={Round} finish={Finish} utc={Utc}", roundId, choice?.FinishReason, DateTimeOffset.UtcNow);
 
             if (assistantResponse is null)
             {
@@ -359,8 +372,11 @@ public partial class ChatService : IChatService
             if (!requestedTools)
             {
                 assistantContent = assistantResponse.Content;
+                if (onToolStatus is not null)
+                    await onToolStatus(new ToolExecutionEvent("processing", "complete", RoundId: roundId));
                 break;
             }
+
 
             if (toolCalls is not { Count: > 0 })
             {
@@ -385,6 +401,37 @@ public partial class ChatService : IChatService
                     customerId);
                 assistantContent = ToolCallLimitResponse;
                 break;
+            }
+
+            if (onToolStatus is not null)
+            {
+                // Promote model text before resetting the tool round; never substitute a template.
+                if (!acknowledged && !string.IsNullOrWhiteSpace(assistantResponse.Content))
+                    await onToolStatus(new ToolExecutionEvent("acknowledgement", "", assistantResponse.Content));
+                await onToolStatus(new ToolExecutionEvent("text_reset", "", RoundId: roundId));
+                if (!acknowledged && string.IsNullOrWhiteSpace(assistantResponse.Content))
+                {
+                    await onToolStatus(new ToolExecutionEvent("processing", "generating", RoundId: roundId));
+                    var ackSequence = 0;
+                    var acknowledgementResponse = await _groqClient.GetStreamingCompletionAsync(new GroqChatRequestDto
+                    {
+                        Model = _groqSettings.Model,
+                        Temperature = _groqSettings.Temperature,
+                        MaxCompletionTokens = _groqSettings.MaxTokens,
+                        ReasoningEffort = _groqSettings.Model.StartsWith("openai/gpt-oss-", StringComparison.OrdinalIgnoreCase) ? "low" : null,
+                        Messages = [.. groqMessages, new GroqMessageDto
+                        {
+                            Role = "system",
+                            Content = "A lookup tool has been selected but has not run yet. Write one short contextual acknowledgement of what you are about to check, in the user's language. Be natural and lightly quirky where appropriate, but calm for serious issues. Do not claim completed work, invent findings, expose tool names, or answer the investigation yet. Output only that sentence."
+                        }]
+                    }, text => onToolStatus(new ToolExecutionEvent("acknowledgement_delta", "", text, Sequence: ++ackSequence)), cancellationToken);
+                    var acknowledgementMessage = acknowledgementResponse.Choices[0].Message;
+                    if (string.IsNullOrWhiteSpace(acknowledgementMessage.Content) || acknowledgementMessage.ToolCalls is { Count: > 0 })
+                        throw new GroqServiceException(502, false, false,
+                            "I couldn't prepare that response. Please try again.", "The acknowledgement request did not return text.");
+                    assistantResponse.Content = acknowledgementMessage.Content;
+                }
+                acknowledged = true;
             }
 
             toolCallRounds++;
@@ -565,6 +612,8 @@ public partial class ChatService : IChatService
                     "Unexpected exception executing tool {ToolName} (ToolCallId={ToolCallId})",
                     function.Name,
                     toolCall.Id);
+                if (onToolStatus is not null)
+                    await onToolStatus(new ToolExecutionEvent("tool_completed", function.Name));
                 return ToolFailureFallbackJson;
             }
         }

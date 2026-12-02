@@ -5,6 +5,11 @@ namespace ChatbotService.DTOs.Groq;
 
 public class GroqChatRequestDto
 {
+    [JsonPropertyName("reasoning_effort")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReasoningEffort { get; set; }
+    [JsonPropertyName("stream")]
+    public bool Stream { get; set; }
     [JsonPropertyName("model")]
     public string Model { get; set; } = string.Empty;
 

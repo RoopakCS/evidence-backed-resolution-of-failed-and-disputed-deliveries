@@ -38,9 +38,9 @@ public class ToolExecutor
 
         var sw = Stopwatch.StartNew();
         _logger.LogInformation(
-            "Executing tool {ToolName} for customer {CustomerId}",
+            "Executing tool {ToolName} for customer {CustomerId} utc={Utc}",
             tool.Name,
-            authenticatedUserId);
+            authenticatedUserId, DateTimeOffset.UtcNow);
 
         try
         {
@@ -52,10 +52,10 @@ public class ToolExecutor
 
             sw.Stop();
             _logger.LogInformation(
-                "Tool {ToolName} completed for customer {CustomerId} in {ElapsedMs}ms",
+                "Tool {ToolName} completed for customer {CustomerId} in {ElapsedMs}ms utc={Utc}",
                 tool.Name,
                 authenticatedUserId,
-                sw.ElapsedMilliseconds);
+                sw.ElapsedMilliseconds, DateTimeOffset.UtcNow);
 
             return result;
         }

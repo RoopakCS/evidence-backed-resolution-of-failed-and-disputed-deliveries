@@ -72,11 +72,16 @@ export interface SseEvent {
 }
 
 export type ChatStreamStatus =
+  | { type: 'acknowledgement_delta'; text: string; sequence: number }
+  | { type: 'processing'; stage: 'thinking' | 'generating' | 'complete' }
+  | { type: 'acknowledgement'; text: string }
+  | { type: 'text_delta'; roundId: number; sequence: number; text: string }
+  | { type: 'text_reset'; roundId: number }
   | { type: 'tool_status'; toolName: string; message?: string }
   | { type: 'tool_completed'; toolName: string };
 
 export function extractSseEvents(buffer: string): { events: SseEvent[]; remainder: string } {
-  const normalized = buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const normalized = buffer.replace(/\r\n/g, '\n').replace(/\r(?!$)/g, '\n');
   const events: SseEvent[] = [];
   let start = 0;
 
@@ -120,17 +125,60 @@ export async function consumeChatSseStream(
   const decoder = new TextDecoder();
   let buffer = '';
   let finalResponse: SendMessageResponse | null = null;
+  let round = 0;
+  let sequence = 0;
+  let resetRound = 0;
+  let acknowledged = false;
+  let ackSequence = 0;
+  const timing = performance.now();
+  const seenEvents = new Set<string>();
 
   const handleEvent = (sse: SseEvent) => {
     let parsed: unknown;
     try {
       parsed = JSON.parse(sse.data);
     } catch {
-      if (sse.event === 'final_response') throw new ChatApiError(502);
+      if (sse.event === 'final_response' || sse.event.startsWith('text_')) throw new ChatApiError(502);
       return;
     }
 
-    if (sse.event === 'tool_status') {
+    if (finalResponse) return;
+    if (!seenEvents.has(sse.event)) {
+      seenEvents.add(sse.event);
+      console.debug('[Chat timing] first_event_received', { event: sse.event, elapsedMs: performance.now() - timing });
+    }
+    if (sse.event === 'acknowledgement_delta') {
+      if (typeof parsed !== 'object' || parsed === null || !('text' in parsed) || typeof parsed.text !== 'string'
+        || !('sequence' in parsed) || typeof parsed.sequence !== 'number' || !Number.isSafeInteger(parsed.sequence)) throw new ChatApiError(502);
+      if (parsed.sequence <= ackSequence) return;
+      if (parsed.sequence !== ackSequence + 1) throw new ChatApiError(502);
+      ackSequence = parsed.sequence;
+      onStatus?.({ type: 'acknowledgement_delta', text: parsed.text, sequence: ackSequence });
+    } else if (sse.event === 'processing') {
+      if (typeof parsed !== 'object' || parsed === null || !('stage' in parsed)
+        || (parsed.stage !== 'thinking' && parsed.stage !== 'generating' && parsed.stage !== 'complete')) throw new ChatApiError(502);
+      onStatus?.({ type: 'processing', stage: parsed.stage });
+    } else if (sse.event === 'acknowledgement') {
+      if (typeof parsed !== 'object' || parsed === null || !('text' in parsed) || typeof parsed.text !== 'string' || !parsed.text.trim()) throw new ChatApiError(502);
+      if (!acknowledged) { acknowledged = true; onStatus?.({ type: 'acknowledgement', text: parsed.text }); }
+    } else if (sse.event === 'text_delta' || sse.event === 'text_reset') {
+      if (typeof parsed !== 'object' || parsed === null || !('roundId' in parsed)
+        || typeof parsed.roundId !== 'number' || !Number.isSafeInteger(parsed.roundId) || parsed.roundId < 1) throw new ChatApiError(502);
+      const next = parsed.roundId;
+      if (next < round || next <= resetRound) return;
+      if (sse.event === 'text_reset') {
+        resetRound = next; round = next; sequence = 0;
+        onStatus?.({ type: 'text_reset', roundId: next });
+      } else {
+        if (!('sequence' in parsed) || typeof parsed.sequence !== 'number' || !Number.isSafeInteger(parsed.sequence)
+          || !('text' in parsed) || typeof parsed.text !== 'string') throw new ChatApiError(502);
+        if (next > round) { round = next; sequence = 0; }
+        if (parsed.sequence <= sequence) return;
+        if (parsed.sequence !== sequence + 1) throw new ChatApiError(502);
+        sequence = parsed.sequence;
+        onStatus?.({ type: 'text_delta', roundId: next, sequence, text: parsed.text });
+      }
+    } else if (sse.event === 'tool_status') {
       if (typeof parsed === 'object' && parsed !== null) {
         const toolName = 'toolName' in parsed && typeof parsed.toolName === 'string'
           ? parsed.toolName
@@ -201,6 +249,7 @@ export async function sendChatMessageStream(
   onStatus?: (status: ChatStreamStatus) => void,
   signal?: AbortSignal,
 ): Promise<SendMessageResponse> {
+  const timing = performance.now();
   try {
     const response = await fetchWithAuth('/api/chat/messages/stream', {
       method: 'POST',
@@ -212,6 +261,7 @@ export async function sendChatMessageStream(
       signal,
     });
     if (!response.ok) throw new ChatApiError(response.status);
+    console.debug('[Chat timing] sse_headers_received', { traceId: response.headers.get('X-Chat-Trace-Id'), elapsedMs: performance.now() - timing, utc: new Date().toISOString() });
     if (!response.body) throw new ChatApiError(502);
 
     return await consumeChatSseStream(response.body, onStatus, signal);
