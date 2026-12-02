@@ -257,7 +257,7 @@ public class EvidenceService : IEvidenceService
 
     private string BuildSignedDownloadUrl(Evidence evidence, DateTime expiresAtUtc)
     {
-        var resourceType = ResolveResourceType(evidence.MediaType);
+        var (resourceType, format, publicId) = ResolveDownloadIdentifier(evidence);
         var nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         var expiresUnix = new DateTimeOffset(expiresAtUtc).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
@@ -265,20 +265,62 @@ public class EvidenceService : IEvidenceService
         {
             ["attachment"] = "false",
             ["expires_at"] = expiresUnix,
-            ["public_id"] = evidence.ObjectKey,
+            ["public_id"] = publicId,
             ["timestamp"] = nowUnix,
             ["type"] = DeliveryTypeAuthenticated
         };
+        if (!string.IsNullOrEmpty(format))
+            signedParams["format"] = format;
         var signature = SignCloudinaryParams(signedParams, _storage.ApiSecret);
 
         return $"https://api.cloudinary.com/v1_1/{Uri.EscapeDataString(_storage.CloudName)}/{resourceType}/download" +
                $"?api_key={Uri.EscapeDataString(_storage.ApiKey)}" +
                $"&attachment=false" +
                $"&expires_at={expiresUnix}" +
-               $"&public_id={Uri.EscapeDataString(evidence.ObjectKey)}" +
+               $"&public_id={Uri.EscapeDataString(publicId)}" +
+               (string.IsNullOrEmpty(format) ? string.Empty : $"&format={Uri.EscapeDataString(format)}") +
                $"&signature={signature}" +
                $"&timestamp={nowUnix}" +
                $"&type={DeliveryTypeAuthenticated}";
+    }
+
+    private static (string ResourceType, string? Format, string PublicId) ResolveDownloadIdentifier(Evidence evidence)
+    {
+        // Versioned storage keys carry metadata; the prefix is not part of the Cloudinary public ID.
+        if (evidence.ObjectKey.StartsWith("cloudinary:", StringComparison.Ordinal))
+        {
+            var parts = evidence.ObjectKey.Split(':', 5);
+            if (parts.Length != 5 || parts[1] != "v1"
+                || parts[2] is not ("image" or "video" or "raw")
+                || string.IsNullOrWhiteSpace(parts[4])
+                || (parts[2] != "raw" && string.IsNullOrWhiteSpace(parts[3]))
+                || parts[3].Any(c => !char.IsAsciiLetterOrDigit(c)))
+                throw new ServiceException(StatusCodes.Status502BadGateway, "The evidence storage identifier is invalid.");
+
+            return (parts[2], string.IsNullOrEmpty(parts[3]) ? null : parts[3], parts[4]);
+        }
+
+        // Uploads created by this service also use plain public IDs. Keep those compatible.
+        var resourceType = ResolveResourceType(evidence.MediaType);
+        var format = evidence.MediaType.Trim().ToLowerInvariant() switch
+        {
+            "image/jpeg" or "image/jpg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            "image/gif" => "gif",
+            "image/avif" => "avif",
+            "image/heic" => "heic",
+            "image/heif" => "heif",
+            "image/tiff" => "tiff",
+            "image/svg+xml" => "svg",
+            "video/mp4" => "mp4",
+            "video/webm" => "webm",
+            "video/quicktime" => "mov",
+            "audio/mpeg" => "mp3",
+            "audio/wav" or "audio/x-wav" => "wav",
+            _ => null
+        };
+        return (resourceType, format, evidence.ObjectKey);
     }
 
     private static string ResolveResourceType(string mediaType)

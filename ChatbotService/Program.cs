@@ -69,6 +69,8 @@ builder.Services.AddTransient<IChatTool>(
 );
 
 builder.Services.AddHttpClient<GetDeliveryAttemptHistoryTool>();
+builder.Services.AddHttpClient<GetDeliveryEvidenceTool>();
+builder.Services.AddTransient<IChatTool>(sp => sp.GetRequiredService<GetDeliveryEvidenceTool>());
 builder.Services.AddHttpClient<GetDeliveryInstructionsTool>();
 
 builder.Services.AddTransient<IChatTool>(

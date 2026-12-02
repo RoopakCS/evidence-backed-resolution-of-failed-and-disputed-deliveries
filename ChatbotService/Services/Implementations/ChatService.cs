@@ -10,6 +10,7 @@ using ChatbotService.Models;
 using ChatbotService.Repositories.Interfaces;
 using ChatbotService.Services.Interfaces;
 using ChatbotService.Tools;
+using ChatbotService.Tools.DeliveryAttemptTools;
 using Microsoft.Extensions.Options;
 
 namespace ChatbotService.Services.Implementations;
@@ -29,6 +30,7 @@ public partial class ChatService : IChatService
         {
             ["get_my_shipments"] = "Getting your shipment details...",
             ["get_delivery_attempt_history"] = "Finding delivery attempts...",
+            ["get_delivery_evidence"] = "Getting confirmed delivery evidence...",
             ["get_delivery_instructions"] = "Checking delivery instructions..."
         };
 
@@ -88,6 +90,8 @@ public partial class ChatService : IChatService
         Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken = default)
     {
+        var evidenceTool = _toolRegistry.GetTool("get_delivery_evidence") as GetDeliveryEvidenceTool;
+        evidenceTool?.ClearAttachments();
         var conversation = await _conversationRepository
             .GetByCustomerIdAsync(customerId, cancellationToken);
 
@@ -172,10 +176,12 @@ public partial class ChatService : IChatService
 
         await _conversationRepository.UpdateAsync(conversation, cancellationToken);
 
+        var assistantResponse = MapToMessageResponse(assistantMessage);
+        assistantResponse.Attachments = evidenceTool?.Attachments.ToArray() ?? [];
         return new SendMessageResponse
         {
             UserMessage = MapToMessageResponse(userMessage),
-            AssistantMessage = MapToMessageResponse(assistantMessage)
+            AssistantMessage = assistantResponse
         };
     }
 
@@ -489,6 +495,27 @@ public partial class ChatService : IChatService
                     customerId,
                     accessToken,
                     cancellationToken);
+
+                if (string.Equals(function.Name, "get_delivery_attempt_history", StringComparison.OrdinalIgnoreCase)
+                    && !IsErrorToolPayload(toolResult))
+                {
+                    using var historyResult = JsonDocument.Parse(toolResult);
+                    if (historyResult.RootElement.TryGetProperty("attemptCount", out var count) && count.GetInt32() > 0)
+                    {
+                        var evidenceResult = await ExecuteSingleToolCallAsync(new GroqToolCallDto
+                        {
+                            Id = toolCall.Id + "_evidence",
+                            Function = new GroqToolCallFunctionDto
+                            {
+                                Name = "get_delivery_evidence", Arguments = rawArguments
+                            }
+                        }, customerId, accessToken, toolResultCache, onToolStatus, cancellationToken);
+                        // Preserve history fields while adding model-safe evidence metadata.
+                        var enriched = System.Text.Json.Nodes.JsonNode.Parse(toolResult)!.AsObject();
+                        enriched["deliveryEvidence"] = System.Text.Json.Nodes.JsonNode.Parse(evidenceResult);
+                        toolResult = enriched.ToJsonString();
+                    }
+                }
 
                 if (!IsErrorToolPayload(toolResult))
                 {
