@@ -101,7 +101,7 @@ function App() {
   return (
     <DriverAssignments
       assignments={assignments}
-      driverName={`${session.user.firstName} ${session.user.lastName}`.trim()}
+      user={session.user}
       error={loadError}
       isLoading={isLoading}
       onLogout={handleLogout}

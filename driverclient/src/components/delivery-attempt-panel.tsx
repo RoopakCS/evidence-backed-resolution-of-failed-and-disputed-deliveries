@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Check,
   Clock3,
+  FileCheck2,
   LoaderCircle,
   Upload,
 } from 'lucide-react'
@@ -392,13 +393,14 @@ export function DeliveryAttemptPanel({
                     <ToggleGroup
                       value={[result]}
                       onValueChange={handleResultChange}
+                      variant="outline"
                       aria-label="Delivery outcome"
                       className="w-full"
                     >
                       <ToggleGroupItem
                         value="Delivered"
                         aria-label="Mark as delivered"
-                        className="min-h-11 flex-1"
+                        className="flex-1"
                       >
                         <Check data-icon="inline-start" aria-hidden="true" />
                         Delivered
@@ -406,7 +408,7 @@ export function DeliveryAttemptPanel({
                       <ToggleGroupItem
                         value="Failed"
                         aria-label="Mark as failed"
-                        className="min-h-11 flex-1"
+                        className="flex-1"
                       >
                         <AlertCircle
                           data-icon="inline-start"
@@ -433,6 +435,7 @@ export function DeliveryAttemptPanel({
                             setAttemptError(null)
                           }
                         }}
+                        variant="outline"
                         orientation="vertical"
                         aria-label="Failure reason"
                         className="w-full"
@@ -442,7 +445,7 @@ export function DeliveryAttemptPanel({
                             key={value}
                             value={value}
                             aria-label={label}
-                            className="min-h-11 w-full justify-start"
+                            className="w-full justify-start"
                           >
                             {label}
                           </ToggleGroupItem>
@@ -499,16 +502,20 @@ export function DeliveryAttemptPanel({
                       {confirmedEvidence.map((evidence) => (
                         <li
                           key={evidence.evidenceId}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm"
                         >
-                          <span className="font-medium">
+                          <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                            <FileCheck2
+                              className="size-4 text-primary"
+                              aria-hidden="true"
+                            />
                             {evidenceTypes.find(
                               ({ value }) => value === evidence.evidenceType,
                             )?.label ?? evidence.evidenceType}
                           </span>
                           {evidence.downloadUrl && (
                             <a
-                              className="font-medium text-primary underline-offset-4 hover:underline"
+                              className="font-semibold text-primary underline-offset-4 hover:underline"
                               href={evidence.downloadUrl}
                               target="_blank"
                               rel="noreferrer"
@@ -548,16 +555,16 @@ export function DeliveryAttemptPanel({
                               setEvidenceType(matchingType.value)
                             }
                           }}
-                          orientation="vertical"
+                          variant="outline"
                           aria-label="Evidence type"
-                          className="w-full"
+                          className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
                         >
                           {evidenceTypes.map(({ value, label }) => (
                             <ToggleGroupItem
                               key={value}
                               value={value}
                               aria-label={label}
-                              className="min-h-11 w-full justify-start"
+                              className="w-full justify-start"
                             >
                               {label}
                             </ToggleGroupItem>
