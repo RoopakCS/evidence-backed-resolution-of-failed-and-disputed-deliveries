@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Package, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Alert } from './ui/alert';
 import {
@@ -22,6 +23,7 @@ interface PortalHeaderProps {
   session: LoginResponse;
   activePage: 'shipments' | 'profile' | 'track' | 'assistant';
   onSignOut: () => Promise<void>;
+  mobileActions?: ReactNode;
 }
 
 const navigationItems = [
@@ -145,7 +147,7 @@ function ProfileMenu({ session, onNavigate, onRequestSignOut }: {
 }
 
 // Retain the shared entry point used by the existing portal pages.
-export function PortalHeader({ session, activePage, onSignOut }: PortalHeaderProps) {
+export function PortalHeader({ session, activePage, onSignOut, mobileActions }: PortalHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -208,7 +210,7 @@ export function PortalHeader({ session, activePage, onSignOut }: PortalHeaderPro
       <aside aria-label="Customer portal" className="fixed inset-y-0 left-0 hidden w-[280px] flex-col overflow-y-auto border-r border-border bg-background lg:flex">
         {sidebarContent}
       </aside>
-      <header className="sticky top-0 z-30 flex shrink-0 items-center px-docket-sm py-docket-sm lg:hidden">
+      <header className={cn('z-30 flex shrink-0 items-center gap-docket-sm px-docket-sm py-docket-sm lg:hidden', mobileActions ? 'relative' : 'sticky top-0')}>
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="icon" aria-label="Open navigation">
@@ -221,6 +223,7 @@ export function PortalHeader({ session, activePage, onSignOut }: PortalHeaderPro
             {sidebarContent}
           </SheetContent>
         </Sheet>
+        {mobileActions && <div className="ml-auto min-w-0">{mobileActions}</div>}
       </header>
       <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!isSigningOut) setConfirmOpen(open); }}>
         <AlertDialogContent onCloseAutoFocus={(event) => {
