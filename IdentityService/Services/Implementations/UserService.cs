@@ -69,7 +69,8 @@ public class UserService : IUserService
             PhoneNumber = user.PhoneNumber,
             Role = user.Role,
             IsActive = user.IsActive,
-            Address = user.Address
+            Address = user.Address,
+            CreatedAt = user.CreatedAt
         };
     }
 }

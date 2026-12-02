@@ -209,6 +209,9 @@ export function PublicTrackingPage({ session, onSignOut }: {
           <h1 className="font-display text-3xl font-bold tracking-[-0.04em] text-foreground sm:text-4xl">
             Track a shipment
           </h1>
+          <p className="mt-docket-sm text-sm text-muted-foreground sm:text-base">
+            Enter your tracking number to view real-time delivery status and updates.
+          </p>
 
           <form onSubmit={handleSubmit} className="mt-docket-lg w-full" aria-label="Track a shipment">
             <InputGroup className="h-14 rounded-full border-border bg-background px-2 shadow-card">

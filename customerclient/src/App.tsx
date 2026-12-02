@@ -11,8 +11,7 @@ import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
 import { PortalHeader } from './components/PortalHeader';
 import type { LoginResponse } from './types/auth';
-import loginHero from './assets/login-hero.webp';
-import registerHero from './assets/register-hero.webp';
+import loginHero from './assets/Docket-Image.png';
 
 const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then((module) => ({ default: module.AIAssistantPage })));
 
@@ -36,7 +35,7 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout heroImage={loginHero}>
+            <AuthLayout heroImage={loginHero} login>
               <LoginPage onSuccess={setSession} />
             </AuthLayout>
           )
@@ -48,7 +47,7 @@ function App() {
           session ? (
             <Navigate to="/profile" replace />
           ) : (
-            <AuthLayout heroImage={registerHero}>
+            <AuthLayout heroImage={loginHero} registration>
               <RegisterPage onSuccess={setSession} />
             </AuthLayout>
           )

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, Phone, UserRound } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, Phone, UserRound, LockKeyhole } from 'lucide-react';
 import { AuthApiError, registerCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
@@ -12,8 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+
+import { Field, FieldGroup, FieldLabel } from '../components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import type { LoginResponse } from '../types/auth';
 
 interface RegisterPageProps {
@@ -77,6 +78,8 @@ function validateForm(values: FormValues): FormErrors {
     errors.password = 'Password must be between 8 and 100 characters';
   }
 
+  if (values.password && (!/[a-z]/i.test(values.password) || !/\d/.test(values.password))) errors.password = 'Password must include a letter and a number';
+
   if (!values.confirmPassword) {
     errors.confirmPassword = 'Confirm your password';
   } else if (values.confirmPassword !== values.password) {
@@ -92,6 +95,8 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [agreed, setAgreed] = useState(false);
 
   const handleChange = (field: keyof FormValues, value: string) => {
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -104,9 +109,10 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault(); if (isSubmitting) return;
     setFormError(null);
 
+    if (!agreed) { setFormError('Please agree to the Terms of Service and Privacy Policy.'); return; }
     const validationErrors = validateForm(values);
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
@@ -139,231 +145,90 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
     }
   };
 
+  const passwordWeak = values.password.length > 0 && (
+    values.password.length < 8 || values.password.length > 100
+    || !/[a-z]/i.test(values.password) || !/\d/.test(values.password)
+  );
+  const passwordMismatch = values.confirmPassword.length > 0 && values.confirmPassword !== values.password;
+  const passwordInvalid = Boolean(fieldErrors.password) || passwordWeak || passwordMismatch;
+  const confirmationInvalid = Boolean(fieldErrors.confirmPassword) || passwordMismatch;
   return (
-    <Card className="border-0 shadow-none">
-      <CardHeader className="px-6 pb-5 pt-7 sm:px-8 sm:pt-8">
-        <CardTitle className="text-[30px]">Create customer account</CardTitle>
-        <CardDescription>Enter your contact details to access shipment records.</CardDescription>
+    <Card className="auth-form border-0 shadow-none">
+      <CardHeader className="px-0 pt-0 pb-docket-sm">
+        <CardTitle role="heading" aria-level={1} className="text-2xl sm:text-3xl">Create a customer account</CardTitle>
+        <CardDescription>Set up your account to ship, track, and get delivery updates.</CardDescription>
       </CardHeader>
+      <CardContent className="px-0 pb-docket-xs">
+        {formError && <Alert variant="destructive" className="mb-docket-md">{formError}</Alert>}
+        <form onSubmit={handleSubmit} noValidate>
+          <FieldGroup className="gap-[calc(var(--space-sm)+var(--space-xs))] [&_[data-slot=field]]:gap-docket-xs">
+            <Field data-invalid={Boolean(fieldErrors.firstName || fieldErrors.lastName)}>
+              <FieldLabel htmlFor="fullName">Full name <span className="text-destructive">*</span></FieldLabel>
+              <InputGroup className="h-11">
+                <InputGroupAddon><UserRound aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput id="fullName" autoComplete="name" placeholder="e.g., Priya Sharma" value={fullName} required disabled={isSubmitting}
+                  aria-invalid={Boolean(fieldErrors.firstName || fieldErrors.lastName)} aria-describedby="fullNameError"
+                  onChange={(event) => {
+                    const name = event.target.value; setFullName(name);
+                    const parts = name.trim().split(/\s+/);
+                    handleChange('firstName', parts.shift() ?? '');
+                    handleChange('lastName', parts.join(' '));
+                  }} />
+              </InputGroup>
+              {(fieldErrors.firstName || fieldErrors.lastName) && <p id="fullNameError" className="text-sm text-destructive">{fieldErrors.firstName || fieldErrors.lastName}</p>}
+            </Field>
+            {([
+              { key: 'email', label: 'Email address', type: 'email', complete: 'email', placeholder: 'e.g., priya@example.com', icon: Mail },
+              { key: 'phoneNumber', label: 'Phone number', type: 'tel', complete: 'tel', placeholder: 'e.g., +91 98765 43210', icon: Phone },
+            ] as const).map(({ key, label, type, complete, placeholder, icon: Icon }) => (
+              <Field key={key} data-invalid={Boolean(fieldErrors[key] || (values[key].trim() && validateForm(values)[key]))}>
+                <FieldLabel htmlFor={key}>{label} <span className="text-destructive">*</span></FieldLabel>
+                <InputGroup className="h-11">
+                  <InputGroupAddon><Icon aria-hidden="true" /></InputGroupAddon>
+                  <InputGroupInput id={key} name={key} type={type} autoComplete={complete} placeholder={placeholder} value={values[key]}
+                    onChange={(event) => handleChange(key, event.target.value)} disabled={isSubmitting} required
+                    aria-invalid={Boolean(fieldErrors[key] || (values[key].trim() && validateForm(values)[key]))} aria-describedby={`${key}Error`} />
+                </InputGroup>
+                {fieldErrors[key] && <p id={`${key}Error`} className="text-sm text-destructive">{fieldErrors[key]}</p>}
+              </Field>
+            ))}
+            <div className="grid items-start gap-docket-sm sm:grid-cols-2">
+            <Field data-invalid={passwordInvalid}>
+              <FieldLabel htmlFor="password">Password <span className="text-destructive">*</span></FieldLabel>
+              <InputGroup className="h-11">
+                <InputGroupAddon><LockKeyhole aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Create a password" required
+                  value={values.password} onChange={(event) => handleChange('password', event.target.value)} disabled={isSubmitting}
+                  aria-invalid={passwordInvalid} aria-describedby={fieldErrors.password ? 'passwordError' : undefined} />
+                <InputGroupAddon align="inline-end"><Button type="button" variant="ghost" size="icon" disabled={isSubmitting}
+                  onClick={() => setShowPassword((previous) => !previous)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                  {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                </Button></InputGroupAddon>
+              </InputGroup>
 
-      <CardContent className="px-6 pb-6 sm:px-8 sm:pb-8">
-        {formError && (
-          <Alert variant="destructive" className="mb-5">
-            {formError}
-          </Alert>
-        )}
-
-        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">First name</Label>
-              <div className="relative">
-                <Input
-                  id="firstName"
-                  name="firstName"
-                  type="text"
-                  autoComplete="given-name"
-                  placeholder="Ava"
-                  className="pr-11"
-                  value={values.firstName}
-                  onChange={(event) => handleChange('firstName', event.target.value)}
-                  disabled={isSubmitting}
-                  aria-invalid={Boolean(fieldErrors.firstName)}
-                  aria-describedby={fieldErrors.firstName ? 'firstNameError' : undefined}
-                  required
-                />
-                <UserRound
-                  className="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-docket-silver"
-                  aria-hidden="true"
-                />
-              </div>
-              {fieldErrors.firstName && (
-                <p id="firstNameError" className="text-sm font-medium text-destructive">
-                  {fieldErrors.firstName}
-                </p>
-              )}
+              {fieldErrors.password && <p id="passwordError" className="text-sm text-destructive">{fieldErrors.password}</p>}
+            </Field>
+            <Field data-invalid={confirmationInvalid}>
+              <FieldLabel htmlFor="confirmPassword">Confirm password</FieldLabel>
+              <InputGroup className="h-11"><InputGroupAddon><LockKeyhole aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput id="confirmPassword" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Re-enter your password" required disabled={isSubmitting}
+                  value={values.confirmPassword} onChange={(event) => handleChange('confirmPassword', event.target.value)} aria-invalid={confirmationInvalid} aria-describedby={fieldErrors.confirmPassword ? 'confirmPasswordError' : undefined} />
+              </InputGroup>
+              {fieldErrors.confirmPassword && <p id="confirmPasswordError" className="text-sm text-destructive">{fieldErrors.confirmPassword}</p>}
+            </Field>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="lastName">Last name</Label>
-              <div className="relative">
-                <Input
-                  id="lastName"
-                  name="lastName"
-                  type="text"
-                  autoComplete="family-name"
-                  placeholder="Patel"
-                  className="pr-11"
-                  value={values.lastName}
-                  onChange={(event) => handleChange('lastName', event.target.value)}
-                  disabled={isSubmitting}
-                  aria-invalid={Boolean(fieldErrors.lastName)}
-                  aria-describedby={fieldErrors.lastName ? 'lastNameError' : undefined}
-                  required
-                />
-                <UserRound
-                  className="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-docket-silver"
-                  aria-hidden="true"
-                />
-              </div>
-              {fieldErrors.lastName && (
-                <p id="lastNameError" className="text-sm font-medium text-destructive">
-                  {fieldErrors.lastName}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email address</Label>
-            <div className="relative">
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="name@example.com"
-                className="pr-11"
-                value={values.email}
-                onChange={(event) => handleChange('email', event.target.value)}
-                disabled={isSubmitting}
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'emailError' : undefined}
-                required
-              />
-              <Mail
-                className="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-docket-silver"
-                aria-hidden="true"
-              />
-            </div>
-            {fieldErrors.email && (
-              <p id="emailError" className="text-sm font-medium text-destructive">
-                {fieldErrors.email}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="phoneNumber">Phone number</Label>
-            <div className="relative">
-              <Input
-                id="phoneNumber"
-                name="phoneNumber"
-                type="tel"
-                autoComplete="tel"
-                placeholder="+1 555 019 2834"
-                className="pr-11"
-                value={values.phoneNumber}
-                onChange={(event) => handleChange('phoneNumber', event.target.value)}
-                disabled={isSubmitting}
-                aria-invalid={Boolean(fieldErrors.phoneNumber)}
-                aria-describedby={fieldErrors.phoneNumber ? 'phoneNumberError' : undefined}
-                required
-              />
-              <Phone
-                className="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-docket-silver"
-                aria-hidden="true"
-              />
-            </div>
-            {fieldErrors.phoneNumber && (
-              <p id="phoneNumberError" className="text-sm font-medium text-destructive">
-                {fieldErrors.phoneNumber}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
-              <Input
-                id="password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                placeholder="8 to 100 characters"
-                className="pr-14"
-                value={values.password}
-                onChange={(event) => handleChange('password', event.target.value)}
-                disabled={isSubmitting}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'registerPasswordError' : 'passwordHint'}
-                required
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute right-0 top-0 rounded-xl text-muted-foreground hover:text-foreground"
-                onClick={() => setShowPassword((previous) => !previous)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-              >
-                {showPassword ? (
-                  <EyeOff aria-hidden="true" />
-                ) : (
-                  <Eye aria-hidden="true" />
-                )}
-              </Button>
-            </div>
-            {fieldErrors.password ? (
-              <p id="registerPasswordError" className="text-sm font-medium text-destructive">
-                {fieldErrors.password}
-              </p>
-            ) : (
-              <p id="passwordHint" className="text-xs leading-5 text-muted-foreground">
-                Use between 8 and 100 characters.
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Confirm password</Label>
-            <Input
-              id="confirmPassword"
-              name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Re-enter your password"
-              value={values.confirmPassword}
-              onChange={(event) => handleChange('confirmPassword', event.target.value)}
-              disabled={isSubmitting}
-              aria-invalid={Boolean(fieldErrors.confirmPassword)}
-              aria-describedby={
-                fieldErrors.confirmPassword ? 'confirmPasswordError' : undefined
-              }
-              required
-            />
-            {fieldErrors.confirmPassword && (
-              <p id="confirmPasswordError" className="text-sm font-medium text-destructive">
-                {fieldErrors.confirmPassword}
-              </p>
-            )}
-          </div>
-
-          <Button type="submit" className="mt-1 w-full" disabled={isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-                Creating account
-              </>
-            ) : (
-              <>
-                Create customer account
-                <ArrowRight aria-hidden="true" />
-              </>
-            )}
-          </Button>
+            <Field className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-docket-sm">
+              <input id="terms" type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} disabled={isSubmitting} required className="mt-0.5 size-4 accent-primary" />
+              <FieldLabel htmlFor="terms" className="min-w-0 text-xs leading-5">I agree to Docket&apos;s Terms of Service and Privacy Policy.</FieldLabel>
+            </Field>
+            <Button type="submit" className="w-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100" disabled={isSubmitting || !agreed || Object.keys(validateForm(values)).length > 0}>
+              {isSubmitting ? <><LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" />Creating account</> : <>Create account<ArrowRight data-icon="inline-end" aria-hidden="true" /></>}
+            </Button>
+          </FieldGroup>
         </form>
       </CardContent>
-
-      <CardFooter className="justify-center gap-1.5 px-6 py-5 text-sm sm:px-8">
-        <span className="text-muted-foreground">Already have an account?</span>
-        <Link
-          to="/login"
-          className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-docket-accent underline-offset-4 hover:bg-secondary hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
-        >
-          Sign in
-        </Link>
+      <CardFooter className="flex-wrap justify-center gap-docket-xs px-0 pt-0 pb-0 text-sm">
+        <span className="text-muted-foreground">Already have an account?</span><Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
       </CardFooter>
     </Card>
   );

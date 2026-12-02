@@ -1,6 +1,56 @@
 @import 'tailwindcss';
 @import '../../design-system/tokens.css';
 
+/* Auth input groups own the surface and border. Keep these scoped overrides
+   outside Tailwind layers so control height/hover utilities cannot split it. */
+.auth-form [data-slot="input-group"] {
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.auth-form [data-slot="input-group-control"] {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  max-height: 100%;
+  padding-block: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.auth-form [data-slot="input-group-addon"] {
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 100%;
+  padding-block: 0;
+  border: 0;
+  background-color: transparent;
+}
+
+.auth-form [data-slot="input-group-addon"] button {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.auth-form [data-slot="input-group-addon"] button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+
+.auth-form input:is(:autofill, :-webkit-autofill) {
+  -webkit-box-shadow: 0 0 0 1000px var(--background) inset !important;
+  box-shadow: 0 0 0 1000px var(--background) inset !important;
+  -webkit-text-fill-color: var(--foreground);
+}
+
 @layer components {
   @media (min-width: 64rem) {
     .portal-shell {
