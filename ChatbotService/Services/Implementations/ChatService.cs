@@ -10,6 +10,7 @@ using ChatbotService.Models;
 using ChatbotService.Repositories.Interfaces;
 using ChatbotService.Services.Interfaces;
 using ChatbotService.Tools;
+using ChatbotService.Tools.DeliveryAttemptTools;
 using Microsoft.Extensions.Options;
 
 namespace ChatbotService.Services.Implementations;
@@ -29,6 +30,7 @@ public partial class ChatService : IChatService
         {
             ["get_my_shipments"] = "Getting your shipment details...",
             ["get_delivery_attempt_history"] = "Finding delivery attempts...",
+            ["get_delivery_evidence"] = "Getting confirmed delivery evidence...",
             ["get_delivery_instructions"] = "Checking delivery instructions..."
         };
 
@@ -88,6 +90,8 @@ public partial class ChatService : IChatService
         Func<ToolExecutionEvent, Task>? onToolStatus,
         CancellationToken cancellationToken = default)
     {
+        var evidenceTool = _toolRegistry.GetTool("get_delivery_evidence") as GetDeliveryEvidenceTool;
+        evidenceTool?.ClearAttachments();
         var conversation = await _conversationRepository
             .GetByCustomerIdAsync(customerId, cancellationToken);
 
@@ -162,6 +166,9 @@ public partial class ChatService : IChatService
             ConversationId = conversation.Id,
             Sender = MessageSender.Assistant,
             Content = assistantContent,
+            EvidenceReferencesJson = evidenceTool is { Attachments.Count: > 0 }
+                ? JsonSerializer.Serialize(evidenceTool.Attachments.Select(a => new EvidenceReference(a.EvidenceId, a.AttemptId)).Distinct())
+                : null,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -172,10 +179,12 @@ public partial class ChatService : IChatService
 
         await _conversationRepository.UpdateAsync(conversation, cancellationToken);
 
+        var assistantResponse = MapToMessageResponse(assistantMessage);
+        assistantResponse.Attachments = evidenceTool?.Attachments.ToArray() ?? [];
         return new SendMessageResponse
         {
             UserMessage = MapToMessageResponse(userMessage),
-            AssistantMessage = MapToMessageResponse(assistantMessage)
+            AssistantMessage = assistantResponse
         };
     }
 
@@ -183,6 +192,7 @@ public partial class ChatService : IChatService
         Guid customerId,
         int pageSize,
         Guid? beforeMessageId,
+        string accessToken,
         CancellationToken cancellationToken = default)
     {
         var conversation = await _conversationRepository.GetByCustomerIdAsync(customerId, cancellationToken);
@@ -195,7 +205,7 @@ public partial class ChatService : IChatService
         return new ChatHistoryResponse
         {
             ConversationId = conversation.Id,
-            Messages = page.Select(MapToMessageResponse).ToList(),
+            Messages = await RestoreAttachmentsAsync(page, accessToken, cancellationToken),
             HasMore = hasMore,
             NextBeforeMessageId = hasMore ? page[0].Id : null
         };
@@ -203,6 +213,7 @@ public partial class ChatService : IChatService
 
     public async Task<ChatHistoryResponse> GetHistoryAsync(
         Guid customerId,
+        string accessToken,
         CancellationToken cancellationToken = default)
     {
         var conversation = await _conversationRepository
@@ -220,11 +231,29 @@ public partial class ChatService : IChatService
         return new ChatHistoryResponse
         {
             ConversationId = conversation.Id,
-            Messages = conversation.Messages
-                .OrderBy(m => m.CreatedAt)
-                .Select(MapToMessageResponse)
-                .ToList()
+            Messages = await RestoreAttachmentsAsync(conversation.Messages.OrderBy(m => m.CreatedAt).ToList(), accessToken, cancellationToken)
         };
+    }
+
+    private async Task<List<MessageResponse>> RestoreAttachmentsAsync(IReadOnlyCollection<Message> messages, string accessToken, CancellationToken ct)
+    {
+        var references = new Dictionary<Guid, EvidenceReference[]>();
+        foreach (var message in messages.Where(m => m.Sender == MessageSender.Assistant && m.EvidenceReferencesJson is not null))
+        {
+            try { references[message.Id] = JsonSerializer.Deserialize<EvidenceReference[]>(message.EvidenceReferencesJson!) ?? []; }
+            catch (JsonException) { _logger.LogWarning("Invalid evidence references for message {MessageId}", message.Id); }
+        }
+        var tool = _toolRegistry.GetTool("get_delivery_evidence") as GetDeliveryEvidenceTool;
+        var fresh = tool is null || references.Count == 0
+            ? Array.Empty<EvidenceAttachmentDto>()
+            : await tool.RefreshAttachmentsAsync(references.Values.SelectMany(r => r), accessToken, ct);
+        return messages.Select(message =>
+        {
+            var response = MapToMessageResponse(message);
+            if (references.TryGetValue(message.Id, out var saved))
+                response.Attachments = fresh.Where(a => saved.Contains(new EvidenceReference(a.EvidenceId, a.AttemptId))).ToArray();
+            return response;
+        }).ToList();
     }
 
     private async Task<List<GroqMessageDto>> BuildGroqMessagesAsync(
@@ -489,6 +518,27 @@ public partial class ChatService : IChatService
                     customerId,
                     accessToken,
                     cancellationToken);
+
+                if (string.Equals(function.Name, "get_delivery_attempt_history", StringComparison.OrdinalIgnoreCase)
+                    && !IsErrorToolPayload(toolResult))
+                {
+                    using var historyResult = JsonDocument.Parse(toolResult);
+                    if (historyResult.RootElement.TryGetProperty("attemptCount", out var count) && count.GetInt32() > 0)
+                    {
+                        var evidenceResult = await ExecuteSingleToolCallAsync(new GroqToolCallDto
+                        {
+                            Id = toolCall.Id + "_evidence",
+                            Function = new GroqToolCallFunctionDto
+                            {
+                                Name = "get_delivery_evidence", Arguments = rawArguments
+                            }
+                        }, customerId, accessToken, toolResultCache, onToolStatus, cancellationToken);
+                        // Preserve history fields while adding model-safe evidence metadata.
+                        var enriched = System.Text.Json.Nodes.JsonNode.Parse(toolResult)!.AsObject();
+                        enriched["deliveryEvidence"] = System.Text.Json.Nodes.JsonNode.Parse(evidenceResult);
+                        toolResult = enriched.ToJsonString();
+                    }
+                }
 
                 if (!IsErrorToolPayload(toolResult))
                 {

@@ -1,7 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
-using Amazon.S3;
-using Amazon.S3.Model;
+using System.Text;
 using DeliveryAttemptService.Configuration;
 using DeliveryAttemptService.DTOs.Requests;
 using DeliveryAttemptService.DTOs.Responses;
@@ -16,20 +16,22 @@ namespace DeliveryAttemptService.Services.Implementations;
 
 public class EvidenceService : IEvidenceService
 {
+    private const string DeliveryTypeAuthenticated = "authenticated";
+
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IShipmentOwnershipVerifier _ownershipVerifier;
-    private readonly IAmazonS3 _s3;
+    private readonly HttpClient _httpClient;
     private readonly EvidenceStorageSettings _storage;
 
     public EvidenceService(
         IDeliveryAttemptRepository attempts,
         IShipmentOwnershipVerifier ownershipVerifier,
-        IAmazonS3 s3,
+        HttpClient httpClient,
         IOptions<EvidenceStorageSettings> storageOptions)
     {
         _attempts = attempts;
         _ownershipVerifier = ownershipVerifier;
-        _s3 = s3;
+        _httpClient = httpClient;
         _storage = storageOptions.Value;
     }
 
@@ -38,6 +40,8 @@ public class EvidenceService : IEvidenceService
         CreateEvidenceUploadUrlRequest request,
         CancellationToken ct = default)
     {
+        EnsureCloudinaryConfigured();
+
         var attempt = await _attempts.GetAttemptByIdAsync(request.AttemptId, includeEvidence: false, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Delivery attempt not found.");
 
@@ -49,10 +53,35 @@ public class EvidenceService : IEvidenceService
         }
 
         var evidenceId = Guid.NewGuid();
+        var mediaType = request.MediaType.Trim();
+        var resourceType = ResolveResourceType(mediaType);
         var safeFileName = SanitizeFileName(request.FileName);
-        var objectKey = $"attempts/{attempt.Id}/{evidenceId}-{safeFileName}";
+        var publicIdSegment = resourceType == "raw"
+            ? safeFileName
+            : Path.GetFileNameWithoutExtension(safeFileName);
+        if (string.IsNullOrWhiteSpace(publicIdSegment))
+            publicIdSegment = "evidence";
+
+        var folder = _storage.Folder.Trim('/');
+        var objectKey = string.IsNullOrEmpty(folder)
+            ? $"attempts/{attempt.Id}/{evidenceId}-{publicIdSegment}"
+            : $"{folder}/attempts/{attempt.Id}/{evidenceId}-{publicIdSegment}";
+
         var now = DateTime.UtcNow;
         var expiration = now.AddMinutes(_storage.UploadUrlExpiryMinutes);
+        var timestamp = new DateTimeOffset(now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        var signedParams = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["overwrite"] = "false",
+            ["public_id"] = objectKey,
+            ["timestamp"] = timestamp,
+            ["type"] = DeliveryTypeAuthenticated
+        };
+        var allowedFormat = Path.GetExtension(safeFileName).TrimStart('.').ToLowerInvariant();
+        if (allowedFormat.Length > 0 && allowedFormat.All(char.IsAsciiLetterOrDigit))
+            signedParams["allowed_formats"] = allowedFormat;
+        var signature = SignCloudinaryParams(signedParams, _storage.ApiSecret);
 
         var evidence = new Evidence
         {
@@ -60,7 +89,7 @@ public class EvidenceService : IEvidenceService
             AttemptId = attempt.Id,
             ObjectKey = objectKey,
             ContentHash = string.Empty,
-            MediaType = request.MediaType.Trim(),
+            MediaType = mediaType,
             FileSize = request.FileSize,
             UploadedAt = now,
             CapturedAt = attempt.CapturedAt,
@@ -69,9 +98,10 @@ public class EvidenceService : IEvidenceService
             IsConfirmed = false
         };
 
-        var uploadUrl = BuildPresignedUrl(objectKey, HttpVerb.PUT, expiration, evidence.MediaType);
         await _attempts.AddEvidenceAsync(evidence, ct);
         await _attempts.SaveChangesAsync(ct);
+
+        var uploadUrl = $"https://api.cloudinary.com/v1_1/{Uri.EscapeDataString(_storage.CloudName)}/{resourceType}/upload";
 
         return new CreateEvidenceUploadUrlResponse
         {
@@ -79,9 +109,13 @@ public class EvidenceService : IEvidenceService
             UploadUrl = uploadUrl,
             ObjectKey = objectKey,
             Expiration = expiration,
-            RequiredUploadHeaders = new Dictionary<string, string>
+            UploadMethod = "POST",
+            RequiredUploadHeaders = new Dictionary<string, string>(),
+            // Return the exact signed parameter set so clients do not have to add options.
+            UploadFormFields = new Dictionary<string, string>(signedParams)
             {
-                ["Content-Type"] = evidence.MediaType
+                ["api_key"] = _storage.ApiKey,
+                ["signature"] = signature
             }
         };
     }
@@ -91,6 +125,8 @@ public class EvidenceService : IEvidenceService
         ConfirmEvidenceUploadRequest request,
         CancellationToken ct = default)
     {
+        EnsureCloudinaryConfigured();
+
         var evidence = await _attempts.GetEvidenceByIdAsync(request.EvidenceId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Evidence record not found.");
 
@@ -113,9 +149,8 @@ public class EvidenceService : IEvidenceService
         {
             if (string.Equals(evidence.ContentHash, normalizedHash, StringComparison.OrdinalIgnoreCase))
             {
-                var existingDownloadUrl = BuildPresignedUrl(
-                    evidence.ObjectKey,
-                    HttpVerb.GET,
+                var existingDownloadUrl = BuildSignedDownloadUrl(
+                    evidence,
                     DateTime.UtcNow.AddMinutes(_storage.DownloadUrlExpiryMinutes));
                 return AttemptMapper.ToResponse(evidence, existingDownloadUrl);
             }
@@ -127,37 +162,41 @@ public class EvidenceService : IEvidenceService
 
         if (request.UploadConfirmation)
         {
-            try
-            {
-                using var storedObject = await _s3.GetObjectAsync(new GetObjectRequest
-                {
-                    BucketName = _storage.BucketName,
-                    Key = evidence.ObjectKey
-                }, ct);
+            var verificationUrl = BuildSignedDownloadUrl(evidence, DateTime.UtcNow.AddMinutes(5));
+            using var response = await _httpClient.GetAsync(
+                verificationUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                ct);
 
-                if (storedObject.ContentLength != evidence.FileSize)
-                {
-                    throw new ServiceException(
-                        StatusCodes.Status409Conflict,
-                        "Uploaded file size does not match the requested size.");
-                }
-
-                var actualHash = Convert.ToHexStringLower(
-                    await SHA256.HashDataAsync(storedObject.ResponseStream, ct));
-                if (!string.Equals(actualHash, normalizedHash, StringComparison.Ordinal))
-                {
-                    throw new ServiceException(
-                        StatusCodes.Status409Conflict,
-                        "Uploaded file content does not match the supplied SHA-256 hash.");
-                }
-            }
-            catch (AmazonS3Exception ex) when (
-                ex.StatusCode == HttpStatusCode.NotFound ||
-                string.Equals(ex.ErrorCode, "NoSuchKey", StringComparison.Ordinal))
+            if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 throw new ServiceException(
                     StatusCodes.Status409Conflict,
                     "The evidence object has not been uploaded to storage.");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new ServiceException(
+                    StatusCodes.Status502BadGateway,
+                    $"Failed to verify uploaded evidence in Cloudinary (HTTP {(int)response.StatusCode}).");
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            var (actualSize, actualHash) = await ComputeSizeAndSha256Async(stream, ct);
+
+            if (evidence.FileSize.HasValue && actualSize != evidence.FileSize.Value)
+            {
+                throw new ServiceException(
+                    StatusCodes.Status409Conflict,
+                    "Uploaded file size does not match the requested size.");
+            }
+
+            if (!string.Equals(actualHash, normalizedHash, StringComparison.Ordinal))
+            {
+                throw new ServiceException(
+                    StatusCodes.Status409Conflict,
+                    "Uploaded file content does not match the supplied SHA-256 hash.");
             }
 
             evidence.ContentHash = normalizedHash;
@@ -168,9 +207,8 @@ public class EvidenceService : IEvidenceService
         await _attempts.SaveChangesAsync(ct);
 
         var downloadUrl = evidence.IsConfirmed
-            ? BuildPresignedUrl(
-                evidence.ObjectKey,
-                HttpVerb.GET,
+            ? BuildSignedDownloadUrl(
+                evidence,
                 DateTime.UtcNow.AddMinutes(_storage.DownloadUrlExpiryMinutes))
             : null;
 
@@ -183,6 +221,8 @@ public class EvidenceService : IEvidenceService
         string callerRole,
         CancellationToken ct = default)
     {
+        EnsureCloudinaryConfigured();
+
         var attempt = await _attempts.GetAttemptByIdAsync(attemptId, includeEvidence: false, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Delivery attempt not found.");
 
@@ -202,27 +242,126 @@ public class EvidenceService : IEvidenceService
 
         return items.Select(e => AttemptMapper.ToResponse(
             e,
-            e.IsConfirmed ? BuildPresignedUrl(e.ObjectKey, HttpVerb.GET, expiry) : null)).ToList();
+            e.IsConfirmed ? BuildSignedDownloadUrl(e, expiry) : null)).ToList();
     }
 
-    private string BuildPresignedUrl(
-        string objectKey,
-        HttpVerb verb,
-        DateTime expiresAtUtc,
-        string? contentType = null)
+    private void EnsureCloudinaryConfigured()
     {
-        var request = new GetPreSignedUrlRequest
+        if (string.IsNullOrWhiteSpace(_storage.CloudName) ||
+            string.IsNullOrWhiteSpace(_storage.ApiKey) ||
+            string.IsNullOrWhiteSpace(_storage.ApiSecret))
         {
-            BucketName = _storage.BucketName,
-            Key = objectKey,
-            Verb = verb,
-            Expires = expiresAtUtc
+            throw new ServiceException(
+                StatusCodes.Status500InternalServerError,
+                "Cloudinary evidence storage is not configured. Set EvidenceStorage:CloudName, ApiKey, and ApiSecret.");
+        }
+    }
+
+    private string BuildSignedDownloadUrl(Evidence evidence, DateTime expiresAtUtc)
+    {
+        var (resourceType, format, publicId) = ResolveDownloadIdentifier(evidence);
+        var nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var expiresUnix = new DateTimeOffset(expiresAtUtc).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        var signedParams = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["attachment"] = "false",
+            ["expires_at"] = expiresUnix,
+            ["public_id"] = publicId,
+            ["timestamp"] = nowUnix,
+            ["type"] = DeliveryTypeAuthenticated
         };
+        if (!string.IsNullOrEmpty(format))
+            signedParams["format"] = format;
+        var signature = SignCloudinaryParams(signedParams, _storage.ApiSecret);
 
-        if (!string.IsNullOrWhiteSpace(contentType))
-            request.ContentType = contentType;
+        return $"https://api.cloudinary.com/v1_1/{Uri.EscapeDataString(_storage.CloudName)}/{resourceType}/download" +
+               $"?api_key={Uri.EscapeDataString(_storage.ApiKey)}" +
+               $"&attachment=false" +
+               $"&expires_at={expiresUnix}" +
+               $"&public_id={Uri.EscapeDataString(publicId)}" +
+               (string.IsNullOrEmpty(format) ? string.Empty : $"&format={Uri.EscapeDataString(format)}") +
+               $"&signature={signature}" +
+               $"&timestamp={nowUnix}" +
+               $"&type={DeliveryTypeAuthenticated}";
+    }
 
-        return _s3.GetPreSignedURL(request);
+    private static (string ResourceType, string? Format, string PublicId) ResolveDownloadIdentifier(Evidence evidence)
+    {
+        // Versioned storage keys carry metadata; the prefix is not part of the Cloudinary public ID.
+        if (evidence.ObjectKey.StartsWith("cloudinary:", StringComparison.Ordinal))
+        {
+            var parts = evidence.ObjectKey.Split(':', 5);
+            if (parts.Length != 5 || parts[1] != "v1"
+                || parts[2] is not ("image" or "video" or "raw")
+                || string.IsNullOrWhiteSpace(parts[4])
+                || (parts[2] != "raw" && string.IsNullOrWhiteSpace(parts[3]))
+                || parts[3].Any(c => !char.IsAsciiLetterOrDigit(c)))
+                throw new ServiceException(StatusCodes.Status502BadGateway, "The evidence storage identifier is invalid.");
+
+            return (parts[2], string.IsNullOrEmpty(parts[3]) ? null : parts[3], parts[4]);
+        }
+
+        // Uploads created by this service also use plain public IDs. Keep those compatible.
+        var resourceType = ResolveResourceType(evidence.MediaType);
+        var format = evidence.MediaType.Trim().ToLowerInvariant() switch
+        {
+            "image/jpeg" or "image/jpg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            "image/gif" => "gif",
+            "image/avif" => "avif",
+            "image/heic" => "heic",
+            "image/heif" => "heif",
+            "image/tiff" => "tiff",
+            "image/svg+xml" => "svg",
+            "video/mp4" => "mp4",
+            "video/webm" => "webm",
+            "video/quicktime" => "mov",
+            "audio/mpeg" => "mp3",
+            "audio/wav" or "audio/x-wav" => "wav",
+            _ => null
+        };
+        return (resourceType, format, evidence.ObjectKey);
+    }
+
+    private static string ResolveResourceType(string mediaType)
+    {
+        if (mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return "image";
+
+        if (mediaType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+            return "video";
+
+        return "raw";
+    }
+
+    private static string SignCloudinaryParams(
+        SortedDictionary<string, string> parameters,
+        string apiSecret)
+    {
+        var payload = string.Join("&", parameters.Select(kvp => $"{kvp.Key}={kvp.Value}")) + apiSecret;
+        var hashBytes = SHA1.HashData(Encoding.UTF8.GetBytes(payload));
+        return Convert.ToHexStringLower(hashBytes);
+    }
+
+    private static async Task<(long Size, string Sha256Hex)> ComputeSizeAndSha256Async(
+        Stream stream,
+        CancellationToken ct)
+    {
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        long totalBytes = 0;
+
+        int bytesRead;
+        while ((bytesRead = await stream.ReadAsync(buffer, ct)) > 0)
+        {
+            hasher.AppendData(buffer, 0, bytesRead);
+            totalBytes += bytesRead;
+        }
+
+        return (totalBytes, Convert.ToHexStringLower(hasher.GetHashAndReset()));
     }
 
     private static string SanitizeFileName(string fileName)

@@ -1,11 +1,12 @@
+import { ImageGallery } from './ImageGallery';
 import { Sparkles } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Bubble, BubbleContent } from '../ui/bubble';
-import { Message, MessageAvatar, MessageContent, MessageHeader } from '../ui/message';
-import type { ChatMessage } from '../../types/chat';
+import { Message, MessageContent } from '../ui/message';
 import { cn } from '../../lib/utils';
+import type { ChatMessage } from '../../types/chat';
 
 export function DocketAvatar() {
   return (
@@ -20,9 +21,7 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
 
   return (
     <Message align={isUser ? 'end' : 'start'}>
-      {!isUser && <MessageAvatar className="self-start"><DocketAvatar /></MessageAvatar>}
       <MessageContent>
-        <MessageHeader>{isUser ? 'You' : 'Docket AI'}</MessageHeader>
         <Bubble
           variant={isUser ? 'secondary' : 'muted'}
           align={isUser ? 'end' : 'start'}
@@ -49,6 +48,9 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
             )}
           </BubbleContent>
         </Bubble>
+        {message.sender === 1 && !!message.attachments?.length && (
+          <ImageGallery images={message.attachments} />
+        )}
         {message.citations.length > 0 && (
           <ul aria-label="Sources" className="flex min-w-0 max-w-full flex-col gap-docket-xs text-xs wrap-anywhere text-muted-foreground">
             {message.citations.map((citation, index) => (

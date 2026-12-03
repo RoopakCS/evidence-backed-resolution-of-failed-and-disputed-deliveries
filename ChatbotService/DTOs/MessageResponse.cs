@@ -4,6 +4,8 @@ namespace ChatbotService.DTOs;
 
 public class MessageResponse
 {
+    public IReadOnlyCollection<EvidenceAttachmentDto> Attachments { get; set; } = Array.Empty<EvidenceAttachmentDto>();
+
     public Guid Id { get; set; }
 
     public MessageSender Sender { get; set; }

@@ -5,12 +5,21 @@ export interface AssistantCitation {
   displayText: string;
 }
 
+export interface EvidenceAttachment {
+  evidenceId: string;
+  attemptId: string;
+  mediaType: string;
+  url: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: 0 | 1 | 2;
   content: string;
   createdAt: string;
   citations: AssistantCitation[];
+  // Temporary URLs are retained only in live React state, never browser storage.
+  attachments?: EvidenceAttachment[];
 }
 
 export interface ChatHistoryResponse {
@@ -36,13 +45,31 @@ function isCitation(value: unknown): value is AssistantCitation {
     && typeof value.displayText === 'string';
 }
 
+function isEvidenceAttachment(value: unknown): value is EvidenceAttachment {
+  if (!isRecord(value)
+    || typeof value.evidenceId !== 'string' || !value.evidenceId.trim()
+    || typeof value.attemptId !== 'string' || !value.attemptId.trim()
+    || typeof value.mediaType !== 'string'
+    || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(value.mediaType)
+    || typeof value.url !== 'string') return false;
+  try {
+    const url = new URL(value.url);
+    return url.protocol === 'https:' && !url.username && !url.password
+      && ['api.cloudinary.com', 'res.cloudinary.com'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isChatMessage(value: unknown): value is ChatMessage {
   return isRecord(value)
     && typeof value.id === 'string' && value.id.trim().length > 0
     && (value.sender === 0 || value.sender === 1 || value.sender === 2)
     && typeof value.content === 'string' && value.content.trim().length > 0
     && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
-    && Array.isArray(value.citations) && value.citations.every(isCitation);
+    && Array.isArray(value.citations) && value.citations.every(isCitation)
+    && (value.attachments === undefined
+      || (Array.isArray(value.attachments) && value.attachments.every(isEvidenceAttachment)));
 }
 
 export function isChatHistory(value: unknown): value is ChatHistoryResponse {

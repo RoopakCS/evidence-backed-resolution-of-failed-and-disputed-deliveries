@@ -8,6 +8,7 @@ public interface IChatService
         Guid customerId,
         int pageSize,
         Guid? beforeMessageId,
+        string accessToken,
         CancellationToken cancellationToken = default);
 
     Task<SendMessageResponse> SendMessageAsync(
@@ -25,5 +26,6 @@ public interface IChatService
 
     Task<ChatHistoryResponse> GetHistoryAsync(
         Guid customerId,
+        string accessToken,
         CancellationToken cancellationToken = default);
 }

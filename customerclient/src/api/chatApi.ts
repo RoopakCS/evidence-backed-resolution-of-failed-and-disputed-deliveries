@@ -1,5 +1,5 @@
-import { AuthApiError, fetchWithAuth } from './authApi';
-import { isChatHistoryPage, isSendMessageResponse } from '../types/chat';
+import { AuthApiError, fetchWithAuth } from './authApi.ts';
+import { isChatHistoryPage, isSendMessageResponse } from '../types/chat.ts';
 import type { ChatHistoryResponse, SendMessageResponse } from '../types/chat';
 
 export class ChatApiError extends Error {
