@@ -1,5 +1,7 @@
+using Docket.Security.Claims;
 using IdentityService.DTOs.Requests;
 using IdentityService.DTOs.Responses;
+using IdentityService.Models.Enums;
 using IdentityService.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,7 +47,16 @@ public class AuthController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Revoke([FromBody] RevokeRefreshTokenRequest request)
     {
-        await _authService.RevokeAsync(request);
+        var rawId = User.GetUserId();
+        if (!Guid.TryParse(rawId, out var actingUserId))
+            return Unauthorized();
+
+        var isAdmin = string.Equals(
+            User.GetRole(),
+            nameof(Role.Administrator),
+            StringComparison.OrdinalIgnoreCase);
+
+        await _authService.RevokeAsync(request, actingUserId, isAdmin);
         return NoContent();
     }
 

@@ -164,7 +164,10 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task RevokeAsync(RevokeRefreshTokenRequest request)
+    public async Task RevokeAsync(
+        RevokeRefreshTokenRequest request,
+        Guid actingUserId,
+        bool isAdministrator = false)
     {
         var tokenHash = _tokenService.HashRefreshToken(request.RefreshToken);
         var existingToken = await _refreshTokenRepository.GetActiveByTokenHashAsync(tokenHash);
@@ -174,6 +177,13 @@ public class AuthService : IAuthService
             throw new ServiceException(
                 StatusCodes.Status404NotFound,
                 "Active refresh token not found.");
+        }
+
+        if (!isAdministrator && existingToken.UserId != actingUserId)
+        {
+            throw new ServiceException(
+                StatusCodes.Status403Forbidden,
+                "You can only revoke your own refresh tokens.");
         }
 
         await _refreshTokenRepository.RevokeAsync(existingToken);

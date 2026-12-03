@@ -11,5 +11,5 @@ public interface IAuthService
 
     Task<RefreshResponse> RefreshAsync(RefreshRequest request, string? deviceMetadata = null);
 
-    Task RevokeAsync(RevokeRefreshTokenRequest request);
+    Task RevokeAsync(RevokeRefreshTokenRequest request, Guid actingUserId, bool isAdministrator = false);
 }
