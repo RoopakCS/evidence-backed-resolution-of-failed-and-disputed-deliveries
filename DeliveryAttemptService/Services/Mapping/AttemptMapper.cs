@@ -42,6 +42,7 @@ internal static class AttemptMapper
             DecisionId = decision.Id,
             InstructionId = decision.InstructionId,
             ShipmentId = decision.ShipmentId,
+            DeliveryAttemptId = decision.DeliveryAttemptId,
             DriverId = decision.DriverId,
             Decision = decision.Decision,
             Reason = decision.Reason,

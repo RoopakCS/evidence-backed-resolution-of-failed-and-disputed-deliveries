@@ -11,6 +11,8 @@ public class InstructionDecisionRequest : IValidatableObject
     [Required(ErrorMessage = "ShipmentId is required.")]
     public Guid ShipmentId { get; set; }
 
+    public Guid? DeliveryAttemptId { get; set; }
+
     [Required(ErrorMessage = "Decision is required.")]
     public DriverInstructionDecision Decision { get; set; }
 
@@ -30,6 +32,8 @@ public class InstructionDecisionRequest : IValidatableObject
             yield return new ValidationResult("InstructionId must not be empty.", new[] { nameof(InstructionId) });
         if (ShipmentId == Guid.Empty)
             yield return new ValidationResult("ShipmentId must not be empty.", new[] { nameof(ShipmentId) });
+        if (DeliveryAttemptId.HasValue && DeliveryAttemptId.Value == Guid.Empty)
+            yield return new ValidationResult("DeliveryAttemptId must not be empty.", new[] { nameof(DeliveryAttemptId) });
         if (DecidedAt == default)
             yield return new ValidationResult("DecidedAt must be provided.", new[] { nameof(DecidedAt) });
         if (!Enum.IsDefined(Decision))

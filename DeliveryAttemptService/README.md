@@ -403,21 +403,21 @@ POST /api/driver/sync
 ### `EvidenceType`
 
 - `DeliveryPhoto`
-- `LocationProof`
 - `Signature`
 - `Audio`
-- `Other`
 
 ### `DriverInstructionDecision`
 
 - `Accepted`
 - `Declined`
+- `Followed`
+- `NotFollowed`
 
 ## Validation and Authorization Notes
 
 - All routes require authentication.
 - Driver-only routes use the authenticated driver's ID from the token; the driver ID is not supplied in the request body for those operations.
-- A failed delivery attempt must include `failureReason`.
+- A failed delivery attempt must include `failureReason` and `attemptNote`.
 - `shipmentId`, `attemptId`, `evidenceId`, and related identifiers must be valid, non-empty GUIDs.
 - `latitude` must be between `-90` and `90`; `longitude` must be between `-180` and `180`.
 - `fileSize` must be between 1 byte and 100 MB.

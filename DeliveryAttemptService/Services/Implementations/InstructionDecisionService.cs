@@ -54,11 +54,12 @@ public class InstructionDecisionService : IInstructionDecisionService
             return (cached, true);
         }
 
-        if (request.Decision == DriverInstructionDecision.Declined && string.IsNullOrWhiteSpace(request.Reason))
+        if (request.Decision is DriverInstructionDecision.Declined or DriverInstructionDecision.NotFollowed
+            && string.IsNullOrWhiteSpace(request.Reason))
         {
             throw new ServiceException(
                 StatusCodes.Status400BadRequest,
-                "A reason is required when declining a delivery instruction.");
+                "A reason is required when an instruction is declined or not followed.");
         }
 
         var assignment = await _assignments.GetByShipmentAndDriverAsync(request.ShipmentId, driverId, ct);
@@ -69,6 +70,28 @@ public class InstructionDecisionService : IInstructionDecisionService
                 "Shipment is not assigned to the authenticated driver.");
         }
 
+        if (request.DeliveryAttemptId.HasValue)
+        {
+            var attempt = await _attempts.GetAttemptByIdAsync(request.DeliveryAttemptId.Value, includeEvidence: false, ct)
+                ?? throw new ServiceException(
+                    StatusCodes.Status404NotFound,
+                    "Referenced delivery attempt was not found.");
+
+            if (attempt.DriverId != driverId)
+            {
+                throw new ServiceException(
+                    StatusCodes.Status403Forbidden,
+                    "You can only link instruction proof to your own delivery attempts.");
+            }
+
+            if (attempt.ShipmentId != request.ShipmentId)
+            {
+                throw new ServiceException(
+                    StatusCodes.Status400BadRequest,
+                    "Referenced delivery attempt does not belong to the specified shipment.");
+            }
+        }
+
         var decidedAtUtc = request.DecidedAt.Kind == DateTimeKind.Unspecified
             ? DateTime.SpecifyKind(request.DecidedAt, DateTimeKind.Utc)
             : request.DecidedAt.ToUniversalTime();
@@ -77,6 +100,7 @@ public class InstructionDecisionService : IInstructionDecisionService
         {
             InstructionId = request.InstructionId,
             ShipmentId = request.ShipmentId,
+            DeliveryAttemptId = request.DeliveryAttemptId,
             DriverId = driverId,
             Decision = request.Decision,
             Reason = request.Reason?.Trim(),

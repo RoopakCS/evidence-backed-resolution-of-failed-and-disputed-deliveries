@@ -30,7 +30,7 @@ public class AssignmentsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Administrator,SupportAgent")]
+    [Authorize(Roles = "Administrator")]
     public async Task<ActionResult<DriverAssignmentResponse>> UpsertAssignment(
         [FromBody] CreateDriverAssignmentRequest request,
         CancellationToken ct)

@@ -10,6 +10,8 @@ public class InstructionDecisionResponse
 
     public Guid ShipmentId { get; set; }
 
+    public Guid? DeliveryAttemptId { get; set; }
+
     public Guid DriverId { get; set; }
 
     public DriverInstructionDecision Decision { get; set; }

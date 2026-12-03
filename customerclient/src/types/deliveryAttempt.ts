@@ -7,7 +7,7 @@ export type FailureReason =
   | 'RecipientRefused'
   | 'Other';
 
-export type EvidenceType = 'DeliveryPhoto' | 'LocationProof' | 'Signature' | 'Audio' | 'Other';
+export type EvidenceType = 'DeliveryPhoto' | 'Signature' | 'Audio';
 
 export interface Evidence {
   evidenceId: string;

@@ -62,6 +62,13 @@ public class AttemptService : IAttemptService
                 "FailureReason is required when AttemptResult is Failed.");
         }
 
+        if (request.Result == AttemptResult.Failed && string.IsNullOrWhiteSpace(request.AttemptNote))
+        {
+            throw new ServiceException(
+                StatusCodes.Status400BadRequest,
+                "AttemptNote is required when AttemptResult is Failed.");
+        }
+
         var assignment = await _assignments.GetByShipmentAndDriverAsync(request.ShipmentId, driverId, ct);
         if (assignment is null)
         {

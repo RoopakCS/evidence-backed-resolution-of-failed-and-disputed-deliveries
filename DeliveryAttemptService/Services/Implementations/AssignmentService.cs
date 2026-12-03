@@ -10,10 +10,14 @@ namespace DeliveryAttemptService.Services.Implementations;
 public class AssignmentService : IAssignmentService
 {
     private readonly IAssignmentRepository _assignments;
+    private readonly IDriverVerificationClient _driverVerification;
 
-    public AssignmentService(IAssignmentRepository assignments)
+    public AssignmentService(
+        IAssignmentRepository assignments,
+        IDriverVerificationClient driverVerification)
     {
         _assignments = assignments;
+        _driverVerification = driverVerification;
     }
 
     public async Task<List<DriverAssignmentResponse>> GetAssignmentsForDriverAsync(
@@ -30,6 +34,8 @@ public class AssignmentService : IAssignmentService
         CreateDriverAssignmentRequest request,
         CancellationToken ct = default)
     {
+        await _driverVerification.EnsureDriverVerifiedAndActiveAsync(request.DriverId, ct);
+
         var existing = await _assignments.GetByShipmentAsync(request.ShipmentId, ct);
         var scheduledDate = (request.ScheduledDate ?? DateTime.UtcNow).ToUniversalTime().Date;
         var instructionsJson = AttemptMapper.SerializeInstructions(request.Instructions);

@@ -3,5 +3,7 @@ namespace DeliveryAttemptService.Models.Enums;
 public enum DriverInstructionDecision
 {
     Accepted,
-    Declined
+    Declined,
+    Followed,
+    NotFollowed
 }

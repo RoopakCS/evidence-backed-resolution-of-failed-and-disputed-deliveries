@@ -152,10 +152,10 @@ Content-Type: application/json
 
 {
   "AttemptId": "{{recordAttempt.response.body.$.attemptId}}",
-  "FileName": "http-proof.txt",
-  "MediaType": "text/plain",
+  "FileName": "http-proof.jpg",
+  "MediaType": "image/jpeg",
   "FileSize": 34,
-  "EvidenceType": "Other"
+  "EvidenceType": "DeliveryPhoto"
 }
 
 ### Upload evidence to the returned S3 URL

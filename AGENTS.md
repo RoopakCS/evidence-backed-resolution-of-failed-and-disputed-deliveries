@@ -23,7 +23,7 @@ One shared **delivery case** per parcel. It holds the customer's instructions, e
 
 ## Three parts, one case
 
-1. **Driver proof.** The driver sees the customer's instructions and records each attempt (delivered or failed) with a photo, GPS point and time. When the customer gave instructions, the proof shows whether they were followed. Photos are taken with the in-app camera only. Uploading from the gallery or files is not allowed. GPS and time are captured automatically and cannot be edited afterwards.
+1. **Driver proof.** The driver sees the customer's instructions and records each attempt (delivered or failed) with a photo (and optional in-app audio note or signature), GPS point and time. When the customer gave instructions, the proof shows whether they were followed. Photos and audio are captured with the in-app camera and microphone only. Uploading from the gallery or files is not allowed. GPS and time are captured automatically and cannot be edited afterwards.
 2. **Exception detection.** The system compares proof with instructions and tracking events. It flags mismatches (for example, the GPS point is far from the address, or the proof does not show the instruction was followed) and gaps (an instruction with no proof, a parcel with no scan for too long) and opens a ticket.
 3. **Customer assistant.** The customer asks about their own parcel in plain language, in any language they prefer (Tamil and English are examples, not limits). The assistant already has the full case context, so the customer never re-explains. It answers only from real case data, shows which record it used, and hands the case to a human, with a summary, when it cannot answer or the customer asks.
 
@@ -32,7 +32,7 @@ Delivery happens where signal is poor, so the driver side must work offline and 
 ## Users and what they do
 
 - **Customer** (`customerclient`): track a parcel, see its status and how old that status is, give delivery instructions freely in their own words (plus a photo of the drop-off spot if they want), request a reschedule or return, view each attempt with its proof, raise a dispute, chat with the assistant, ask for a human.
-- **Driver** (`driverclient`, React PWA, offline-capable): view the shipments assigned to them, read the customer's instructions as a checklist, record attempts with in-app camera evidence, keep working without network. Drivers do not accept or decline shipments or instructions.
+- **Driver** (`driverclient`, React PWA, offline-capable): view the shipments assigned to them, read the customer's instructions as a checklist, record attempts with in-app camera, microphone, and signature evidence, keep working without network. Drivers do not accept or decline shipments or instructions.
 - **Support agent** (`adminclient`): work the ticket list by status and severity, read the case summary, exceptions and evidence before the chat transcript, assign, resolve or escalate.
 - **Administrator** (`adminclient`): assign drivers to shipments, verify drivers, manage users, tune exception thresholds.
 
@@ -49,7 +49,7 @@ Delivery happens where signal is poor, so the driver side must work offline and 
 ## Principles that must hold
 
 - Evidence is append-only. A correction is a new record, never an edit.
-- Evidence comes from the in-app camera and device sensors only, never from uploaded files.
+- Evidence comes from the in-app camera, microphone, and device sensors only, never from uploaded files.
 - The same action sent twice must produce one result.
 - Nothing recorded on a device is lost until the server confirms it.
 - A customer sees only their own cases. Every role sees only what it needs.
