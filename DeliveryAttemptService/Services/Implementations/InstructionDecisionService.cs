@@ -14,7 +14,7 @@ public class InstructionDecisionService : IInstructionDecisionService
 {
     private const string ActionType = "InstructionDecision";
     private const string Endpoint = "POST /api/driver/instructions/decision";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IAssignmentRepository _assignments;
@@ -63,7 +63,9 @@ public class InstructionDecisionService : IInstructionDecisionService
         }
 
         var assignment = await _assignments.GetByShipmentAndDriverAsync(request.ShipmentId, driverId, ct);
-        if (assignment is null)
+        // Evidence/decisions may arrive after the outcome atomically closed the assignment.
+        // They must link to this driver's own recorded attempt, not a newly assigned task.
+        if (assignment is null && !request.DeliveryAttemptId.HasValue)
         {
             throw new ServiceException(
                 StatusCodes.Status403Forbidden,
@@ -133,10 +135,11 @@ public class InstructionDecisionService : IInstructionDecisionService
         string callerRole,
         CancellationToken ct = default)
     {
+        var decisions = await _attempts.GetDecisionsByShipmentAsync(shipmentId, ct);
         if (string.Equals(callerRole, "Driver", StringComparison.OrdinalIgnoreCase))
         {
             var assignment = await _assignments.GetByShipmentAndDriverAsync(shipmentId, callerId, ct);
-            if (assignment is null)
+            if (assignment is null && !decisions.Any(d => d.DriverId == callerId))
             {
                 throw new ServiceException(
                     StatusCodes.Status403Forbidden,
@@ -148,7 +151,8 @@ public class InstructionDecisionService : IInstructionDecisionService
             await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(shipmentId, callerId, ct);
         }
 
-        var decisions = await _attempts.GetDecisionsByShipmentAsync(shipmentId, ct);
-        return decisions.Select(AttemptMapper.ToResponse).ToList();
+        return decisions
+            .Where(d => !string.Equals(callerRole, "Driver", StringComparison.OrdinalIgnoreCase) || d.DriverId == callerId)
+            .Select(AttemptMapper.ToResponse).ToList();
     }
 }

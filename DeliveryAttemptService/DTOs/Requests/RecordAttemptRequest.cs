@@ -5,6 +5,7 @@ namespace DeliveryAttemptService.DTOs.Requests;
 
 public class RecordAttemptRequest : IValidatableObject
 {
+    public Guid AssignmentId { get; set; }
     [Required(ErrorMessage = "ShipmentId is required.")]
     public Guid ShipmentId { get; set; }
 
@@ -31,6 +32,8 @@ public class RecordAttemptRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (AssignmentId == Guid.Empty)
+            yield return new ValidationResult("AssignmentId must be provided.", new[] { nameof(AssignmentId) });
         if (ShipmentId == Guid.Empty)
             yield return new ValidationResult("ShipmentId must not be empty.", new[] { nameof(ShipmentId) });
         if (CapturedAt == default)

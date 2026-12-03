@@ -18,6 +18,12 @@ internal static class AttemptMapper
 
         return new DriverAssignmentResponse
         {
+            AssignmentId = assignment.Id,
+            AssignmentStatus = assignment.Status.ToString(),
+            ClosureReason = assignment.ClosureReason?.ToString(),
+            ClosedAt = assignment.ClosedAt,
+            CreatedAt = assignment.CreatedAt,
+            ScheduledDate = assignment.ScheduledDate,
             ShipmentId = assignment.ShipmentId,
             TrackingNumber = assignment.TrackingNumber,
             RecipientName = assignment.RecipientName,
@@ -55,6 +61,7 @@ internal static class AttemptMapper
     {
         return new AttemptResponse
         {
+            AssignmentId = attempt.AssignmentId,
             AttemptId = attempt.Id,
             ShipmentId = attempt.ShipmentId,
             DriverId = attempt.DriverId,

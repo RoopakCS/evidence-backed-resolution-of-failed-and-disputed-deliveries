@@ -7,6 +7,12 @@ namespace DeliveryAttemptService.DTOs.Responses;
 /// </summary>
 public class DriverAssignmentResponse
 {
+    public Guid AssignmentId { get; set; }
+    public string AssignmentStatus { get; set; } = string.Empty;
+    public string? ClosureReason { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ScheduledDate { get; set; }
     public Guid ShipmentId { get; set; }
 
     public string TrackingNumber { get; set; } = string.Empty;

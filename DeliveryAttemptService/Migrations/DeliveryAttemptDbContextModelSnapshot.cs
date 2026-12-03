@@ -28,6 +28,9 @@ namespace DeliveryAttemptService.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("AttemptNote")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
@@ -69,6 +72,9 @@ namespace DeliveryAttemptService.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignmentId")
+                        .IsUnique();
+
                     b.HasIndex("DriverId", "CapturedAt");
 
                     b.HasIndex("IdempotencyKey", "DriverId")
@@ -79,11 +85,53 @@ namespace DeliveryAttemptService.Migrations
                     b.ToTable("DeliveryAttempts");
                 });
 
+            modelBuilder.Entity("DeliveryAttemptService.Models.DispatchTransition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("AttemptId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ShipmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipmentId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("DispatchTransitions");
+                });
+
             modelBuilder.Entity("DeliveryAttemptService.Models.DriverAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ActiveShipmentId")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("char(36)")
+                        .HasComputedColumnSql("CASE WHEN `Status` = 'Active' THEN `ShipmentId` ELSE NULL END", true);
 
                     b.Property<string>("AddressLine1")
                         .IsRequired()
@@ -99,6 +147,13 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
                     b.Property<string>("Country")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -106,6 +161,9 @@ namespace DeliveryAttemptService.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("char(36)");
@@ -154,6 +212,11 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<string>("TrackingNumber")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -162,12 +225,18 @@ namespace DeliveryAttemptService.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ActiveShipmentId")
+                        .IsUnique();
 
                     b.HasIndex("CustomerId");
 
-                    b.HasIndex("ShipmentId")
-                        .IsUnique();
+                    b.HasIndex("ShipmentId");
 
                     b.HasIndex("DriverId", "ScheduledDate");
 
@@ -359,6 +428,42 @@ namespace DeliveryAttemptService.Migrations
                     b.HasIndex("ProcessedAt");
 
                     b.ToTable("OutboxMessages");
+                });
+
+            modelBuilder.Entity("DeliveryAttemptService.Models.ShipmentDispatch", b =>
+                {
+                    b.Property<Guid>("ShipmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("LatestAssignmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("ShipmentId");
+
+                    b.HasIndex("Stage");
+
+                    b.ToTable("ShipmentDispatches");
+                });
+
+            modelBuilder.Entity("DeliveryAttemptService.Models.DeliveryAttempt", b =>
+                {
+                    b.HasOne("DeliveryAttemptService.Models.DriverAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("DeliveryAttemptService.Models.Evidence", b =>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Contracts;
+using DeliveryAttemptService.Data;
 using DeliveryAttemptService.DTOs.Requests;
 using DeliveryAttemptService.DTOs.Responses;
 using DeliveryAttemptService.Exceptions;
@@ -15,26 +16,26 @@ public class AttemptService : IAttemptService
 {
     private const string ActionType = "RecordAttempt";
     private const string Endpoint = "POST /api/attempts";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IAssignmentRepository _assignments;
     private readonly IIdempotencyService _idempotency;
     private readonly IShipmentOwnershipVerifier _ownershipVerifier;
-    private readonly IShipmentStatusSyncClient _shipmentStatusSync;
+    private readonly DeliveryAttemptDbContext _db;
 
     public AttemptService(
         IDeliveryAttemptRepository attempts,
         IAssignmentRepository assignments,
         IIdempotencyService idempotency,
         IShipmentOwnershipVerifier ownershipVerifier,
-        IShipmentStatusSyncClient shipmentStatusSync)
+        DeliveryAttemptDbContext db)
     {
         _attempts = attempts;
         _assignments = assignments;
         _idempotency = idempotency;
         _ownershipVerifier = ownershipVerifier;
-        _shipmentStatusSync = shipmentStatusSync;
+        _db = db;
     }
 
     public async Task<(AttemptResponse Response, bool AlreadyProcessed)> RecordAttemptAsync(
@@ -73,12 +74,21 @@ public class AttemptService : IAttemptService
         }
 
         var assignment = await _assignments.GetByShipmentAndDriverAsync(request.ShipmentId, driverId, ct);
-        if (assignment is null)
+        if (assignment is null || assignment.Status != AssignmentStatus.Active)
         {
+            // Another copy may have committed between the first idempotency lookup and assignment lookup.
+            var committed = await _idempotency.GetAsync(request.IdempotencyKey.Trim(), driverId, ActionType, ct);
+            if (committed is not null)
+            {
+                if (committed.RequestHash != requestHash) throw new ServiceException(409, "Idempotency key payload mismatch.");
+                return (JsonSerializer.Deserialize<AttemptResponse>(committed.ResponseBody, JsonOptions)!, true);
+            }
             throw new ServiceException(
                 StatusCodes.Status403Forbidden,
                 "Shipment is not assigned to the authenticated driver.");
         }
+        if (request.AssignmentId != assignment.Id)
+            throw new ServiceException(409, "This attempt targets an old or missing assignment identity. Refresh your active assignments.");
 
         var now = DateTime.UtcNow;
         var capturedAtUtc = request.CapturedAt.Kind == DateTimeKind.Unspecified
@@ -87,6 +97,7 @@ public class AttemptService : IAttemptService
 
         var attempt = new DeliveryAttempt
         {
+            AssignmentId = assignment.Id,
             ShipmentId = request.ShipmentId,
             DriverId = driverId,
             Result = request.Result,
@@ -105,6 +116,14 @@ public class AttemptService : IAttemptService
         // Update local assignment projection state
         assignment.DeliveryState = request.Result == AttemptResult.Delivered ? "Delivered" : "AttemptFailed";
         assignment.UpdatedAt = now;
+        assignment.Status = AssignmentStatus.Closed;
+        assignment.ClosedAt = now;
+        assignment.ClosureReason = request.Result == AttemptResult.Delivered
+            ? AssignmentClosureReason.Delivered : AssignmentClosureReason.DeliveryFailed;
+        assignment.Version++;
+        await DispatchLifecycle.StageAsync(_db, assignment,
+            request.Result == AttemptResult.Delivered ? DispatchStage.Delivered : DispatchStage.AwaitingReturn,
+            driverId, attempt.Id, ct);
 
         // Stage domain event in transactional outbox (for future RabbitMQ dispatch)
         if (request.Result == AttemptResult.Delivered)
@@ -154,14 +173,6 @@ public class AttemptService : IAttemptService
 
         await _attempts.SaveChangesAsync(ct);
 
-        await _shipmentStatusSync.SyncAttemptOutcomeAsync(
-            attempt.ShipmentId,
-            attempt.Id,
-            attempt.Result,
-            attempt.FailureReason,
-            now,
-            ct);
-
         return (response, false);
     }
 
@@ -191,10 +202,11 @@ public class AttemptService : IAttemptService
         string callerRole,
         CancellationToken ct = default)
     {
+        var attempts = await _attempts.GetAttemptsByShipmentAsync(shipmentId, ct);
         if (string.Equals(callerRole, "Driver", StringComparison.OrdinalIgnoreCase))
         {
             var assignment = await _assignments.GetByShipmentAndDriverAsync(shipmentId, callerId, ct);
-            if (assignment is null)
+            if (assignment is null && !attempts.Any(a => a.DriverId == callerId))
             {
                 throw new ServiceException(StatusCodes.Status403Forbidden, "You are not assigned to this shipment.");
             }
@@ -204,7 +216,9 @@ public class AttemptService : IAttemptService
             await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(shipmentId, callerId, ct);
         }
 
-        var attempts = await _attempts.GetAttemptsByShipmentAsync(shipmentId, ct);
-        return attempts.Select(a => AttemptMapper.ToResponse(a)).ToList();
+        // Assignment grants access to current work, not another driver's historical records.
+        return attempts
+            .Where(a => !string.Equals(callerRole, "Driver", StringComparison.OrdinalIgnoreCase) || a.DriverId == callerId)
+            .Select(a => AttemptMapper.ToResponse(a)).ToList();
     }
 }

@@ -9,6 +9,7 @@ namespace DeliveryAttemptService.Models;
 public class DeliveryAttempt
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? AssignmentId { get; set; }
 
     /// <summary>
     /// Shipment identifier (plain UUID reference to Shipment Service).

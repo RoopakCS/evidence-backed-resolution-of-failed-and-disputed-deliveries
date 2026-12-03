@@ -35,6 +35,8 @@ public class Shipment
     public double? Longitude { get; set; }
 
     public ShipmentStatus Status { get; set; } = ShipmentStatus.Created;
+    public long DeliveryLifecycleRevision { get; set; }
+    public string? DispatchStage { get; set; }
 
     public DateTime ExpectedDeliveryDate { get; set; }
 

@@ -11,6 +11,7 @@ public class ShipmentDbContext : DbContext
     }
 
     public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<DeliveryLifecycleReceipt> DeliveryLifecycleReceipts => Set<DeliveryLifecycleReceipt>();
     public DbSet<DeliveryInstruction> DeliveryInstructions => Set<DeliveryInstruction>();
     public DbSet<RescheduleRequest> RescheduleRequests => Set<RescheduleRequest>();
     public DbSet<Return> Returns => Set<Return>();
@@ -38,6 +39,13 @@ public class ShipmentDbContext : DbContext
             entity.Property(s => s.PostalCode).HasMaxLength(30).IsRequired();
             entity.Property(s => s.Country).HasMaxLength(100).IsRequired();
             entity.Property(s => s.Status).HasConversion<string>().HasMaxLength(40);
+            entity.Property(s => s.DispatchStage).HasMaxLength(30);
+        });
+        modelBuilder.Entity<DeliveryLifecycleReceipt>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.PayloadHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(r => new { r.ShipmentId, r.Revision }).IsUnique();
         });
 
         modelBuilder.Entity<DeliveryInstruction>(entity =>

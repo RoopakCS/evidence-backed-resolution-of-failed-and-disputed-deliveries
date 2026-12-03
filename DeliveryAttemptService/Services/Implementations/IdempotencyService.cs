@@ -10,7 +10,7 @@ namespace DeliveryAttemptService.Services.Implementations;
 
 public class IdempotencyService : IIdempotencyService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
     private readonly DeliveryAttemptDbContext _db;
 
     public IdempotencyService(DeliveryAttemptDbContext db)

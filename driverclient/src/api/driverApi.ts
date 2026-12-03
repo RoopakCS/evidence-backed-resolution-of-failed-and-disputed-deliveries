@@ -34,6 +34,10 @@ export interface DriverInstruction {
 }
 
 export interface DriverAssignment {
+  assignmentId: string
+  assignmentStatus: 'Active' | 'Closed'
+  closureReason: string | null
+  closedAt: string | null
   shipmentId: string
   trackingNumber: string
   recipientName: string
@@ -73,6 +77,10 @@ export interface DeliveryEvidence {
 }
 
 export interface DeliveryAttempt {
+  assignmentId: string | null
+  driverId: string
+  latitude: number | null
+  longitude: number | null
   attemptId: string
   shipmentId: string
   result: AttemptResult
@@ -85,6 +93,10 @@ export interface DeliveryAttempt {
 }
 
 export interface RecordDeliveryAttemptRequest {
+  assignmentId: string
+  attemptNote?: string
+  latitude?: number
+  longitude?: number
   shipmentId: string
   result: AttemptResult
   failureReason?: FailureReason
@@ -302,6 +314,7 @@ function tokenExpiresSoon(expiresAt: string): boolean {
 async function authenticatedDeliveryRequest(
   path: string,
   init: RequestInit = {},
+  baseUrl = deliveryBaseUrl,
 ): Promise<Response> {
   let session = loadDriverSession()
   if (!session) {
@@ -319,7 +332,7 @@ async function authenticatedDeliveryRequest(
     headers.set('Authorization', `Bearer ${accessToken}`)
 
     return fetchFromService(
-      `${deliveryBaseUrl}${path}`,
+      `${baseUrl}${path}`,
       { ...init, headers },
       'DeliveryAttemptService',
     )
@@ -337,9 +350,10 @@ async function authenticatedDeliveryRequest(
 
 export async function getDriverAssignments(
   signal?: AbortSignal,
+  includeAllDates = false,
 ): Promise<DriverAssignment[]> {
   const utcDate = new Date().toISOString().slice(0, 10)
-  const path = `/api/driver/assignments?date=${encodeURIComponent(`${utcDate}T00:00:00Z`)}`
+  const path = includeAllDates ? '/api/driver/assignments?includeAllDates=true' : `/api/driver/assignments?date=${encodeURIComponent(`${utcDate}T00:00:00Z`)}`
   const response = await authenticatedDeliveryRequest(path, { signal })
 
   if (!response.ok) {
@@ -530,3 +544,51 @@ export async function logoutDriver(): Promise<void> {
     throw await getResponseError(response)
   }
 }
+
+export interface InstructionDecisionRequest {
+  instructionId: string
+  shipmentId: string
+  deliveryAttemptId?: string
+  decision: 'Accepted' | 'Declined' | 'Followed' | 'NotFollowed'
+  reason?: string
+  decidedAt: string
+  idempotencyKey: string
+}
+
+export interface InstructionDecision extends InstructionDecisionRequest {
+  decisionId: string
+  driverId: string
+}
+
+async function serviceJson<T>(path: string, init: RequestInit = {}, baseUrl = deliveryBaseUrl): Promise<T> {
+  const response = await authenticatedDeliveryRequest(path, init, baseUrl)
+  if (!response.ok) throw await getResponseError(response)
+  return readJson<T>(response, 'Docket')
+}
+
+export const recordInstructionDecision = (request: InstructionDecisionRequest) =>
+  serviceJson<InstructionDecision>('/api/driver/instructions/decision', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+  })
+
+export const getInstructionDecisions = (shipmentId: string) =>
+  serviceJson<InstructionDecision[]>(`/api/driver/instructions/shipment/${encodeURIComponent(shipmentId)}/decisions`)
+
+export const getAttemptEvidence = (attemptId: string) =>
+  serviceJson<DeliveryEvidence[]>(`/api/evidence/attempt/${encodeURIComponent(attemptId)}`)
+
+export const getDriverAssignmentHistory = () => serviceJson<DriverAssignment[]>('/api/driver/assignments/history')
+
+export interface DriverProfile {
+  licenseNumber: string
+  vehicleType: string
+  vehicleRegistrationNumber: string
+  verificationStatus: string
+  availabilityStatus: 'Available' | 'Unavailable'
+}
+
+export const getDriverProfile = () => serviceJson<DriverProfile>('/api/drivers/me', {}, identityBaseUrl)
+export const updateDriverAvailability = (availabilityStatus: DriverProfile['availabilityStatus']) =>
+  serviceJson<DriverProfile>('/api/drivers/me/availability', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ availabilityStatus }),
+  }, identityBaseUrl)

@@ -78,6 +78,34 @@ namespace ShipmentManagementService.Migrations
                     b.ToTable("DeliveryInstructions");
                 });
 
+            modelBuilder.Entity("ShipmentManagementService.Models.DeliveryLifecycleReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ShipmentId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipmentId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryLifecycleReceipts");
+                });
+
             modelBuilder.Entity("ShipmentManagementService.Models.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -251,6 +279,13 @@ namespace ShipmentManagementService.Migrations
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("char(36)");
+
+                    b.Property<long>("DeliveryLifecycleRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DispatchStage")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
 
                     b.Property<DateTime>("ExpectedDeliveryDate")
                         .HasColumnType("datetime(6)");

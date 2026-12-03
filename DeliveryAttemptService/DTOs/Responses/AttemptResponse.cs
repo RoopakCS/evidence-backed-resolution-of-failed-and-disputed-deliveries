@@ -4,6 +4,7 @@ namespace DeliveryAttemptService.DTOs.Responses;
 
 public class AttemptResponse
 {
+    public Guid? AssignmentId { get; set; }
     public Guid AttemptId { get; set; }
 
     public Guid ShipmentId { get; set; }

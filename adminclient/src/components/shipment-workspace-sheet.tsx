@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDownToLine,
   Clock3,
@@ -172,6 +172,7 @@ export function ShipmentWorkspaceSheet({
   const [attemptEvidence, setAttemptEvidence] = useState<Record<string, Evidence[]>>({})
   const [attemptErrors, setAttemptErrors] = useState<Record<string, string>>({})
   const [attemptLoading, setAttemptLoading] = useState<Record<string, boolean>>({})
+  const assignmentRequest = useRef<{ fingerprint: string; key: string } | null>(null)
   const [assignmentResult, setAssignmentResult] = useState<DriverAssignment | null>(null)
 
   useEffect(() => {
@@ -410,10 +411,7 @@ export function ShipmentWorkspaceSheet({
     if (!detail) return
     const form = new FormData(event.currentTarget)
     const scheduledDate = formText(form, 'scheduledDate')
-    const result = await save<DriverAssignment>(
-      '/api/driver/assignments',
-      'POST',
-      {
+    const body = {
         shipmentId: detail.id,
         driverId: formText(form, 'driverId'),
         customerId: detail.customerId,
@@ -436,10 +434,14 @@ export function ShipmentWorkspaceSheet({
           instructionText: instruction.text ?? instruction.dropOffPlace,
           status: instruction.status,
         })),
-      },
-      'Driver assignment saved.',
-    )
-    if (result) setAssignmentResult(result)
+      }
+    const fingerprint = JSON.stringify(body)
+    if (assignmentRequest.current?.fingerprint !== fingerprint) {
+      assignmentRequest.current = { fingerprint, key: crypto.randomUUID() }
+    }
+    const result = await save<DriverAssignment>('/api/driver/assignments', 'POST',
+      { ...body, idempotencyKey: assignmentRequest.current.key }, 'New driver assignment created.')
+    if (result) { setAssignmentResult(result); assignmentRequest.current = null }
   }
 
   const prefix = `shipment-${shipmentId}`
