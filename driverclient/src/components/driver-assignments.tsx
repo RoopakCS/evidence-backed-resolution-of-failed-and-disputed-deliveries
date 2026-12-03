@@ -13,7 +13,7 @@ import { useDriverNavigation } from '@/lib/driver-navigation'
 const delivered = (assignment: DriverAssignment) => assignment.deliveryState.toLowerCase() === 'delivered'
 const address = (assignment: DriverAssignment) => [assignment.addressLine1, assignment.addressLine2, assignment.city, assignment.state, assignment.postalCode, assignment.country].filter(Boolean).join(', ')
 function Status({ assignment }: { assignment: DriverAssignment }) {
-  return <Badge variant={delivered(assignment) ? 'success' : 'secondary'}>{delivered(assignment) ? 'Delivered' : 'To Deliver'}</Badge>
+  return <Badge variant={delivered(assignment) ? 'success' : 'outline'}>{delivered(assignment) ? 'Delivered' : 'To deliver'}</Badge>
 }
 export function DriverAssignments({ assignments, session, error, isLoading, onLogout, onRefresh }: {
   assignments: DriverAssignment[]; session: DriverSession; error: string | null; isLoading: boolean
@@ -48,15 +48,15 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   const completeCount = deliveredToday ?? 0
   const visible = assignments.filter(item => (filter === 'all' || !delivered(item)) && `${item.trackingNumber} ${item.recipientName} ${address(item)}`.toLowerCase().includes(query.toLowerCase()))
   if (workflow && selected) return <DeliveryWorkflow key={selected.assignmentId} assignment={selected} userId={session.user.id} restored={pending?.assignment.assignmentId === selected.assignmentId ? pending : undefined} onBack={() => { setWorkflow(false); setSelected(null); void loadDraft(session.user.id).then(setPending).catch(() => setDraftError('Could not reload saved work. Refresh before starting another attempt.')) }} onAssignmentClosed={onRefresh} onComplete={() => { setPending(undefined) }} />
-  return <div className="driver-shell"><header className="brand-bar"><div className="brand"><span><Package aria-hidden="true" /></span><strong>Docket <small>Driver</small></strong></div><Button variant="ghost" size="icon" onClick={onRefresh} disabled={isLoading} aria-label="Refresh deliveries"><RefreshCw /></Button></header>
+  return <div className="driver-shell"><header className="brand-bar"><div className="brand"><span><Package aria-hidden="true" /></span><strong>Docket</strong></div><Button variant="ghost" size="icon" onClick={onRefresh} disabled={isLoading} aria-label="Refresh deliveries"><RefreshCw /></Button></header>
     <main className="driver-page" id="main-content">
       {!online && <div className="offline-banner" role="status"><WifiOff />You're offline. Captured submissions stay on this device until you retry.</div>}
       {draftError && <p className="error-panel" role="alert">{draftError}</p>}
       {pending && !selected && <div className="pending-banner"><strong>Submission needs attention</strong><p>{pending.assignment.trackingNumber} · Your photos and progress are saved.</p><Button onClick={() => { setSelected(pending.assignment); setWorkflow(true) }}>Resume submission</Button></div>}
       {tab === 'profile' ? <DriverProfileScreen session={session} onLogout={onLogout} /> : tab === 'history' ? <DriverHistory userId={session.user.id} outcomeFilter={historyOutcome} /> : activeSelection ? <DeliveryDetails key={activeSelection.assignmentId} assignment={activeSelection} onBack={() => setSelected(null)} onAttempt={() => setWorkflow(true)} blocked={Boolean(pending && pending.assignment.assignmentId !== activeSelection.assignmentId)} /> : <>
-        <section className="greeting"><p>Welcome back,</p><h1>{session.user.firstName} {session.user.lastName}</h1><p className="route-date">{formatLocalDate()} <span>(local time)</span></p></section>
+        <section className="greeting"><h1>My deliveries</h1><p className="muted">{session.user.firstName} {session.user.lastName}</p><p className="route-date">{formatLocalDate()} <span>(local time)</span></p></section>
         <section className="delivery-stats" aria-label="Delivery statistics"><div><strong>{isLoading && !assignments.length ? '—' : assignments.length}</strong><span>Assigned</span></div><div><strong>{isLoading && !assignments.length ? '—' : deliveredToday ?? '—'}</strong><span>Delivered</span></div></section>
-        <div className="row-between"><h2>My Deliveries</h2><span className="muted">{visible.length} stops</span></div>
+        <div className="row-between"><h2>Assigned deliveries</h2><span className="muted">{visible.length} {visible.length === 1 ? 'stop' : 'stops'}</span></div>
         <label className="search-field"><Search aria-hidden="true" /><span className="sr-only">Search deliveries by recipient, tracking number or city</span><Input type="search" placeholder="Recipient, tracking number or city" value={query} onChange={event => setQuery(event.target.value)} /></label>
         <div className="delivery-filters" role="group" aria-label="Filter deliveries">{[['all', 'All'], ['remaining', 'To deliver'], ['delivered', 'Delivered']].map(([value, label]) => <Button key={value} variant={filter === value ? 'default' : 'outline'} aria-pressed={filter === value} onClick={() => { if (value === 'delivered') navigate('history', { outcome: 'Delivered' }); else navigate('deliveries', { filter: value }) }}>{label} ({value === 'all' ? assignments.length : value === 'delivered' ? completeCount : assignments.length})</Button>)}</div>
         {error && <div className="error-panel" role="alert">{error}<Button variant="outline" onClick={onRefresh}>Try again</Button></div>}
@@ -69,9 +69,9 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   </div>
 }
 function DeliveryDetails({ assignment, onBack, onAttempt, blocked }: { assignment: DriverAssignment; onBack: () => void; onAttempt: () => void; blocked: boolean }) {
-  return <><header className="screen-heading"><Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to deliveries"><ArrowLeft /></Button><h1>Delivery Details</h1></header><Status assignment={assignment} /><h2 className="tracking-heading">{assignment.trackingNumber}</h2>
+  return <><header className="screen-heading"><Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to deliveries"><ArrowLeft /></Button><h1>Delivery details</h1></header><Status assignment={assignment} /><h2 className="tracking-heading">{assignment.trackingNumber}</h2>
     <div className="recipient-details"><p><User aria-hidden="true" />{assignment.recipientName}</p><p><MapPin aria-hidden="true" />{address(assignment)}</p>{assignment.recipientPhone ? <a href={`tel:${assignment.recipientPhone}`}><Phone aria-hidden="true" />{assignment.recipientPhone}</a> : <p>Phone not provided</p>}</div>
-    <section className="soft-panel"><Package aria-hidden="true" /><div><h2>Delivery Instructions</h2>{assignment.instructions.length ? assignment.instructions.map(item => <p key={item.id}>{item.instructionText || item.instructionType}</p>) : <p className="muted">No special instructions.</p>}</div></section>
+    <section className="soft-panel"><Package aria-hidden="true" /><div><h2>Delivery instructions</h2>{assignment.instructions.length ? assignment.instructions.map(item => <p key={item.id}>{item.instructionText || item.instructionType}</p>) : <p className="muted">No special instructions</p>}</div></section>
     {blocked && <p className="error-panel">Finish your saved submission before starting another delivery.</p>}
     {!delivered(assignment) && <div className="detail-action"><Button className="w-full" disabled={blocked} onClick={onAttempt}>Attempt Delivery <ArrowRight /></Button></div>}
   </>

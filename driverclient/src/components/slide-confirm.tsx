@@ -51,10 +51,14 @@ export function SlideConfirm({ label, disabled, busy, onConfirm }: {
     if (event.key === 'End') setPosition(100)
     if ((event.key === 'Enter' || event.key === ' ') && position === 100) confirm()
   }
+  const displayLabel = busy ? 'Submitting…' : finished ? 'Confirmed' : label
   return <div className="slide-confirm-group">
     <div className="slide-confirm" ref={track} data-disabled={disabled || busy} data-completed={finished}>
       <div className="slide-fill" style={{ width: `${position}%` }} />
-      <span className="slide-label" aria-hidden="true">{busy ? 'Submitting…' : finished ? 'Confirmed' : label}</span>
+      <span className="slide-label" aria-hidden="true">{displayLabel}</span>
+      <div className="absolute inset-0 pointer-events-none" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }} aria-hidden="true">
+        <span className="slide-label slide-label-filled">{displayLabel}</span>
+      </div>
       <button type="button" role="slider" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(position)} aria-valuetext={finished ? 'Confirmed' : `${Math.round(position)} percent. Drag to the end to confirm.`} aria-describedby="slide-help" aria-disabled={disabled || busy || finished}
         onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={cancel} onKeyDown={keyDown}
         style={{ left: `calc(4px + (100% - 56px) * ${position / 100})` }}>
