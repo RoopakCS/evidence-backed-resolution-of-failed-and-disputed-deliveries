@@ -79,6 +79,7 @@ var unconfirmed = await service.GetEvidenceByAttemptAsync(repo.Attempt.Id, Guid.
 Check(unconfirmed.Single().DownloadUrl is null, "unconfirmed evidence never receives a URL");
 item.ObjectKey = $"cloudinary:v1:image:png:{publicId}";
 item.MediaType = "image/png";
+repo.Attempt.SubmissionStatus = AttemptSubmissionStatus.Draft;
 var confirmation = await service.ConfirmUploadAsync(repo.Attempt.DriverId, new ConfirmEvidenceUploadRequest
 {
     EvidenceId = item.Id, ContentHash = item.ContentHash, UploadConfirmation = true
@@ -104,6 +105,7 @@ Check(fields["signature"] == uploadSignature, "upload signature matches independ
 Check(fields.Keys.Order(StringComparer.Ordinal).SequenceEqual(new[] { "allowed_formats", "api_key", "overwrite", "public_id", "signature", "timestamp", "type" }), "no returned upload parameters omitted from signing");
 var withoutOptions = $"public_id={upload.ObjectKey}&timestamp={fields["timestamp"]}&type=authenticatedtest-secret";
 Check(fields["signature"] != Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(withoutOptions))), "regression: unsigned optional fields change the signature");
+repo.Attempt.SubmissionStatus = AttemptSubmissionStatus.Submitted;
 var currentDriver = Guid.NewGuid();
 var assignedShipment = repo.Attempt.ShipmentId;
 var ownAttempt = new DeliveryAttempt { DriverId = currentDriver, ShipmentId = assignedShipment };

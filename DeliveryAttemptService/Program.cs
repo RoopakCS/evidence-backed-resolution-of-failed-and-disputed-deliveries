@@ -64,6 +64,9 @@ builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IInstructionDecisionService, InstructionDecisionService>();
 builder.Services.AddScoped<IAttemptService, AttemptService>();
+builder.Services.AddScoped<AttemptPreparationService>();
+builder.Services.AddHttpClient<TemporaryEvidenceService>();
+builder.Services.AddHostedService<TemporaryEvidenceCleanup>();
 builder.Services.AddHttpClient<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IOfflineSyncService, OfflineSyncService>();
 

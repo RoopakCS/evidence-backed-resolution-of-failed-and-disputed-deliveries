@@ -4,6 +4,16 @@ namespace DeliveryAttemptService.DTOs.Responses;
 
 public class AttemptResponse
 {
+    public string SubmissionStatus { get; set; } = string.Empty;
+    public string? FailureSubReason { get; set; }
+    public string VerificationResult { get; set; } = string.Empty;
+    public string? DocumentCategory { get; set; }
+    public DateTime? VerificationRecordedAt { get; set; }
+    public string Handover { get; set; } = string.Empty;
+    public string? AlternateRecipientName { get; set; }
+    public string? AlternateRecipientRelationship { get; set; }
+    public string? ContactAttemptMethod { get; set; }
+    public string? ContactAttemptOutcome { get; set; }
     public Guid? AssignmentId { get; set; }
     public Guid AttemptId { get; set; }
 

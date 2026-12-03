@@ -4,6 +4,9 @@ namespace ShipmentManagementService.Models;
 
 public class Shipment
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string TrackingNumber { get; set; } = string.Empty;

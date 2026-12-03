@@ -52,6 +52,17 @@ public class DeliveryAttemptDbContext : DbContext
         {
             entity.HasKey(a => a.Id);
             entity.HasOne<DriverAssignment>().WithMany().HasForeignKey(a => a.AssignmentId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(a => a.SubmissionStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(a => a.Handover).HasConversion<string>().HasMaxLength(30);
+            entity.Property(a => a.VerificationResult).HasConversion<string>().HasMaxLength(30);
+            entity.Property(a => a.DraftRequestJson).HasColumnType("json");
+            entity.Property(a => a.Version).IsConcurrencyToken();
+            entity.Property(a => a.FailureSubReason).HasMaxLength(60);
+            entity.Property(a => a.AlternateRecipientName).HasMaxLength(150);
+            entity.Property(a => a.AlternateRecipientRelationship).HasMaxLength(100);
+            entity.Property(a => a.DocumentCategory).HasMaxLength(40);
+            entity.Property(a => a.ContactAttemptMethod).HasMaxLength(40);
+            entity.Property(a => a.ContactAttemptOutcome).HasMaxLength(40);
             entity.HasIndex(a => a.AssignmentId).IsUnique();
             entity.HasIndex(a => new { a.IdempotencyKey, a.DriverId }).IsUnique();
             entity.HasIndex(a => new { a.ShipmentId, a.CapturedAt });
@@ -81,6 +92,7 @@ public class DeliveryAttemptDbContext : DbContext
         {
             entity.ToTable("Evidence");
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.AttemptId, e.CaptureId }).IsUnique();
             entity.HasIndex(e => e.AttemptId);
             entity.HasIndex(e => e.ObjectKey).IsUnique();
 

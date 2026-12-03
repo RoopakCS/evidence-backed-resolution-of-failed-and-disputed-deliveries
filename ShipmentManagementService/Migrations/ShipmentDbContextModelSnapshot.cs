@@ -264,6 +264,9 @@ namespace ShipmentManagementService.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<bool>("AllowAlternateRecipient")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -310,6 +313,12 @@ namespace ShipmentManagementService.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
+
+                    b.Property<bool>("RequireRecipientIdVerification")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RequireRecipientSignature")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("State")
                         .IsRequired()

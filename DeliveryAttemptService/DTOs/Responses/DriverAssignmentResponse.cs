@@ -7,6 +7,9 @@ namespace DeliveryAttemptService.DTOs.Responses;
 /// </summary>
 public class DriverAssignmentResponse
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     public Guid AssignmentId { get; set; }
     public string AssignmentStatus { get; set; } = string.Empty;
     public string? ClosureReason { get; set; }

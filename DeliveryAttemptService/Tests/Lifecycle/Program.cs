@@ -173,7 +173,7 @@ try
     using (var unauthorized = await a.PostAsJsonAsync("/api/driver/assignments", Assignment(driverA, "unauthorized"), json)) Check(unauthorized.StatusCode == HttpStatusCode.Forbidden, "drivers cannot assign themselves");
     using (var duplicate = await staff.PostAsJsonAsync("/api/driver/assignments", Assignment(driverB, "duplicate"), json)) Check(duplicate.StatusCode == HttpStatusCode.Conflict, "second active assignment rejected");
     var failed = new RecordAttemptRequest { AssignmentId = first.AssignmentId, ShipmentId = shipmentId, Result = DeliveryAttemptService.Models.Enums.AttemptResult.Failed,
-        FailureReason = DeliveryAttemptService.Models.Enums.FailureReason.AccessBlocked, AttemptNote = "Gate locked.", CapturedAt = DateTime.UtcNow, IdempotencyKey = "failed-attempt" };
+        FailureReason = DeliveryAttemptService.Models.Enums.FailureReason.AccessBlocked, FailureSubReason = "PremisesInaccessible", Latitude = 13.01, Longitude = 80.22, AttemptNote = "Gate locked.", CapturedAt = DateTime.UtcNow, IdempotencyKey = "failed-attempt" };
     using (var invalid = await a.PostAsJsonAsync("/api/attempts", new RecordAttemptRequest { AssignmentId = first.AssignmentId, ShipmentId = shipmentId,
         Result = DeliveryAttemptService.Models.Enums.AttemptResult.Failed, CapturedAt = DateTime.UtcNow, IdempotencyKey = "incomplete" }, json))
         Check(invalid.StatusCode == HttpStatusCode.BadRequest && await Active(a) == 1, "invalid failed attempt cannot close an assignment");
@@ -234,7 +234,7 @@ try
     Check((await staff.GetFromJsonAsync<List<AttemptResponse>>($"/api/attempts/shipment/{shipmentId}", json))!.Count == 1, "administrator retains failed attempt");
     Check(await Hub("confirm-return", first.AssignmentId, "stale-cycle") == HttpStatusCode.Conflict, "old assignment cannot confirm a later cycle");
     var secondFailure = new RecordAttemptRequest { AssignmentId = second.AssignmentId, ShipmentId = shipmentId, Result = DeliveryAttemptService.Models.Enums.AttemptResult.Failed,
-        FailureReason = DeliveryAttemptService.Models.Enums.FailureReason.RecipientUnavailable, AttemptNote = "Nobody present.", CapturedAt = DateTime.UtcNow, IdempotencyKey = "b-failure" };
+        FailureReason = DeliveryAttemptService.Models.Enums.FailureReason.RecipientUnavailable, FailureSubReason = "PremisesLocked", Latitude = 13.01, Longitude = 80.22, AttemptNote = "Nobody present.", CapturedAt = DateTime.UtcNow, IdempotencyKey = "b-failure" };
     using (var result = await b.PostAsJsonAsync("/api/attempts", secondFailure, json)) Check(result.StatusCode == HttpStatusCode.Created, "second driver failure closes second assignment");
     await Hub("confirm-return", second.AssignmentId, "b-received"); await Hub("ready-for-reassignment", second.AssignmentId, "b-ready");
     var third = await Assign(driverB, "explicit-same-driver");

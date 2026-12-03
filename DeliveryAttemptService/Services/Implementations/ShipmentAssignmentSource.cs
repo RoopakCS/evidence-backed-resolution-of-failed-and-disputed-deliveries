@@ -8,7 +8,7 @@ namespace DeliveryAttemptService.Services.Implementations;
 
 public class ShipmentAssignmentSource(HttpClient http, IConfiguration configuration, IHttpContextAccessor context)
 {
-    public virtual async Task<CreateDriverAssignmentRequest> GetAsync(CreateDriverAssignmentRequest request, CancellationToken ct, bool reassignment = false)
+    public virtual async Task<ShipmentSnapshot> GetAsync(CreateDriverAssignmentRequest request, CancellationToken ct, bool reassignment = false)
     {
         var baseUrl = configuration["ShipmentService:BaseUrl"]?.TrimEnd('/');
         if (!Uri.TryCreate($"{baseUrl}/api/shipments/{request.ShipmentId:D}", UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -44,6 +44,9 @@ public class ShipmentAssignmentSource(HttpClient http, IConfiguration configurat
 
     public class ShipmentSnapshot : CreateDriverAssignmentRequest
     {
+        public bool RequireRecipientSignature { get; set; }
+        public bool RequireRecipientIdVerification { get; set; }
+        public bool AllowAlternateRecipient { get; set; }
         public Guid Id { get; set; }
         public string Status { get; set; } = string.Empty;
         [System.Text.Json.Serialization.JsonPropertyName("instructions")]

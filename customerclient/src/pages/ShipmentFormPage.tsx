@@ -143,6 +143,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
+  const [requirements, setRequirements] = useState({ requireRecipientSignature: false, requireRecipientIdVerification: false, allowAlternateRecipient: false });
   const [focusFieldErrors, setFocusFieldErrors] = useState(false);
   const fieldErrorSummaryRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +165,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
         }
 
         setValues({
+          // Delivery requirements remain immutable after customer creation.
           recipientName: shipment.recipientName,
           recipientPhone: shipment.recipientPhone,
           addressLine1: shipment.addressLine1,
@@ -174,6 +176,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
           country: shipment.country,
           expectedDeliveryDate: toLocalDateTime(shipment.expectedDeliveryDate),
         });
+        setRequirements({ requireRecipientSignature: shipment.requireRecipientSignature, requireRecipientIdVerification: shipment.requireRecipientIdVerification, allowAlternateRecipient: shipment.allowAlternateRecipient });
       } catch (error) {
         if (active) setFormError(apiErrorMessage(error));
       } finally {
@@ -233,7 +236,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
       if (shipmentId) {
         await updateShipment(shipmentId, payload);
       } else {
-        await createShipment(payload);
+        await createShipment({ ...payload, ...requirements });
       }
 
       navigate('/shipments');
@@ -369,6 +372,19 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
             ) : (
               <form onSubmit={handleSubmit} noValidate>
                 <FieldGroup>
+                  <FieldSet>
+                    <FieldLegend>Recipient requirements</FieldLegend>
+                    <p className="text-sm text-muted-foreground">Choose independently at shipment creation. These requirements stay with the parcel when a different driver is assigned.</p>
+                    {([
+                      ['requireRecipientSignature', 'Require recipient signature'],
+                      ['requireRecipientIdVerification', 'Require recipient ID verification'],
+                      ['allowAlternateRecipient', 'Allow an alternate recipient (not available for ID-restricted handover)'],
+                    ] as const).map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-docket-md text-sm">
+                      <input type="checkbox" className="size-5 accent-primary" checked={requirements[key]} disabled={isEditing || isSaving}
+                        onChange={event => setRequirements(current => ({ ...current, [key]: event.target.checked }))} />{label}
+                    </label>)}
+                    {isEditing && <p className="text-sm text-muted-foreground">These customer-selected requirements cannot be changed after creation.</p>}
+                  </FieldSet>
                   <FieldSet>
                     <FieldLegend>Recipient</FieldLegend>
                     <FieldGroup className="grid gap-5 sm:grid-cols-2">

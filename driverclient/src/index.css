@@ -6,3 +6,6 @@
 @import "../../design-system/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
+
+.signature-panel { width: 100%; min-width: 0; }
+.signature-canvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); margin-block: 1rem; }

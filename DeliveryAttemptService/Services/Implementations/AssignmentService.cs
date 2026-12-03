@@ -53,6 +53,9 @@ public class AssignmentService(IAssignmentRepository assignments, IDriverVerific
         var assignment = new DriverAssignment
         {
             ShipmentId = request.ShipmentId, DriverId = request.DriverId, CustomerId = snapshot.CustomerId,
+            RequireRecipientSignature = snapshot.RequireRecipientSignature,
+            RequireRecipientIdVerification = snapshot.RequireRecipientIdVerification,
+            AllowAlternateRecipient = snapshot.AllowAlternateRecipient,
             TrackingNumber = snapshot.TrackingNumber, RecipientName = snapshot.RecipientName, RecipientPhone = snapshot.RecipientPhone,
             AddressLine1 = snapshot.AddressLine1, AddressLine2 = snapshot.AddressLine2, City = snapshot.City,
             State = snapshot.State, PostalCode = snapshot.PostalCode, Country = snapshot.Country,

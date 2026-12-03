@@ -2,8 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ShipmentManagementService.DTOs.Requests;
 
-public class UpdateShipmentRequest
+public class UpdateShipmentRequest : IValidatableObject
 {
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? AdditionalFields { get; set; }
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        if (AdditionalFields?.Keys.Any(key => new[] { "requireRecipientSignature", "requireRecipientIdVerification", "allowAlternateRecipient" }.Contains(key, StringComparer.OrdinalIgnoreCase)) == true)
+            yield return new ValidationResult("Recipient requirements are fixed by the customer at creation and cannot be changed through shipment updates.");
+    }
     [StringLength(150, ErrorMessage = "Recipient name cannot exceed 150 characters.")]
     public string? RecipientName { get; set; }
 

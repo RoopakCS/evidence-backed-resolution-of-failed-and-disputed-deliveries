@@ -1,5 +1,9 @@
 # Evidence download regression checks
 
+For the current draft/verify/finalize workflow, the focused MySQL suite is
+`SmartEvidence/SmartEvidenceTests.csproj`. See [SMART-EVIDENCE.md](../SMART-EVIDENCE.md)
+for the isolated Docker command, covered scenarios, browser checks and migration notes.
+
 Run from the repository root:
 
 ```powershell

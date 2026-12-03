@@ -708,6 +708,12 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               </CardHeader>
               <CardContent className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
+                  <p className="text-sm text-muted-foreground">Your recipient requirements</p>
+                  <p className="mt-1 font-semibold">Signature: {shipment.requireRecipientSignature ? 'Required' : 'Not required'}</p>
+                  <p className="text-sm">ID verification: {shipment.requireRecipientIdVerification ? 'Required' : 'Not required'}</p>
+                  <p className="text-sm">Alternate recipient: {shipment.allowAlternateRecipient && !shipment.requireRecipientIdVerification ? 'Permitted' : 'Not permitted'}</p>
+                </div>
+                <div>
                   <p className="text-sm text-muted-foreground">Recipient</p>
                   <p className="mt-1 font-semibold">{shipment.recipientName}</p>
                   <p className="text-sm text-muted-foreground">{shipment.recipientPhone}</p>

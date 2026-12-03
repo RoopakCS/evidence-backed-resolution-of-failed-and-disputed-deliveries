@@ -25,6 +25,9 @@ export interface ShipmentSummary {
 }
 
 export interface ShipmentDetails extends ShipmentSummary {
+  requireRecipientSignature: boolean;
+  requireRecipientIdVerification: boolean;
+  allowAlternateRecipient: boolean;
   recipientPhone: string;
   addressLine1: string;
   addressLine2: string | null;
@@ -34,6 +37,9 @@ export interface ShipmentDetails extends ShipmentSummary {
 }
 
 export interface ShipmentWriteRequest {
+  requireRecipientSignature?: boolean;
+  requireRecipientIdVerification?: boolean;
+  allowAlternateRecipient?: boolean;
   recipientName: string;
   recipientPhone: string;
   addressLine1: string;

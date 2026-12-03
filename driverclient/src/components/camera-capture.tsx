@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { createClientId } from '@/lib/client-id'
 import type { CapturedPhoto } from '@/lib/attempt-draft'
 
 export function CameraCapture({ onCapture, onClose }: { onCapture: (photo: CapturedPhoto) => void; onClose: () => void }) {
@@ -41,7 +42,7 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (photo: Captu
         () => resolve(undefined), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
       )
     })
-    const id = crypto.randomUUID()
+    const id = createClientId()
     onCapture({ id, file: new File([blob], `delivery-${id}.jpg`, { type: 'image/jpeg' }), capturedAt, ...location })
   }
   const unavailable = !navigator.mediaDevices?.getUserMedia

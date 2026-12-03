@@ -85,6 +85,8 @@ public class InstructionDecisionService : IInstructionDecisionService
                     StatusCodes.Status403Forbidden,
                     "You can only link instruction proof to your own delivery attempts.");
             }
+            if (attempt.SubmissionStatus != AttemptSubmissionStatus.Submitted)
+                throw new ServiceException(409, "Instruction decisions can link only to submitted delivery attempts.");
 
             if (attempt.ShipmentId != request.ShipmentId)
             {

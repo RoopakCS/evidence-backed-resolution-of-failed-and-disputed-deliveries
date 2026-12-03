@@ -1,6 +1,8 @@
-import { getAttemptEvidence, recordDriverAttempt, recordInstructionDecision, uploadAttemptEvidence, type DriverAssignment, type InstructionDecisionRequest, type RecordDeliveryAttemptRequest } from '@/api/driverApi'
+import { getPreparedAttempt, prepareDriverAttempt, updatePreparedAttempt, finalizeDriverAttempt, recordInstructionDecision, uploadAttemptEvidence, type DriverAssignment, type InstructionDecisionRequest, type RecordDeliveryAttemptRequest } from '@/api/driverApi'
 
 export interface CapturedPhoto {
+  evidenceId?: string
+  strokeCount?: number
   id: string
   file: File
   capturedAt: string
@@ -9,6 +11,9 @@ export interface CapturedPhoto {
 }
 
 export interface AttemptDraft {
+  signature?: CapturedPhoto
+  submitted?: boolean
+  serverReady?: boolean
   userId: string
   assignment: DriverAssignment
   request: RecordDeliveryAttemptRequest
@@ -43,31 +48,54 @@ export const saveDraft = (draft: AttemptDraft) => draftOperation('readwrite', st
 export const loadDraft = (userId: string) => draftOperation<AttemptDraft | undefined>('readonly', store => store.get(userId))
 export const clearDraft = (userId: string) => draftOperation('readwrite', store => store.delete(userId))
 
-// Every acknowledged stage is persisted before proceeding. Replays retain the original payload and key.
-export async function submitDraft(draft: AttemptDraft, progress: (message: string) => void, onAssignmentClosed: () => void) {
-  if (!navigator.onLine) throw new Error('You are offline. This attempt is saved on this device. Retry when connected.')
-  if (!draft.attemptId) {
-    progress('Recording delivery outcome…')
-    const attempt = await recordDriverAttempt(draft.request)
-    draft.attemptId = attempt.attemptId
-    onAssignmentClosed()
+// Preparation never closes an assignment. Only a successful final submit does.
+export async function prepareDraft(draft: AttemptDraft, progress: (message: string) => void) {
+  if (!navigator.onLine) throw new Error('You are offline. Your captured evidence stays on this device until you reconnect.')
+  await saveDraft(draft)
+  let prepared
+  try { prepared = draft.attemptId ? await getPreparedAttempt(draft.attemptId) : await prepareDriverAttempt(draft.request) }
+  catch (failure) {
+    if (!draft.attemptId || !(failure instanceof Error) || !('statusCode' in failure) || failure.statusCode !== 404) throw failure
+    // Only abandoned drafts expire. Retained device files can start a fresh draft.
+    draft.attemptId = undefined
+    for (const capture of [...draft.photos, ...(draft.signature ? [draft.signature] : [])]) capture.evidenceId = undefined
+    prepared = await prepareDriverAttempt(draft.request)
+  }
+  draft.attemptId = prepared.attemptId
+  if (prepared.submitted) { draft.submitted = true; draft.serverReady = true; await saveDraft(draft); return prepared }
+  prepared = await updatePreparedAttempt(prepared.attemptId, draft.request, prepared.version)
+  await saveDraft(draft)
+  for (const capture of [...draft.photos, ...(draft.signature ? [draft.signature] : [])]) {
+    const existing = prepared.evidence.find(item => item.captureId === capture.id && item.isConfirmed && !item.deletionRequested)
+    if (existing) capture.evidenceId = existing.id
+    else {
+      progress(capture === draft.signature ? 'Verifying signature…' : 'Verifying captured photo…')
+      const evidence = await uploadAttemptEvidence(draft.attemptId, capture.file, capture === draft.signature ? 'Signature' : 'DeliveryPhoto', capture)
+      capture.evidenceId = evidence.evidenceId
+    }
     await saveDraft(draft)
-  } else onAssignmentClosed()
+  }
+  prepared = await getPreparedAttempt(draft.attemptId)
+  draft.serverReady = prepared.ready
+  await saveDraft(draft)
+  if (!prepared.ready) throw new Error(prepared.policy.errors.join(' '))
+  return prepared
+}
+
+export async function submitDraft(draft: AttemptDraft, progress: (message: string) => void, onAssignmentClosed: () => void) {
+  if (!navigator.onLine) throw new Error('You are offline. Your reviewed attempt is saved on this device.')
+  if (!draft.attemptId) throw new Error('Verify the current evidence before confirming.')
+  if (!draft.submitted) {
+    progress('Confirming delivery attempt…')
+    await finalizeDriverAttempt(draft.attemptId)
+    draft.submitted = true
+    await saveDraft(draft)
+  }
+  onAssignmentClosed()
   while (draft.decisionCount < draft.decisions.length) {
     progress('Saving instruction decision…')
     await recordInstructionDecision({ ...draft.decisions[draft.decisionCount], deliveryAttemptId: draft.attemptId })
     draft.decisionCount++
-    await saveDraft(draft)
-  }
-  while (draft.photoCount < draft.photos.length) {
-    progress(`Uploading photo ${draft.photoCount + 1} of ${draft.photos.length}…`)
-    const photo = draft.photos[draft.photoCount]
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await photo.file.arrayBuffer())), value => value.toString(16).padStart(2, '0')).join('')
-    const evidence = await getAttemptEvidence(draft.attemptId)
-    if (!evidence.some(item => item.contentHash === hash)) {
-      await uploadAttemptEvidence(draft.attemptId, photo.file, 'DeliveryPhoto')
-    }
-    draft.photoCount++
     await saveDraft(draft)
   }
   await clearDraft(draft.userId)

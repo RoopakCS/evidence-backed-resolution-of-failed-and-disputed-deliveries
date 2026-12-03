@@ -6,6 +6,9 @@ namespace DeliveryAttemptService.Models;
 /// </summary>
 public class DriverAssignment
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public AssignmentStatus Status { get; set; } = AssignmentStatus.Active;
     public AssignmentClosureReason? ClosureReason { get; set; }

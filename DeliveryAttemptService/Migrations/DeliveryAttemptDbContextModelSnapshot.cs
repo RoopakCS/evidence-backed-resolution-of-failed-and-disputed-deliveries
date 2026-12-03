@@ -28,6 +28,14 @@ namespace DeliveryAttemptService.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("AlternateRecipientName")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("AlternateRecipientRelationship")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<Guid?>("AssignmentId")
                         .HasColumnType("char(36)");
 
@@ -38,8 +46,23 @@ namespace DeliveryAttemptService.Migrations
                     b.Property<DateTime>("CapturedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("ContactAttemptMethod")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("ContactAttemptOutcome")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("DocumentCategory")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("DraftRequestJson")
+                        .HasColumnType("json");
 
                     b.Property<Guid>("DriverId")
                         .HasColumnType("char(36)");
@@ -48,10 +71,22 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
+                    b.Property<string>("FailureSubReason")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("Handover")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("LastDraftActivityAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<double?>("Latitude")
                         .HasColumnType("double");
@@ -69,6 +104,29 @@ namespace DeliveryAttemptService.Migrations
 
                     b.Property<Guid>("ShipmentId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int>("SignatureStrokeCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubmissionStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("VerificationRecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("VerificationResult")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -142,6 +200,9 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<bool>("AllowAlternateRecipient")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -201,6 +262,12 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<bool>("RequireRecipientIdVerification")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RequireRecipientSignature")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<DateTime>("ScheduledDate")
                         .HasColumnType("datetime(6)");
 
@@ -252,6 +319,9 @@ namespace DeliveryAttemptService.Migrations
                     b.Property<Guid>("AttemptId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("CaptureId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime?>("CapturedAt")
                         .HasColumnType("datetime(6)");
 
@@ -266,6 +336,9 @@ namespace DeliveryAttemptService.Migrations
                     b.Property<Guid>("CreatedByDriverId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("DeletionRequested")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("EvidenceType")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -276,6 +349,12 @@ namespace DeliveryAttemptService.Migrations
 
                     b.Property<bool>("IsConfirmed")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double");
 
                     b.Property<string>("MediaType")
                         .IsRequired()
@@ -295,6 +374,9 @@ namespace DeliveryAttemptService.Migrations
                     b.HasIndex("AttemptId");
 
                     b.HasIndex("ObjectKey")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptId", "CaptureId")
                         .IsUnique();
 
                     b.ToTable("Evidence", (string)null);

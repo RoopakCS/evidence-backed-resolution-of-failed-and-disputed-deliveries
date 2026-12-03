@@ -10,6 +10,21 @@ public class DeliveryAttempt
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? AssignmentId { get; set; }
+    public AttemptSubmissionStatus SubmissionStatus { get; set; } = AttemptSubmissionStatus.Submitted;
+    public DateTime? SubmittedAt { get; set; }
+    public string? DraftRequestJson { get; set; }
+    public int Version { get; set; }
+    public DateTime? LastDraftActivityAt { get; set; }
+    public string? FailureSubReason { get; set; }
+    public RecipientHandover Handover { get; set; }
+    public string? AlternateRecipientName { get; set; }
+    public string? AlternateRecipientRelationship { get; set; }
+    public RecipientVerification VerificationResult { get; set; }
+    public string? DocumentCategory { get; set; }
+    public DateTime? VerificationRecordedAt { get; set; }
+    public string? ContactAttemptMethod { get; set; }
+    public string? ContactAttemptOutcome { get; set; }
+    public int SignatureStrokeCount { get; set; }
 
     /// <summary>
     /// Shipment identifier (plain UUID reference to Shipment Service).

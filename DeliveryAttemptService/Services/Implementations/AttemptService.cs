@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Contracts;
+using Microsoft.EntityFrameworkCore;
 using DeliveryAttemptService.Data;
 using DeliveryAttemptService.DTOs.Requests;
 using DeliveryAttemptService.DTOs.Responses;
@@ -59,6 +60,10 @@ public class AttemptService : IAttemptService
             return (cached, true);
         }
 
+        await using var transaction = request.PreparedAttemptId.HasValue ? await _db.Database.BeginTransactionAsync(ct) : null;
+        if (request.PreparedAttemptId.HasValue)
+            await _db.DriverAssignments.FromSqlInterpolated($"SELECT * FROM DriverAssignments WHERE Id = {request.AssignmentId} FOR UPDATE").ToListAsync(ct);
+
         if (request.Result == AttemptResult.Failed && !request.FailureReason.HasValue)
         {
             throw new ServiceException(
@@ -111,7 +116,26 @@ public class AttemptService : IAttemptService
             CreatedAt = now
         };
 
-        await _attempts.AddAttemptAsync(attempt, ct);
+        if (request.PreparedAttemptId.HasValue)
+        {
+            var rows = await _db.DeliveryAttempts.FromSqlInterpolated($"SELECT * FROM DeliveryAttempts WHERE Id = {request.PreparedAttemptId.Value} FOR UPDATE").ToListAsync(ct);
+            attempt = rows.SingleOrDefault() ?? throw new ServiceException(404, "Prepared evidence not found.");
+            if (attempt.DriverId != driverId || attempt.AssignmentId != assignment.Id || attempt.SubmissionStatus != AttemptSubmissionStatus.Draft)
+                throw new ServiceException(409, "This prepared attempt is not your current editable draft.");
+            var original = AttemptPreparationService.ReadRequest(attempt); original.PreparedAttemptId = request.PreparedAttemptId; original.DraftVersion = null;
+            if (_idempotency.ComputeHash(original) != requestHash) throw new ServiceException(409, "Prepared attempt metadata changed. Update the draft before submitting.");
+            attempt.EvidenceItems = await _db.EvidenceItems.Where(e => e.AttemptId == attempt.Id).ToListAsync(ct);
+        }
+        var policy = DeliveryEvidencePolicy.Evaluate(assignment, request, attempt.EvidenceItems);
+        if (policy.Errors.Length > 0) throw new ServiceException(400, string.Join(" ", policy.Errors));
+        if (!request.PreparedAttemptId.HasValue)
+        {
+            DeliveryEvidencePolicy.ApplyMetadata(attempt, request);
+            await _attempts.AddAttemptAsync(attempt, ct);
+        }
+        attempt.SubmissionStatus = AttemptSubmissionStatus.Submitted;
+        attempt.SubmittedAt = now; attempt.Version++;
+
 
         // Update local assignment projection state
         assignment.DeliveryState = request.Result == AttemptResult.Delivered ? "Delivered" : "AttemptFailed";
@@ -172,6 +196,7 @@ public class AttemptService : IAttemptService
             requestHash);
 
         await _attempts.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         return (response, false);
     }
@@ -190,6 +215,8 @@ public class AttemptService : IAttemptService
             throw new ServiceException(StatusCodes.Status403Forbidden, "You can only view your own delivery attempts.");
         }
 
+        if (attempt.SubmissionStatus == AttemptSubmissionStatus.Draft && !string.Equals(callerRole, "Administrator", StringComparison.OrdinalIgnoreCase) && attempt.DriverId != callerId)
+            throw new ServiceException(403, "Unsubmitted evidence is private to the recording driver.");
         if (string.Equals(callerRole, "Customer", StringComparison.OrdinalIgnoreCase))
             await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(attempt.ShipmentId, callerId, ct);
 
@@ -218,6 +245,7 @@ public class AttemptService : IAttemptService
 
         // Assignment grants access to current work, not another driver's historical records.
         return attempts
+            .Where(a => a.SubmissionStatus == AttemptSubmissionStatus.Submitted)
             .Where(a => !string.Equals(callerRole, "Driver", StringComparison.OrdinalIgnoreCase) || a.DriverId == callerId)
             .Select(a => AttemptMapper.ToResponse(a)).ToList();
     }
