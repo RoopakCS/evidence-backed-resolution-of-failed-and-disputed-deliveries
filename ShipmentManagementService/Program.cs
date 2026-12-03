@@ -24,7 +24,9 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
-// ── Security ─────────────────────────────────────────────────────────────────
+// ── Configuration & Security ─────────────────────────────────────────────────
+builder.Services.Configure<InstructionPhotoStorageSettings>(
+    builder.Configuration.GetSection(InstructionPhotoStorageSettings.SectionName));
 builder.Services.AddDocketSecurity(builder.Configuration);
 
 // ── Database ─────────────────────────────────────────────────────────────────
@@ -51,6 +53,9 @@ builder.Services.AddDbContext<ShipmentDbContext>(options =>
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
 
 // ── Services ─────────────────────────────────────────────────────────────────
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<IIdentityClient, IdentityClient>();
+builder.Services.AddHttpClient<IDriverAssignmentClient, DriverAssignmentClient>();
 builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddScoped<IInstructionService, InstructionService>();

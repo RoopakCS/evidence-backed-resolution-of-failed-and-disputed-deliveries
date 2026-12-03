@@ -1,6 +1,7 @@
 import { fetchPublic, fetchWithAuth } from './authApi';
 import { parseApiResponse } from './apiResponse';
 import type {
+  CreateInstructionPhotoUploadUrlResponse,
   CreateInstructionRequest,
   DeliveryInstruction,
   InitiateReturnRequest,
@@ -80,6 +81,48 @@ export async function updateShipmentInstruction(
     },
   );
   return parseApiResponse<DeliveryInstruction>(response);
+}
+
+export async function uploadInstructionPhoto(shipmentId: string, file: File): Promise<string> {
+  const mediaType = file.type || 'image/jpeg';
+  const ticketResponse = await fetchWithAuth(
+    `/api/shipments/${encodeURIComponent(shipmentId)}/instructions/photo-upload-url`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: file.name || 'dropoff-spot.jpg',
+        mediaType,
+      }),
+    },
+  );
+  const uploadTicket = await parseApiResponse<CreateInstructionPhotoUploadUrlResponse>(ticketResponse);
+
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(uploadTicket.formFields)) {
+    formData.append(key, value);
+  }
+  formData.append('file', file);
+
+  const uploadResponse = await fetch(uploadTicket.uploadUrl, {
+    method: uploadTicket.httpMethod || 'POST',
+    body: formData,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error('Photo upload failed. Please try again.');
+  }
+
+  try {
+    const uploadedPayload = (await uploadResponse.json()) as { secure_url?: string };
+    if (uploadedPayload.secure_url) {
+      return uploadedPayload.secure_url;
+    }
+  } catch {
+    // Fall back to the pre-computed photoUrl from the upload ticket if the host returns no JSON body.
+  }
+
+  return uploadTicket.photoUrl;
 }
 
 export async function getShipmentReschedules(id: string): Promise<RescheduleRequest[]> {

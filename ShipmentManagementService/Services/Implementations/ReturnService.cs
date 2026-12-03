@@ -15,11 +15,16 @@ public class ReturnService : IReturnService
 {
     private readonly ShipmentDbContext _db;
     private readonly IIdempotencyService _idempotency;
+    private readonly IDriverAssignmentClient _driverAssignments;
 
-    public ReturnService(ShipmentDbContext db, IIdempotencyService idempotency)
+    public ReturnService(
+        ShipmentDbContext db,
+        IIdempotencyService idempotency,
+        IDriverAssignmentClient driverAssignments)
     {
         _db = db;
         _idempotency = idempotency;
+        _driverAssignments = driverAssignments;
     }
 
     public async Task<List<ReturnResponse>> ListByShipmentAsync(
@@ -34,7 +39,7 @@ public class ReturnService : IReturnService
             .FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureReadAccess(shipment, actorUserId, actorRole);
+        await ShipmentService.EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
         return shipment.Returns
             .OrderByDescending(r => r.InitiatedAt)
@@ -51,12 +56,10 @@ public class ReturnService : IReturnService
         CancellationToken ct = default)
     {
         var endpoint = $"POST:/api/shipments/{shipmentId}/returns";
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            var existing = await _idempotency.GetAsync(idempotencyKey, actorUserId, endpoint, ct);
-            if (existing is not null)
-                return JsonSerializer.Deserialize<ReturnResponse>(existing.ResponseBody)!;
-        }
+        var cached = await _idempotency.GetCachedResponseAsync<InitiateReturnRequest, ReturnResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
 
         var shipment = await _db.Shipments
             .Include(s => s.Returns)
@@ -101,7 +104,15 @@ public class ReturnService : IReturnService
 
         var response = ShipmentMapper.ToResponse(returnEntity);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
-            _idempotency.StageRecord(idempotencyKey, actorUserId, endpoint, StatusCodes.Status201Created, response);
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status201Created,
+                response,
+                _idempotency.ComputeHash(request));
+        }
 
         await _db.SaveChangesAsync(ct);
         return response;

@@ -1,6 +1,11 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ShipmentManagementService.Configuration;
 using ShipmentManagementService.Data;
 using ShipmentManagementService.DTOs.Requests;
 using ShipmentManagementService.DTOs.Responses;
@@ -14,13 +19,31 @@ namespace ShipmentManagementService.Services.Implementations;
 
 public class InstructionService : IInstructionService
 {
+    private static readonly HashSet<string> AllowedImageMediaTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/heic",
+        "image/heif"
+    };
+
     private readonly ShipmentDbContext _db;
     private readonly IIdempotencyService _idempotency;
+    private readonly IDriverAssignmentClient _driverAssignments;
+    private readonly InstructionPhotoStorageSettings _photoStorage;
 
-    public InstructionService(ShipmentDbContext db, IIdempotencyService idempotency)
+    public InstructionService(
+        ShipmentDbContext db,
+        IIdempotencyService idempotency,
+        IDriverAssignmentClient driverAssignments,
+        IOptions<InstructionPhotoStorageSettings> photoStorageOptions)
     {
         _db = db;
         _idempotency = idempotency;
+        _driverAssignments = driverAssignments;
+        _photoStorage = photoStorageOptions.Value;
     }
 
     public async Task<List<InstructionResponse>> ListByShipmentAsync(
@@ -35,7 +58,7 @@ public class InstructionService : IInstructionService
             .FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureReadAccess(shipment, actorUserId, actorRole);
+        await ShipmentService.EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
         return shipment.Instructions
             .OrderByDescending(i => i.CreatedAt)
@@ -52,12 +75,10 @@ public class InstructionService : IInstructionService
         CancellationToken ct = default)
     {
         var endpoint = $"POST:/api/shipments/{shipmentId}/instructions";
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            var existing = await _idempotency.GetAsync(idempotencyKey, actorUserId, endpoint, ct);
-            if (existing is not null)
-                return JsonSerializer.Deserialize<InstructionResponse>(existing.ResponseBody)!;
-        }
+        var cached = await _idempotency.GetCachedResponseAsync<CreateInstructionRequest, InstructionResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
 
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
@@ -73,7 +94,7 @@ public class InstructionService : IInstructionService
         {
             ShipmentId = shipmentId,
             InstructionType = request.InstructionType,
-            DropOffPlace = request.DropOffPlace.Trim(),
+            DropOffPlace = request.DropOffPlace?.Trim(),
             GateOrAccessCode = request.GateOrAccessCode?.Trim(),
             Floor = request.Floor?.Trim(),
             Door = request.Door?.Trim(),
@@ -89,7 +110,15 @@ public class InstructionService : IInstructionService
 
         var response = ShipmentMapper.ToResponse(instruction);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
-            _idempotency.StageRecord(idempotencyKey, actorUserId, endpoint, StatusCodes.Status201Created, response);
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status201Created,
+                response,
+                _idempotency.ComputeHash(request));
+        }
 
         await _db.SaveChangesAsync(ct);
         return response;
@@ -105,12 +134,10 @@ public class InstructionService : IInstructionService
         CancellationToken ct = default)
     {
         var endpoint = $"PUT:/api/shipments/{shipmentId}/instructions/{instructionId}";
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            var existing = await _idempotency.GetAsync(idempotencyKey, actorUserId, endpoint, ct);
-            if (existing is not null)
-                return JsonSerializer.Deserialize<InstructionResponse>(existing.ResponseBody)!;
-        }
+        var cached = await _idempotency.GetCachedResponseAsync<UpdateInstructionRequest, InstructionResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
 
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
@@ -144,7 +171,15 @@ public class InstructionService : IInstructionService
 
         var response = ShipmentMapper.ToResponse(instruction);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
-            _idempotency.StageRecord(idempotencyKey, actorUserId, endpoint, StatusCodes.Status200OK, response);
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status200OK,
+                response,
+                _idempotency.ComputeHash(request));
+        }
 
         await _db.SaveChangesAsync(ct);
         return response;
@@ -167,5 +202,85 @@ public class InstructionService : IInstructionService
             Payload = JsonSerializer.Serialize(evt),
             OccurredAt = occurredAt
         });
+    }
+
+    public async Task<CreateInstructionPhotoUploadUrlResponse> CreatePhotoUploadUrlAsync(
+        Guid shipmentId,
+        CreateInstructionPhotoUploadUrlRequest request,
+        Guid actorUserId,
+        string actorRole,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_photoStorage.CloudName)
+            || string.IsNullOrWhiteSpace(_photoStorage.ApiKey)
+            || string.IsNullOrWhiteSpace(_photoStorage.ApiSecret))
+        {
+            throw new ServiceException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Instruction photo storage is not configured.");
+        }
+
+        var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
+
+        ShipmentService.EnsureWriteAccess(shipment, actorUserId, actorRole);
+
+        if (ShipmentService.IsTerminalOrLocked(shipment.Status))
+            throw new ServiceException(StatusCodes.Status409Conflict,
+                $"Cannot upload instruction photos when shipment is '{shipment.Status}'.");
+
+        var mediaType = request.MediaType.Trim();
+        if (!AllowedImageMediaTypes.Contains(mediaType))
+        {
+            throw new ServiceException(
+                StatusCodes.Status400BadRequest,
+                $"MediaType '{mediaType}' is not allowed. Only image media types are permitted.");
+        }
+
+        var rawFileName = Path.GetFileName(request.FileName.Trim());
+        var publicIdSegment = Path.GetFileNameWithoutExtension(rawFileName);
+        if (string.IsNullOrWhiteSpace(publicIdSegment))
+            publicIdSegment = "dropoff-spot";
+
+        var folder = _photoStorage.Folder.Trim('/');
+        var objectKey = string.IsNullOrEmpty(folder)
+            ? $"shipments/{shipmentId:D}/{Guid.NewGuid():D}-{publicIdSegment}"
+            : $"{folder}/shipments/{shipmentId:D}/{Guid.NewGuid():D}-{publicIdSegment}";
+
+        var now = DateTime.UtcNow;
+        var expiresAt = now.AddMinutes(_photoStorage.UploadUrlExpiryMinutes);
+        var timestamp = new DateTimeOffset(now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        var signedParams = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["overwrite"] = "false",
+            ["public_id"] = objectKey,
+            ["timestamp"] = timestamp
+        };
+
+        var allowedFormat = Path.GetExtension(rawFileName).TrimStart('.').ToLowerInvariant();
+        if (allowedFormat.Length > 0 && allowedFormat.All(char.IsAsciiLetterOrDigit))
+            signedParams["allowed_formats"] = allowedFormat;
+
+        var payloadToSign = string.Join("&", signedParams.Select(kvp => $"{kvp.Key}={kvp.Value}")) + _photoStorage.ApiSecret;
+        var signature = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(payloadToSign)));
+
+        var cloudName = Uri.EscapeDataString(_photoStorage.CloudName);
+        var uploadUrl = $"https://api.cloudinary.com/v1_1/{cloudName}/image/upload";
+        var formatSuffix = string.IsNullOrEmpty(allowedFormat) ? string.Empty : $".{allowedFormat}";
+        var photoUrl = $"https://res.cloudinary.com/{cloudName}/image/upload/{objectKey}{formatSuffix}";
+
+        return new CreateInstructionPhotoUploadUrlResponse
+        {
+            UploadUrl = uploadUrl,
+            HttpMethod = "POST",
+            FormFields = new Dictionary<string, string>(signedParams)
+            {
+                ["api_key"] = _photoStorage.ApiKey,
+                ["signature"] = signature
+            },
+            ExpiresAt = expiresAt,
+            PhotoUrl = photoUrl
+        };
     }
 }

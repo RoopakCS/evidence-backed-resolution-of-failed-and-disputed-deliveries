@@ -17,5 +17,7 @@ public class IdempotencyRecord
 
     public string ResponseBody { get; set; } = string.Empty;
 
+    public string RequestHash { get; set; } = string.Empty;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

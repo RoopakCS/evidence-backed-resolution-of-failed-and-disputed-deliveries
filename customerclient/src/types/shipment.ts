@@ -72,13 +72,13 @@ export type InstructionType =
   | 'SpecialHandling'
   | 'Other';
 
-export type InstructionStatus = 'Pending' | 'Accepted' | 'Declined' | 'Completed';
+export type InstructionStatus = 'Pending' | 'Followed' | 'NotFollowed' | 'Completed';
 
 export interface DeliveryInstruction {
   id: string;
   shipmentId: string;
   type: InstructionType;
-  dropOffPlace: string;
+  dropOffPlace: string | null;
   gateOrAccessCode: string | null;
   floor: string | null;
   door: string | null;
@@ -91,11 +91,19 @@ export interface DeliveryInstruction {
 
 export interface CreateInstructionRequest {
   instructionType: InstructionType;
-  dropOffPlace: string;
+  dropOffPlace?: string;
   gateOrAccessCode: string;
   floor: string;
   door: string;
   instructionText: string;
+  photoUrl?: string | null;
+}
+
+export interface CreateInstructionPhotoUploadUrlResponse {
+  uploadUrl: string;
+  httpMethod: string;
+  formFields: Record<string, string>;
+  expiresAt: string;
   photoUrl: string;
 }
 

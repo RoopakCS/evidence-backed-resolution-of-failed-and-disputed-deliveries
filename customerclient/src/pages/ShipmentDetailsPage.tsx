@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CalendarDays, Clock3, MapPin, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ArrowLeft, CalendarDays, Camera, Clock3, ImagePlus, MapPin, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { getAttemptEvidence, getShipmentAttempts } from '../api/deliveryAttemptApi';
 import { getAvailableEvidence } from '../lib/evidence';
@@ -15,6 +15,7 @@ import {
   initiateShipmentReturn,
   requestShipmentReschedule,
   updateShipmentInstruction,
+  uploadInstructionPhoto,
 } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -241,6 +242,9 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   const [editingInstructionId, setEditingInstructionId] = useState<string | null>(null);
   const [instructionDraft, setInstructionDraft] = useState<InstructionDraft>(emptyInstructionDraft);
   const [instructionError, setInstructionError] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
@@ -320,14 +324,53 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
 
   const retryLoad = () => setReloadKey((current) => current + 1);
 
+  const handlePhotoSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    if (!file || !shipmentId) return;
+
+    setInstructionError(null);
+    setUploadingPhoto(true);
+    try {
+      const uploadedUrl = await uploadInstructionPhoto(shipmentId, file);
+      setInstructionDraft((current) => ({ ...current, photoUrl: uploadedUrl }));
+    } catch (error) {
+      setInstructionError(
+        error instanceof AuthApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Drop-off photo could not be uploaded.',
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleInstructionSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!shipmentId) return;
 
+    const trimmedDropOff = instructionDraft.dropOffPlace.trim();
+    const trimmedText = instructionDraft.instructionText.trim();
+    if (!trimmedDropOff && !trimmedText) {
+      setInstructionError('Enter a drop-off place or delivery instructions before saving.');
+      return;
+    }
+
     setInstructionError(null);
     setActionSuccess(null);
     setSavingAction('instruction');
-    const payload: CreateInstructionRequest = { ...instructionDraft };
+    const trimmedPhotoUrl = instructionDraft.photoUrl.trim();
+    const payload: CreateInstructionRequest = {
+      instructionType: instructionDraft.instructionType,
+      dropOffPlace: trimmedDropOff || undefined,
+      gateOrAccessCode: instructionDraft.gateOrAccessCode,
+      floor: instructionDraft.floor,
+      door: instructionDraft.door,
+      instructionText: trimmedText,
+      photoUrl: trimmedPhotoUrl || undefined,
+    };
 
     try {
       const saved = editingInstructionId
@@ -409,7 +452,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     setEditingInstructionId(instruction.id);
     setInstructionDraft({
       instructionType: instruction.type,
-      dropOffPlace: instruction.dropOffPlace,
+      dropOffPlace: instruction.dropOffPlace ?? '',
       gateOrAccessCode: instruction.gateOrAccessCode ?? '',
       floor: instruction.floor ?? '',
       door: instruction.door ?? '',
@@ -460,7 +503,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
             </select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="instruction-drop-off">Drop-off place</FieldLabel>
+            <FieldLabel htmlFor="instruction-drop-off">Drop-off place (optional)</FieldLabel>
             <Input
               id="instruction-drop-off"
               value={instructionDraft.dropOffPlace}
@@ -468,7 +511,6 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
                 setInstructionDraft((current) => ({ ...current, dropOffPlace: event.target.value }))
               }
               maxLength={100}
-              required
             />
           </Field>
           <Field>
@@ -519,25 +561,86 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
             />
           </Field>
           <Field className="sm:col-span-2">
-            <FieldLabel htmlFor="instruction-photo">Photo URL (optional)</FieldLabel>
-            <Input
-              id="instruction-photo"
-              type="url"
-              value={instructionDraft.photoUrl}
-              onChange={(event) =>
-                setInstructionDraft((current) => ({ ...current, photoUrl: event.target.value }))
-              }
-              maxLength={2048}
+            <FieldLabel htmlFor="instruction-photo-gallery">Drop-off spot photo (optional)</FieldLabel>
+            <input
+              ref={galleryInputRef}
+              id="instruction-photo-gallery"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={handlePhotoSelected}
+              disabled={uploadingPhoto || savingAction !== null}
             />
+            <input
+              ref={cameraInputRef}
+              id="instruction-photo-camera"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={handlePhotoSelected}
+              disabled={uploadingPhoto || savingAction !== null}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => galleryInputRef.current?.click()}
+                disabled={uploadingPhoto || savingAction !== null}
+              >
+                <ImagePlus data-icon="inline-start" aria-hidden="true" />
+                {uploadingPhoto ? 'Uploading photo…' : 'Choose from gallery'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={uploadingPhoto || savingAction !== null}
+              >
+                <Camera data-icon="inline-start" aria-hidden="true" />
+                Take photo
+              </Button>
+            </div>
+            <FieldDescription>
+              Add a photo of your preferred drop-off spot from your gallery or camera.
+            </FieldDescription>
+            {getSafeExternalUrl(instructionDraft.photoUrl) && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-border p-3">
+                <img
+                  src={getSafeExternalUrl(instructionDraft.photoUrl) ?? undefined}
+                  alt="Selected drop-off spot"
+                  className="size-16 rounded-lg border border-border object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">Drop-off spot photo attached</p>
+                  <p className="truncate text-xs text-muted-foreground">{instructionDraft.photoUrl}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setInstructionDraft((current) => ({ ...current, photoUrl: '' }))}
+                  disabled={uploadingPhoto || savingAction !== null}
+                  aria-label="Remove photo"
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+            )}
           </Field>
         </FieldGroup>
       </FieldSet>
       {instructionError && <p className="mt-3 text-sm text-destructive" role="alert">{instructionError}</p>}
       <div className="mt-5 flex flex-col-reverse justify-end gap-3 sm:flex-row">
-        <Button type="button" variant="outline" onClick={cancelInstructionForm} disabled={savingAction !== null}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={cancelInstructionForm}
+          disabled={uploadingPhoto || savingAction !== null}
+        >
           Cancel
         </Button>
-        <Button type="submit" disabled={savingAction !== null}>
+        <Button type="submit" disabled={uploadingPhoto || savingAction !== null}>
           {savingAction === 'instruction' ? 'Saving…' : editingInstructionId ? 'Save instruction' : 'Add instruction'}
         </Button>
       </div>

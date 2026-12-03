@@ -3,7 +3,7 @@ namespace ShipmentManagementService.Models.Enums;
 public enum InstructionStatus
 {
     Pending,
-    Accepted,
-    Declined,
+    Followed,
+    NotFollowed,
     Completed
 }

@@ -10,7 +10,7 @@ public class InstructionResponse
 
     public InstructionType Type { get; set; }
 
-    public string DropOffPlace { get; set; } = string.Empty;
+    public string? DropOffPlace { get; set; }
 
     public string? GateOrAccessCode { get; set; }
 

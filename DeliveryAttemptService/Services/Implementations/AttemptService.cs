@@ -21,17 +21,20 @@ public class AttemptService : IAttemptService
     private readonly IAssignmentRepository _assignments;
     private readonly IIdempotencyService _idempotency;
     private readonly IShipmentOwnershipVerifier _ownershipVerifier;
+    private readonly IShipmentStatusSyncClient _shipmentStatusSync;
 
     public AttemptService(
         IDeliveryAttemptRepository attempts,
         IAssignmentRepository assignments,
         IIdempotencyService idempotency,
-        IShipmentOwnershipVerifier ownershipVerifier)
+        IShipmentOwnershipVerifier ownershipVerifier,
+        IShipmentStatusSyncClient shipmentStatusSync)
     {
         _attempts = attempts;
         _assignments = assignments;
         _idempotency = idempotency;
         _ownershipVerifier = ownershipVerifier;
+        _shipmentStatusSync = shipmentStatusSync;
     }
 
     public async Task<(AttemptResponse Response, bool AlreadyProcessed)> RecordAttemptAsync(
@@ -150,6 +153,14 @@ public class AttemptService : IAttemptService
             requestHash);
 
         await _attempts.SaveChangesAsync(ct);
+
+        await _shipmentStatusSync.SyncAttemptOutcomeAsync(
+            attempt.ShipmentId,
+            attempt.Id,
+            attempt.Result,
+            attempt.FailureReason,
+            now,
+            ct);
 
         return (response, false);
     }

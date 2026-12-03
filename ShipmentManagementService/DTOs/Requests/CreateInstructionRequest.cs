@@ -3,13 +3,12 @@ using ShipmentManagementService.Models.Enums;
 
 namespace ShipmentManagementService.DTOs.Requests;
 
-public class CreateInstructionRequest
+public class CreateInstructionRequest : IValidatableObject
 {
     public InstructionType InstructionType { get; set; } = InstructionType.DeliveryLocation;
 
-    [Required(ErrorMessage = "Drop-off place is required.")]
     [StringLength(100, ErrorMessage = "Drop-off place cannot exceed 100 characters.")]
-    public string DropOffPlace { get; set; } = string.Empty;
+    public string? DropOffPlace { get; set; }
 
     [StringLength(50, ErrorMessage = "Gate or access code cannot exceed 50 characters.")]
     public string? GateOrAccessCode { get; set; }
@@ -26,4 +25,14 @@ public class CreateInstructionRequest
     [Url(ErrorMessage = "Photo URL must be a valid URL.")]
     [StringLength(2048, ErrorMessage = "Photo URL cannot exceed 2048 characters.")]
     public string? PhotoUrl { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (string.IsNullOrWhiteSpace(DropOffPlace) && string.IsNullOrWhiteSpace(InstructionText))
+        {
+            yield return new ValidationResult(
+                "Either DropOffPlace or InstructionText must be provided.",
+                new[] { nameof(DropOffPlace), nameof(InstructionText) });
+        }
+    }
 }
