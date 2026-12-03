@@ -28,6 +28,9 @@ export interface Shipment {
 }
 
 export interface ShipmentDetail extends Shipment {
+  requireRecipientSignature: boolean
+  requireRecipientIdVerification: boolean
+  allowAlternateRecipient: boolean
   customerId: string
   recipientPhone: string
   addressLine1: string
@@ -161,6 +164,15 @@ export interface Evidence {
 }
 
 export interface DeliveryAttempt {
+  failureSubReason: string | null
+  verificationResult: string
+  documentCategory: string | null
+  verificationRecordedAt: string | null
+  handover: string
+  alternateRecipientName: string | null
+  alternateRecipientRelationship: string | null
+  contactAttemptMethod: string | null
+  contactAttemptOutcome: string | null
   attemptId: string
   shipmentId: string
   driverId: string

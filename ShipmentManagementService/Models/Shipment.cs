@@ -4,6 +4,9 @@ namespace ShipmentManagementService.Models;
 
 public class Shipment
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string TrackingNumber { get; set; } = string.Empty;
@@ -35,6 +38,8 @@ public class Shipment
     public double? Longitude { get; set; }
 
     public ShipmentStatus Status { get; set; } = ShipmentStatus.Created;
+    public long DeliveryLifecycleRevision { get; set; }
+    public string? DispatchStage { get; set; }
 
     public DateTime ExpectedDeliveryDate { get; set; }
 

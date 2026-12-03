@@ -21,7 +21,7 @@ public class AssignmentRepository : IAssignmentRepository
 
         return _db.DriverAssignments
             .AsNoTracking()
-            .Where(a => a.DriverId == driverId && a.ScheduledDate >= dayStart && a.ScheduledDate < dayEnd)
+            .Where(a => a.DriverId == driverId && a.Status == AssignmentStatus.Active && a.ScheduledDate >= dayStart && a.ScheduledDate < dayEnd)
             .OrderBy(a => a.CreatedAt)
             .ToListAsync(ct);
     }
@@ -30,7 +30,7 @@ public class AssignmentRepository : IAssignmentRepository
     {
         return _db.DriverAssignments
             .AsNoTracking()
-            .Where(a => a.DriverId == driverId)
+            .Where(a => a.DriverId == driverId && a.Status == AssignmentStatus.Active)
             .OrderBy(a => a.CreatedAt)
             .ToListAsync(ct);
     }
@@ -38,13 +38,13 @@ public class AssignmentRepository : IAssignmentRepository
     public Task<DriverAssignment?> GetByShipmentAndDriverAsync(Guid shipmentId, Guid driverId, CancellationToken ct = default)
     {
         return _db.DriverAssignments
-            .FirstOrDefaultAsync(a => a.ShipmentId == shipmentId && a.DriverId == driverId, ct);
+            .FirstOrDefaultAsync(a => a.ShipmentId == shipmentId && a.DriverId == driverId && a.Status == AssignmentStatus.Active, ct);
     }
 
     public Task<DriverAssignment?> GetByShipmentAsync(Guid shipmentId, CancellationToken ct = default)
     {
         return _db.DriverAssignments
-            .FirstOrDefaultAsync(a => a.ShipmentId == shipmentId, ct);
+            .FirstOrDefaultAsync(a => a.ShipmentId == shipmentId && a.Status == AssignmentStatus.Active, ct);
     }
 
     public Task<DriverAssignment?> GetByShipmentAndCustomerAsync(

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDownToLine,
   Clock3,
@@ -172,6 +172,7 @@ export function ShipmentWorkspaceSheet({
   const [attemptEvidence, setAttemptEvidence] = useState<Record<string, Evidence[]>>({})
   const [attemptErrors, setAttemptErrors] = useState<Record<string, string>>({})
   const [attemptLoading, setAttemptLoading] = useState<Record<string, boolean>>({})
+  const assignmentRequest = useRef<{ fingerprint: string; key: string } | null>(null)
   const [assignmentResult, setAssignmentResult] = useState<DriverAssignment | null>(null)
 
   useEffect(() => {
@@ -410,10 +411,7 @@ export function ShipmentWorkspaceSheet({
     if (!detail) return
     const form = new FormData(event.currentTarget)
     const scheduledDate = formText(form, 'scheduledDate')
-    const result = await save<DriverAssignment>(
-      '/api/driver/assignments',
-      'POST',
-      {
+    const body = {
         shipmentId: detail.id,
         driverId: formText(form, 'driverId'),
         customerId: detail.customerId,
@@ -436,10 +434,14 @@ export function ShipmentWorkspaceSheet({
           instructionText: instruction.text ?? instruction.dropOffPlace,
           status: instruction.status,
         })),
-      },
-      'Driver assignment saved.',
-    )
-    if (result) setAssignmentResult(result)
+      }
+    const fingerprint = JSON.stringify(body)
+    if (assignmentRequest.current?.fingerprint !== fingerprint) {
+      assignmentRequest.current = { fingerprint, key: crypto.randomUUID() }
+    }
+    const result = await save<DriverAssignment>('/api/driver/assignments', 'POST',
+      { ...body, idempotencyKey: assignmentRequest.current.key }, 'New driver assignment created.')
+    if (result) { setAssignmentResult(result); assignmentRequest.current = null }
   }
 
   const prefix = `shipment-${shipmentId}`
@@ -489,6 +491,9 @@ export function ShipmentWorkspaceSheet({
                       <div><span>Tracking number</span><strong>{detail.trackingNumber}</strong></div>
                       <div><span>Recipient</span><strong>{detail.recipientName}</strong></div>
                       <div><span>Recipient phone</span><strong>{detail.recipientPhone}</strong></div>
+                      <div><span>Customer-selected signature</span><strong>{detail.requireRecipientSignature ? 'Required' : 'Not required'}</strong></div>
+                      <div><span>Customer-selected ID verification</span><strong>{detail.requireRecipientIdVerification ? 'Required' : 'Not required'}</strong></div>
+                      <div><span>Alternate recipient</span><strong>{detail.allowAlternateRecipient && !detail.requireRecipientIdVerification ? 'Permitted' : 'Not permitted'}</strong></div>
                       <div className="shipment-record-address">
                         <MapPin aria-hidden="true" />
                         <strong>
@@ -672,6 +677,10 @@ export function ShipmentWorkspaceSheet({
                             <div><dt>Attempt ID</dt><dd>{attempt.attemptId}</dd></div>
                             <div><dt>Driver ID</dt><dd>{detailed.driverId}</dd></div>
                             {detailed.failureReason && <div><dt>Failure reason</dt><dd>{humanize(detailed.failureReason)}</dd></div>}
+                            {detailed.failureSubReason && <div><dt>Situation</dt><dd>{humanize(detailed.failureSubReason)}</dd></div>}
+                            {detailed.verificationResult && detailed.verificationResult !== 'NotPerformed' && <div><dt>Recipient verification</dt><dd>{humanize(detailed.verificationResult)}{detailed.documentCategory ? ' · ' + humanize(detailed.documentCategory) : ''}{detailed.verificationRecordedAt ? ' · ' + formatDate(detailed.verificationRecordedAt) : ''}</dd></div>}
+                            {detailed.alternateRecipientName && <div><dt>Authorized alternate recipient</dt><dd>{detailed.alternateRecipientName} · {detailed.alternateRecipientRelationship}</dd></div>}
+                            {detailed.contactAttemptMethod && <div><dt>Contact attempt</dt><dd>{humanize(detailed.contactAttemptMethod)} · {humanize(detailed.contactAttemptOutcome ?? '')}</dd></div>}
                             {detailed.attemptNote && <div><dt>Note</dt><dd>{detailed.attemptNote}</dd></div>}
                           </dl>
                           {attemptErrors[attempt.attemptId] && (

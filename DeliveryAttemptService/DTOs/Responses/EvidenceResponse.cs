@@ -4,6 +4,9 @@ namespace DeliveryAttemptService.DTOs.Responses;
 
 public class EvidenceResponse
 {
+    public DateTime? CapturedAt { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public Guid EvidenceId { get; set; }
 
     public Guid AttemptId { get; set; }

@@ -3,6 +3,9 @@ using DeliveryAttemptService.DTOs.Responses;
 using DeliveryAttemptService.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using DeliveryAttemptService.Data;
+using DeliveryAttemptService.Services.Mapping;
 
 namespace DeliveryAttemptService.Controllers;
 
@@ -36,7 +39,17 @@ public class AssignmentsController : ControllerBase
         [FromBody] CreateDriverAssignmentRequest request,
         CancellationToken ct)
     {
-        var result = await _assignmentService.UpsertAssignmentAsync(request, ct);
-        return Ok(result);
+        var result = await _assignmentService.UpsertAssignmentAsync(request, User.GetRequiredUserId(), ct);
+        return StatusCode(201, result);
+    }
+
+    [HttpGet("history")]
+    [Authorize(Roles = "Driver")]
+    public async Task<ActionResult<List<DriverAssignmentResponse>>> GetMyHistory([FromServices] DeliveryAttemptDbContext db, CancellationToken ct)
+    {
+        var driverId = User.GetRequiredUserId();
+        var items = await db.DriverAssignments.AsNoTracking().Where(a => a.DriverId == driverId && a.Status == Models.AssignmentStatus.Closed)
+            .OrderByDescending(a => a.ClosedAt).ToListAsync(ct);
+        return Ok(items.Select(AttemptMapper.ToResponse).ToList());
     }
 }

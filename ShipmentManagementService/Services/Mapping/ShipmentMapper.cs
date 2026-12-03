@@ -8,6 +8,9 @@ internal static class ShipmentMapper
     public static ShipmentResponse ToResponse(Shipment s, bool includeInstructions = false) => new()
     {
         Id = s.Id,
+        RequireRecipientSignature = s.RequireRecipientSignature,
+        RequireRecipientIdVerification = s.RequireRecipientIdVerification,
+        AllowAlternateRecipient = s.AllowAlternateRecipient,
         TrackingNumber = s.TrackingNumber,
         CustomerId = s.CustomerId,
         RecipientName = s.RecipientName,

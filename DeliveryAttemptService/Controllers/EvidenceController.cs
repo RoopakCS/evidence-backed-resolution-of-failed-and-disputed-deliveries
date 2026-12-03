@@ -1,6 +1,7 @@
 using DeliveryAttemptService.DTOs.Requests;
 using DeliveryAttemptService.DTOs.Responses;
 using DeliveryAttemptService.Services.Interfaces;
+using DeliveryAttemptService.Services.Implementations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,9 +14,11 @@ public class EvidenceController : ControllerBase
 {
     private readonly IEvidenceService _evidenceService;
 
-    public EvidenceController(IEvidenceService evidenceService)
+    private readonly TemporaryEvidenceService _temporary;
+    public EvidenceController(IEvidenceService evidenceService, TemporaryEvidenceService temporary)
     {
         _evidenceService = evidenceService;
+        _temporary = temporary;
     }
 
     [HttpPost("upload-url")]
@@ -25,7 +28,7 @@ public class EvidenceController : ControllerBase
         CancellationToken ct)
     {
         var driverId = User.GetRequiredUserId();
-        var response = await _evidenceService.CreateUploadUrlAsync(driverId, request, ct);
+        var response = await _temporary.Write(driverId, request.AttemptId, () => _evidenceService.CreateUploadUrlAsync(driverId, request, ct), ct);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -36,8 +39,16 @@ public class EvidenceController : ControllerBase
         CancellationToken ct)
     {
         var driverId = User.GetRequiredUserId();
-        var response = await _evidenceService.ConfirmUploadAsync(driverId, request, ct);
+        var response = await _temporary.WriteEvidence(driverId, request.EvidenceId, () => _evidenceService.ConfirmUploadAsync(driverId, request, ct), ct);
         return Ok(response);
+    }
+
+    [HttpDelete("{evidenceId:guid}")]
+    [Authorize(Roles = "Driver")]
+    public async Task<IActionResult> Delete(Guid evidenceId, CancellationToken ct)
+    {
+        await _temporary.Delete(User.GetRequiredUserId(), evidenceId, ct);
+        return NoContent();
     }
 
     [HttpGet("attempt/{attemptId:guid}")]

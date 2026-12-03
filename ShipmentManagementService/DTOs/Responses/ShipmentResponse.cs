@@ -4,6 +4,9 @@ namespace ShipmentManagementService.DTOs.Responses;
 
 public class ShipmentResponse
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     public Guid Id { get; set; }
 
     public string TrackingNumber { get; set; } = string.Empty;

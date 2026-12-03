@@ -79,6 +79,7 @@ var unconfirmed = await service.GetEvidenceByAttemptAsync(repo.Attempt.Id, Guid.
 Check(unconfirmed.Single().DownloadUrl is null, "unconfirmed evidence never receives a URL");
 item.ObjectKey = $"cloudinary:v1:image:png:{publicId}";
 item.MediaType = "image/png";
+repo.Attempt.SubmissionStatus = AttemptSubmissionStatus.Draft;
 var confirmation = await service.ConfirmUploadAsync(repo.Attempt.DriverId, new ConfirmEvidenceUploadRequest
 {
     EvidenceId = item.Id, ContentHash = item.ContentHash, UploadConfirmation = true
@@ -104,7 +105,32 @@ Check(fields["signature"] == uploadSignature, "upload signature matches independ
 Check(fields.Keys.Order(StringComparer.Ordinal).SequenceEqual(new[] { "allowed_formats", "api_key", "overwrite", "public_id", "signature", "timestamp", "type" }), "no returned upload parameters omitted from signing");
 var withoutOptions = $"public_id={upload.ObjectKey}&timestamp={fields["timestamp"]}&type=authenticatedtest-secret";
 Check(fields["signature"] != Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(withoutOptions))), "regression: unsigned optional fields change the signature");
-Console.WriteLine($"Passed {checks} evidence download regression checks.");
+repo.Attempt.SubmissionStatus = AttemptSubmissionStatus.Submitted;
+var currentDriver = Guid.NewGuid();
+var assignedShipment = repo.Attempt.ShipmentId;
+var ownAttempt = new DeliveryAttempt { DriverId = currentDriver, ShipmentId = assignedShipment };
+repo.History.AddRange([repo.Attempt, ownAttempt]);
+repo.Decisions.AddRange([
+    new InstructionDecision { ShipmentId = assignedShipment, DriverId = repo.Attempt.DriverId, Reason = "Previous driver's private note" },
+    new InstructionDecision { ShipmentId = assignedShipment, DriverId = currentDriver }
+]);
+var assignments = new Assignments(assignedShipment, currentDriver);
+var attempts = new AttemptService(repo, assignments, null!, ownership, null!);
+var decisions = new InstructionDecisionService(repo, assignments, null!, ownership);
+Check((await attempts.GetAttemptsByShipmentAsync(assignedShipment, currentDriver, "Driver")).Single().AttemptId == ownAttempt.Id, "reassigned driver receives only their own attempts");
+Check((await decisions.GetDecisionsByShipmentAsync(assignedShipment, currentDriver, "Driver")).Single().DriverId == currentDriver, "reassigned driver receives only their own instruction decisions");
+Check((await attempts.GetAttemptsByShipmentAsync(assignedShipment, currentDriver, "Administrator")).Count == 2, "administrator retains all drivers' attempts");
+Check((await decisions.GetDecisionsByShipmentAsync(assignedShipment, currentDriver, "Administrator")).Count == 2, "administrator retains all decisions");
+foreach (var role in new[] { "Customer", "SupportAgent" })
+    Check((await attempts.GetAttemptsByShipmentAsync(assignedShipment, currentDriver, role)).Count == 2, "existing permitted history preserved: " + role);
+try { await attempts.GetAttemptByIdAsync(repo.Attempt.Id, currentDriver, "Driver"); throw new Exception("FAILED: other driver's attempt readable by ID"); }
+catch (ServiceException ex) { Check(ex.StatusCode == 403, "direct attempt access denies another driver"); }
+try { await service.GetEvidenceByAttemptAsync(repo.Attempt.Id, currentDriver, "Driver"); throw new Exception("FAILED: other driver's evidence readable"); }
+catch (ServiceException ex) { Check(ex.StatusCode == 403, "direct evidence access denies another driver"); }
+try { await attempts.GetAttemptsByShipmentAsync(assignedShipment, Guid.NewGuid(), "Driver"); throw new Exception("FAILED: unassigned history readable"); }
+catch (ServiceException ex) { Check(ex.StatusCode == 403, "unassigned driver denied history"); }
+Check(repo.History.Count == 2 && repo.Decisions.Count == 2, "privacy reads preserve all historical records");
+Console.WriteLine($"Passed {checks} evidence and driver privacy regression checks.");
 
 sealed class Handler(byte[] bytes) : HttpMessageHandler
 {
@@ -126,6 +152,8 @@ sealed class Ownership : IShipmentOwnershipVerifier
 }
 sealed class Repository : IDeliveryAttemptRepository
 {
+    public List<DeliveryAttempt> History { get; } = [];
+    public List<InstructionDecision> Decisions { get; } = [];
     public DeliveryAttempt Attempt { get; } = new() { DriverId = Guid.NewGuid(), ShipmentId = Guid.NewGuid() };
     public List<Evidence> Items { get; } = [];
     public int Saves { get; private set; }
@@ -134,9 +162,20 @@ sealed class Repository : IDeliveryAttemptRepository
     public Task<List<Evidence>> GetEvidenceByAttemptIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Items.Where(e => e.AttemptId == id).ToList());
     public Task AddEvidenceAsync(Evidence evidence, CancellationToken ct = default) { Items.Add(evidence); return Task.CompletedTask; }
     public Task SaveChangesAsync(CancellationToken ct = default) { Saves++; return Task.CompletedTask; }
-    public Task<List<DeliveryAttempt>> GetAttemptsByShipmentAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<List<DeliveryAttempt>> GetAttemptsByShipmentAsync(Guid id, CancellationToken ct = default) => Task.FromResult(History.Where(a => a.ShipmentId == id).ToList());
     public Task AddAttemptAsync(DeliveryAttempt attempt, CancellationToken ct = default) => throw new NotSupportedException();
     public Task AddInstructionDecisionAsync(InstructionDecision decision, CancellationToken ct = default) => throw new NotSupportedException();
-    public Task<List<InstructionDecision>> GetDecisionsByShipmentAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<List<InstructionDecision>> GetDecisionsByShipmentAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Decisions.Where(d => d.ShipmentId == id).ToList());
     public Task AddOutboxMessageAsync(OutboxMessage message, CancellationToken ct = default) => throw new NotSupportedException();
+}
+
+sealed class Assignments(Guid shipmentId, Guid driverId) : IAssignmentRepository
+{
+    public Task<DriverAssignment?> GetByShipmentAndDriverAsync(Guid shipment, Guid driver, CancellationToken ct = default) => Task.FromResult<DriverAssignment?>(shipment == shipmentId && driver == driverId ? new DriverAssignment { ShipmentId = shipmentId, DriverId = driverId } : null);
+    public Task<List<DriverAssignment>> GetByDriverAndDateAsync(Guid driver, DateTime date, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<List<DriverAssignment>> GetByDriverAsync(Guid driver, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<DriverAssignment?> GetByShipmentAsync(Guid shipment, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<DriverAssignment?> GetByShipmentAndCustomerAsync(Guid shipment, Guid customer, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task AddAsync(DriverAssignment assignment, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task SaveChangesAsync(CancellationToken ct = default) => throw new NotSupportedException();
 }

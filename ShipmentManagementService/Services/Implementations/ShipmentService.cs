@@ -41,6 +41,9 @@ public class ShipmentService : IShipmentService
         CancellationToken ct = default)
     {
         const string endpoint = "POST:/api/shipments";
+        if (!string.Equals(actorRole, "Customer", StringComparison.OrdinalIgnoreCase) &&
+            (request.RequireRecipientSignature || request.RequireRecipientIdVerification || request.AllowAlternateRecipient))
+            throw new ServiceException(403, "Only the authenticated customer can select recipient requirements at creation.");
         var cached = await _idempotency.GetCachedResponseAsync<CreateShipmentRequest, ShipmentResponse>(
             idempotencyKey, actorUserId, endpoint, request, ct);
         if (cached is not null)
@@ -74,6 +77,9 @@ public class ShipmentService : IShipmentService
         {
             TrackingNumber = trackingNumber,
             CustomerId = customerId,
+            RequireRecipientSignature = request.RequireRecipientSignature,
+            RequireRecipientIdVerification = request.RequireRecipientIdVerification,
+            AllowAlternateRecipient = request.AllowAlternateRecipient,
             RecipientName = request.RecipientName.Trim(),
             RecipientPhone = request.RecipientPhone.Trim(),
             AddressLine1 = request.AddressLine1.Trim(),

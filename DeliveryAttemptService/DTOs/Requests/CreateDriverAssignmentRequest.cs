@@ -5,6 +5,8 @@ namespace DeliveryAttemptService.DTOs.Requests;
 
 public class CreateDriverAssignmentRequest : IValidatableObject
 {
+    [Required, StringLength(100)]
+    public string IdempotencyKey { get; set; } = string.Empty;
     [Required]
     public Guid ShipmentId { get; set; }
 

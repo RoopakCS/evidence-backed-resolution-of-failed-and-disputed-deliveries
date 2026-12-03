@@ -7,6 +7,10 @@ public class CreateEvidenceUploadUrlRequest
 {
     [Required(ErrorMessage = "AttemptId is required.")]
     public Guid AttemptId { get; set; }
+    public Guid? CaptureId { get; set; }
+    public DateTime? CapturedAt { get; set; }
+    [Range(-90d, 90d)] public double? Latitude { get; set; }
+    [Range(-180d, 180d)] public double? Longitude { get; set; }
 
     [Required(ErrorMessage = "FileName is required.")]
     [StringLength(255, ErrorMessage = "FileName cannot exceed 255 characters.")]

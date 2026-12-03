@@ -18,6 +18,15 @@ internal static class AttemptMapper
 
         return new DriverAssignmentResponse
         {
+            AssignmentId = assignment.Id,
+            RequireRecipientSignature = assignment.RequireRecipientSignature,
+            RequireRecipientIdVerification = assignment.RequireRecipientIdVerification,
+            AllowAlternateRecipient = assignment.AllowAlternateRecipient,
+            AssignmentStatus = assignment.Status.ToString(),
+            ClosureReason = assignment.ClosureReason?.ToString(),
+            ClosedAt = assignment.ClosedAt,
+            CreatedAt = assignment.CreatedAt,
+            ScheduledDate = assignment.ScheduledDate,
             ShipmentId = assignment.ShipmentId,
             TrackingNumber = assignment.TrackingNumber,
             RecipientName = assignment.RecipientName,
@@ -55,6 +64,17 @@ internal static class AttemptMapper
     {
         return new AttemptResponse
         {
+            AssignmentId = attempt.AssignmentId,
+            SubmissionStatus = attempt.SubmissionStatus.ToString(),
+            FailureSubReason = attempt.FailureSubReason,
+            VerificationResult = attempt.VerificationResult.ToString(),
+            DocumentCategory = attempt.DocumentCategory,
+            VerificationRecordedAt = attempt.VerificationRecordedAt,
+            Handover = attempt.Handover.ToString(),
+            AlternateRecipientName = attempt.AlternateRecipientName,
+            AlternateRecipientRelationship = attempt.AlternateRecipientRelationship,
+            ContactAttemptMethod = attempt.ContactAttemptMethod,
+            ContactAttemptOutcome = attempt.ContactAttemptOutcome,
             AttemptId = attempt.Id,
             ShipmentId = attempt.ShipmentId,
             DriverId = attempt.DriverId,
@@ -77,6 +97,9 @@ internal static class AttemptMapper
         return new EvidenceResponse
         {
             EvidenceId = evidence.Id,
+            CapturedAt = evidence.CapturedAt,
+            Latitude = evidence.Latitude,
+            Longitude = evidence.Longitude,
             AttemptId = evidence.AttemptId,
             EvidenceType = evidence.EvidenceType,
             MediaType = evidence.MediaType,

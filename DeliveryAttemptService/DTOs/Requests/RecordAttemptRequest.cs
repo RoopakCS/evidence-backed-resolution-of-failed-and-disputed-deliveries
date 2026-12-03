@@ -1,10 +1,23 @@
 using System.ComponentModel.DataAnnotations;
 using DeliveryAttemptService.Models.Enums;
+using DeliveryAttemptService.Models;
 
 namespace DeliveryAttemptService.DTOs.Requests;
 
 public class RecordAttemptRequest : IValidatableObject
 {
+    public Guid AssignmentId { get; set; }
+    public Guid? PreparedAttemptId { get; set; }
+    public int? DraftVersion { get; set; }
+    [StringLength(60)] public string? FailureSubReason { get; set; }
+    public RecipientHandover Handover { get; set; }
+    [StringLength(150)] public string? AlternateRecipientName { get; set; }
+    [StringLength(100)] public string? AlternateRecipientRelationship { get; set; }
+    public RecipientVerification VerificationResult { get; set; }
+    [StringLength(40)] public string? DocumentCategory { get; set; }
+    [StringLength(40)] public string? ContactAttemptMethod { get; set; }
+    [StringLength(40)] public string? ContactAttemptOutcome { get; set; }
+    [Range(0, 1000)] public int SignatureStrokeCount { get; set; }
     [Required(ErrorMessage = "ShipmentId is required.")]
     public Guid ShipmentId { get; set; }
 
@@ -31,6 +44,8 @@ public class RecordAttemptRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (AssignmentId == Guid.Empty)
+            yield return new ValidationResult("AssignmentId must be provided.", new[] { nameof(AssignmentId) });
         if (ShipmentId == Guid.Empty)
             yield return new ValidationResult("ShipmentId must not be empty.", new[] { nameof(ShipmentId) });
         if (CapturedAt == default)

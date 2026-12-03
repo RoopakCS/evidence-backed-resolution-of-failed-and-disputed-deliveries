@@ -11,5 +11,5 @@ public interface IAssignmentService
         bool includeAllDates = false,
         CancellationToken ct = default);
 
-    Task<DriverAssignmentResponse> UpsertAssignmentAsync(CreateDriverAssignmentRequest request, CancellationToken ct = default);
+    Task<DriverAssignmentResponse> UpsertAssignmentAsync(CreateDriverAssignmentRequest request, Guid actorId, CancellationToken ct = default);
 }

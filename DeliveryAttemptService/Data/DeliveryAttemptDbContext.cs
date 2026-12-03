@@ -11,6 +11,8 @@ public class DeliveryAttemptDbContext : DbContext
     }
 
     public DbSet<DriverAssignment> DriverAssignments => Set<DriverAssignment>();
+    public DbSet<ShipmentDispatch> ShipmentDispatches => Set<ShipmentDispatch>();
+    public DbSet<DispatchTransition> DispatchTransitions => Set<DispatchTransition>();
     public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
     public DbSet<Evidence> EvidenceItems => Set<Evidence>();
     public DbSet<InstructionDecision> InstructionDecisions => Set<InstructionDecision>();
@@ -24,7 +26,12 @@ public class DeliveryAttemptDbContext : DbContext
         modelBuilder.Entity<DriverAssignment>(entity =>
         {
             entity.HasKey(a => a.Id);
-            entity.HasIndex(a => a.ShipmentId).IsUnique();
+            entity.HasIndex(a => a.ShipmentId);
+            entity.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(a => a.ClosureReason).HasConversion<string>().HasMaxLength(30);
+            entity.Property(a => a.Version).IsConcurrencyToken();
+            entity.Property(a => a.ActiveShipmentId).HasComputedColumnSql("CASE WHEN `Status` = 'Active' THEN `ShipmentId` ELSE NULL END", stored: true);
+            entity.HasIndex(a => a.ActiveShipmentId).IsUnique();
             entity.HasIndex(a => new { a.DriverId, a.ScheduledDate });
             entity.HasIndex(a => a.CustomerId);
 
@@ -44,6 +51,19 @@ public class DeliveryAttemptDbContext : DbContext
         modelBuilder.Entity<DeliveryAttempt>(entity =>
         {
             entity.HasKey(a => a.Id);
+            entity.HasOne<DriverAssignment>().WithMany().HasForeignKey(a => a.AssignmentId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(a => a.SubmissionStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(a => a.Handover).HasConversion<string>().HasMaxLength(30);
+            entity.Property(a => a.VerificationResult).HasConversion<string>().HasMaxLength(30);
+            entity.Property(a => a.DraftRequestJson).HasColumnType("json");
+            entity.Property(a => a.Version).IsConcurrencyToken();
+            entity.Property(a => a.FailureSubReason).HasMaxLength(60);
+            entity.Property(a => a.AlternateRecipientName).HasMaxLength(150);
+            entity.Property(a => a.AlternateRecipientRelationship).HasMaxLength(100);
+            entity.Property(a => a.DocumentCategory).HasMaxLength(40);
+            entity.Property(a => a.ContactAttemptMethod).HasMaxLength(40);
+            entity.Property(a => a.ContactAttemptOutcome).HasMaxLength(40);
+            entity.HasIndex(a => a.AssignmentId).IsUnique();
             entity.HasIndex(a => new { a.IdempotencyKey, a.DriverId }).IsUnique();
             entity.HasIndex(a => new { a.ShipmentId, a.CapturedAt });
             entity.HasIndex(a => new { a.DriverId, a.CapturedAt });
@@ -54,10 +74,25 @@ public class DeliveryAttemptDbContext : DbContext
             entity.Property(a => a.IdempotencyKey).HasMaxLength(100).IsRequired();
         });
 
+        modelBuilder.Entity<ShipmentDispatch>(entity =>
+        {
+            entity.HasKey(s => s.ShipmentId);
+            entity.Property(s => s.Stage).HasConversion<string>().HasMaxLength(30);
+            entity.Property(s => s.Revision).IsConcurrencyToken();
+            entity.HasIndex(s => s.Stage);
+        });
+        modelBuilder.Entity<DispatchTransition>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Stage).HasConversion<string>().HasMaxLength(30);
+            entity.HasIndex(t => new { t.ShipmentId, t.Revision }).IsUnique();
+        });
+
         modelBuilder.Entity<Evidence>(entity =>
         {
             entity.ToTable("Evidence");
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.AttemptId, e.CaptureId }).IsUnique();
             entity.HasIndex(e => e.AttemptId);
             entity.HasIndex(e => e.ObjectKey).IsUnique();
 

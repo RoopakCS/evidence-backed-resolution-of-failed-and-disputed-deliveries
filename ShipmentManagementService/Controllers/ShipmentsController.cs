@@ -103,15 +103,13 @@ public class ShipmentsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/attempt-outcome")]
-    [Authorize(Roles = "Driver,SupportAgent,Administrator")]
+    [Authorize(Roles = "Administrator")]
     public async Task<ActionResult<ShipmentStatusHistoryResponse>> RecordAttemptOutcome(
         Guid id,
         [FromBody] RecordAttemptOutcomeRequest request,
         CancellationToken ct)
     {
-        var userId = User.GetRequiredUserId();
-        var role = User.GetRequiredRole();
-        var result = await _shipments.RecordAttemptOutcomeAsync(id, request, userId, role, ct);
-        return Ok(result);
+        await Task.CompletedTask;
+        return StatusCode(410, new { error = "Record outcomes through DeliveryAttemptService. Shipment updates now use its authenticated lifecycle outbox." });
     }
 }

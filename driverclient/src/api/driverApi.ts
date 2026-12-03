@@ -34,6 +34,13 @@ export interface DriverInstruction {
 }
 
 export interface DriverAssignment {
+  requireRecipientSignature: boolean
+  requireRecipientIdVerification: boolean
+  allowAlternateRecipient: boolean
+  assignmentId: string
+  assignmentStatus: 'Active' | 'Closed'
+  closureReason: string | null
+  closedAt: string | null
   shipmentId: string
   trackingNumber: string
   recipientName: string
@@ -73,6 +80,10 @@ export interface DeliveryEvidence {
 }
 
 export interface DeliveryAttempt {
+  assignmentId: string | null
+  driverId: string
+  latitude: number | null
+  longitude: number | null
   attemptId: string
   shipmentId: string
   result: AttemptResult
@@ -85,6 +96,19 @@ export interface DeliveryAttempt {
 }
 
 export interface RecordDeliveryAttemptRequest {
+  failureSubReason?: string
+  handover?: 'NamedRecipient' | 'AlternateRecipient' | 'SafePlace'
+  alternateRecipientName?: string
+  alternateRecipientRelationship?: string
+  verificationResult?: 'NotPerformed' | 'Verified' | 'Refused' | 'NoAcceptableId' | 'IdentityMismatch' | 'CouldNotComplete'
+  documentCategory?: string
+  contactAttemptMethod?: string
+  contactAttemptOutcome?: string
+  signatureStrokeCount?: number
+  assignmentId: string
+  attemptNote?: string
+  latitude?: number
+  longitude?: number
   shipmentId: string
   result: AttemptResult
   failureReason?: FailureReason
@@ -302,6 +326,7 @@ function tokenExpiresSoon(expiresAt: string): boolean {
 async function authenticatedDeliveryRequest(
   path: string,
   init: RequestInit = {},
+  baseUrl = deliveryBaseUrl,
 ): Promise<Response> {
   let session = loadDriverSession()
   if (!session) {
@@ -319,7 +344,7 @@ async function authenticatedDeliveryRequest(
     headers.set('Authorization', `Bearer ${accessToken}`)
 
     return fetchFromService(
-      `${deliveryBaseUrl}${path}`,
+      `${baseUrl}${path}`,
       { ...init, headers },
       'DeliveryAttemptService',
     )
@@ -337,9 +362,10 @@ async function authenticatedDeliveryRequest(
 
 export async function getDriverAssignments(
   signal?: AbortSignal,
+  includeAllDates = false,
 ): Promise<DriverAssignment[]> {
   const utcDate = new Date().toISOString().slice(0, 10)
-  const path = `/api/driver/assignments?date=${encodeURIComponent(`${utcDate}T00:00:00Z`)}`
+  const path = includeAllDates ? '/api/driver/assignments?includeAllDates=true' : `/api/driver/assignments?date=${encodeURIComponent(`${utcDate}T00:00:00Z`)}`
   const response = await authenticatedDeliveryRequest(path, { signal })
 
   if (!response.ok) {
@@ -407,16 +433,17 @@ export async function uploadAttemptEvidence(
   attemptId: string,
   file: File,
   evidenceType: EvidenceType,
+  capture?: { id: string; capturedAt: string; latitude?: number; longitude?: number },
 ): Promise<DeliveryEvidence> {
   if (!globalThis.crypto?.subtle) {
     throw new DriverApiError(
-      'This browser cannot securely verify evidence files. Use a supported browser and try again.',
+      'Evidence upload requires HTTPS or localhost. Your captures remain saved on this device; reconnect using HTTPS to continue.',
       0,
     )
   }
 
   const fileBytes = await file.arrayBuffer()
-  const digest = await crypto.subtle.digest('SHA-256', fileBytes)
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', fileBytes)
   const contentHash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('')
@@ -433,6 +460,10 @@ export async function uploadAttemptEvidence(
         mediaType,
         fileSize: file.size,
         evidenceType,
+        captureId: capture?.id,
+        capturedAt: capture?.capturedAt,
+        latitude: capture?.latitude,
+        longitude: capture?.longitude,
       }),
     },
   )
@@ -457,6 +488,18 @@ export async function uploadAttemptEvidence(
   }
 
   const formFields = upload.uploadFormFields ?? {}
+  // A repeated capture gets the same ticket. Recover a lost upload/confirmation response
+  // before sending another object to storage.
+  if (capture) {
+    try {
+      return await serviceJson<DeliveryEvidence>('/api/evidence/confirm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ evidenceId: upload.evidenceId, contentHash, uploadConfirmation: true }),
+      })
+    } catch (error) {
+      if (!(error instanceof DriverApiError) || error.statusCode !== 409) throw error
+    }
+  }
   const hasFormFields = Object.keys(formFields).length > 0
   let uploadBody: BodyInit = file
   const uploadHeaders = { ...(upload.requiredUploadHeaders ?? {}) }
@@ -530,3 +573,90 @@ export async function logoutDriver(): Promise<void> {
     throw await getResponseError(response)
   }
 }
+
+export interface InstructionDecisionRequest {
+  instructionId: string
+  shipmentId: string
+  deliveryAttemptId?: string
+  decision: 'Accepted' | 'Declined' | 'Followed' | 'NotFollowed'
+  reason?: string
+  decidedAt: string
+  idempotencyKey: string
+}
+
+export interface InstructionDecision extends InstructionDecisionRequest {
+  decisionId: string
+  driverId: string
+}
+
+async function serviceJson<T>(path: string, init: RequestInit = {}, baseUrl = deliveryBaseUrl): Promise<T> {
+  const response = await authenticatedDeliveryRequest(path, init, baseUrl)
+  if (!response.ok) throw await getResponseError(response)
+  return readJson<T>(response, 'Docket')
+}
+
+export const recordInstructionDecision = (request: InstructionDecisionRequest) =>
+  serviceJson<InstructionDecision>('/api/driver/instructions/decision', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+  })
+
+export const getInstructionDecisions = (shipmentId: string) =>
+  serviceJson<InstructionDecision[]>(`/api/driver/instructions/shipment/${encodeURIComponent(shipmentId)}/decisions`)
+
+export const getAttemptEvidence = (attemptId: string) =>
+  serviceJson<DeliveryEvidence[]>(`/api/evidence/attempt/${encodeURIComponent(attemptId)}`)
+
+export const getDriverAssignmentHistory = () => serviceJson<DriverAssignment[]>('/api/driver/assignments/history')
+
+export interface EvidencePolicy {
+  requirePhoto: boolean
+  recommendPhoto: boolean
+  requireGps: boolean
+  requireSignature: boolean
+  requireIdentityVerification: boolean
+  requireContactAttempt: boolean
+  allowAlternateRecipient: boolean
+  failureReasons: { code: FailureReason; label: string; subReasons: { code: string; label: string }[] }[]
+  documentCategories: string[]
+  contactMethods: string[]
+  contactOutcomes: string[]
+  errors: string[]
+  signatureRefusal: { failureReason: FailureReason; failureSubReason: string }
+  verificationFailures: { result: NonNullable<RecordDeliveryAttemptRequest['verificationResult']>; label: string; failureReason: FailureReason; failureSubReason: string }[]
+}
+export interface PreparedAttempt {
+  attemptId: string
+  version: number
+  submitted: boolean
+  ready: boolean
+  policy: EvidencePolicy
+  evidence: { id: string; captureId: string | null; evidenceType: EvidenceType; isConfirmed: boolean; deletionRequested: boolean }[]
+}
+export const getEvidencePolicy = (request: Pick<RecordDeliveryAttemptRequest, 'assignmentId' | 'result' | 'failureReason' | 'failureSubReason' | 'handover'>) =>
+  serviceJson<EvidencePolicy>('/api/attempts/evidence-policy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) })
+export const prepareDriverAttempt = (request: RecordDeliveryAttemptRequest) => serviceJson<PreparedAttempt>('/api/attempts/drafts', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+})
+export const updatePreparedAttempt = (id: string, request: RecordDeliveryAttemptRequest, draftVersion: number) => serviceJson<PreparedAttempt>(`/api/attempts/${encodeURIComponent(id)}/draft`, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, draftVersion }),
+})
+export const getPreparedAttempt = (id: string) => serviceJson<PreparedAttempt>(`/api/attempts/${encodeURIComponent(id)}/readiness`)
+export const finalizeDriverAttempt = (id: string) => serviceJson<DeliveryAttempt>(`/api/attempts/${encodeURIComponent(id)}/submit`, { method: 'POST' })
+export async function deleteTemporaryEvidence(id: string): Promise<void> {
+  const response = await authenticatedDeliveryRequest(`/api/evidence/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok && response.status !== 404) throw await getResponseError(response)
+}
+
+export interface DriverProfile {
+  licenseNumber: string
+  vehicleType: string
+  vehicleRegistrationNumber: string
+  verificationStatus: string
+  availabilityStatus: 'Available' | 'Unavailable'
+}
+
+export const getDriverProfile = () => serviceJson<DriverProfile>('/api/drivers/me', {}, identityBaseUrl)
+export const updateDriverAvailability = (availabilityStatus: DriverProfile['availabilityStatus']) =>
+  serviceJson<DriverProfile>('/api/drivers/me/availability', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ availabilityStatus }),
+  }, identityBaseUrl)

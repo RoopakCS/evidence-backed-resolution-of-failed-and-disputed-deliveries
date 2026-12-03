@@ -26,6 +26,14 @@ public class ExceptionHandlingMiddleware
         {
             await WriteErrorResponseAsync(context, ex.StatusCode, ex.Message);
         }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            await WriteErrorResponseAsync(context, 409, "The assignment or dispatch stage changed concurrently. Retry using the original idempotency key.");
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex) when (ex.InnerException is MySqlConnector.MySqlException { Number: 1062 })
+        {
+            await WriteErrorResponseAsync(context, 409, "This assignment or action already exists. Retry using the original idempotency key.");
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception while processing {Method} {Path}",

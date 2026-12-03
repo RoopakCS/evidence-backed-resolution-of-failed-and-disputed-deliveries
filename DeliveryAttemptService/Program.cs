@@ -57,12 +57,16 @@ builder.Services.AddScoped<IDeliveryAttemptRepository, DeliveryAttemptRepository
 // ── Services ─────────────────────────────────────────────────────────────────
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient<IShipmentOwnershipVerifier, ShipmentOwnershipVerifier>();
-builder.Services.AddHttpClient<IShipmentStatusSyncClient, ShipmentStatusSyncClient>();
+builder.Services.AddHttpClient<ShipmentAssignmentSource>();
+builder.Services.AddHostedService<DeliveryLifecyclePublisher>();
 builder.Services.AddHttpClient<IDriverVerificationClient, DriverVerificationClient>();
 builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IInstructionDecisionService, InstructionDecisionService>();
 builder.Services.AddScoped<IAttemptService, AttemptService>();
+builder.Services.AddScoped<AttemptPreparationService>();
+builder.Services.AddHttpClient<TemporaryEvidenceService>();
+builder.Services.AddHostedService<TemporaryEvidenceCleanup>();
 builder.Services.AddHttpClient<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IOfflineSyncService, OfflineSyncService>();
 

@@ -11,5 +11,8 @@ public enum ShipmentStatus
     Rescheduled,
     ReturnInitiated,
     Returned,
-    Cancelled
+    Cancelled,
+    AwaitingHubReturn,
+    ReturnedToHub,
+    AwaitingReassignment
 }

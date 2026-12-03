@@ -5,6 +5,9 @@ namespace ShipmentManagementService.DTOs.Requests;
 
 public class CreateShipmentRequest
 {
+    public bool RequireRecipientSignature { get; set; }
+    public bool RequireRecipientIdVerification { get; set; }
+    public bool AllowAlternateRecipient { get; set; }
     /// <summary>
     /// Identity ID of the customer. Normally derived from auth token, but can be provided in authorized creation workflows.
     /// </summary>

@@ -69,7 +69,18 @@ public class EvidenceService : IEvidenceService
                 "You can only upload evidence for your own delivery attempts.");
         }
 
-        var evidenceId = Guid.NewGuid();
+        if (attempt.SubmissionStatus != AttemptSubmissionStatus.Draft) throw new ServiceException(409, "Submitted evidence is immutable.");
+        if (request.Latitude.HasValue != request.Longitude.HasValue)
+            throw new ServiceException(400, "Capture coordinates must include both latitude and longitude.");
+        var previous = request.CaptureId.HasValue
+            ? (await _attempts.GetEvidenceByAttemptIdAsync(attempt.Id, ct)).SingleOrDefault(e => e.CaptureId == request.CaptureId)
+            : null;
+        if (previous is not null && (previous.MediaType != request.MediaType || previous.FileSize != request.FileSize || previous.EvidenceType != request.EvidenceType))
+            throw new ServiceException(409, "Capture identity already belongs to different evidence.");
+        if (request.EvidenceType == Models.Enums.EvidenceType.Signature && request.MediaType != "image/png")
+            throw new ServiceException(400, "Signatures must be captured as PNG images.");
+        var evidenceId = previous?.Id ?? Guid.NewGuid();
+        if (previous?.DeletionRequested == true) throw new ServiceException(409, "Finish removing this temporary capture before reusing it.");
         var mediaType = request.MediaType.Trim();
         if (!AllowedMediaTypes.Contains(mediaType))
         {
@@ -98,6 +109,7 @@ public class EvidenceService : IEvidenceService
             ? $"attempts/{attempt.Id}/{evidenceId}-{publicIdSegment}"
             : $"{folder}/attempts/{attempt.Id}/{evidenceId}-{publicIdSegment}";
 
+        objectKey = previous?.ObjectKey ?? objectKey;
         var now = DateTime.UtcNow;
         var expiration = now.AddMinutes(_storage.UploadUrlExpiryMinutes);
         var timestamp = new DateTimeOffset(now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
@@ -114,22 +126,25 @@ public class EvidenceService : IEvidenceService
             signedParams["allowed_formats"] = allowedFormat;
         var signature = SignCloudinaryParams(signedParams, _storage.ApiSecret);
 
-        var evidence = new Evidence
+        var evidence = previous ?? new Evidence
         {
             Id = evidenceId,
+            CaptureId = request.CaptureId,
             AttemptId = attempt.Id,
             ObjectKey = objectKey,
             ContentHash = string.Empty,
             MediaType = mediaType,
             FileSize = request.FileSize,
             UploadedAt = now,
-            CapturedAt = attempt.CapturedAt,
+            CapturedAt = request.CapturedAt ?? attempt.CapturedAt,
+            Latitude = request.Latitude ?? attempt.Latitude,
+            Longitude = request.Longitude ?? attempt.Longitude,
             EvidenceType = request.EvidenceType,
             CreatedByDriverId = driverId,
             IsConfirmed = false
         };
 
-        await _attempts.AddEvidenceAsync(evidence, ct);
+        if (previous is null) await _attempts.AddEvidenceAsync(evidence, ct);
         await _attempts.SaveChangesAsync(ct);
 
         var uploadUrl = $"https://api.cloudinary.com/v1_1/{Uri.EscapeDataString(_storage.CloudName)}/{resourceType}/upload";
@@ -169,6 +184,10 @@ public class EvidenceService : IEvidenceService
         }
 
         var normalizedHash = request.ContentHash.Trim().ToLowerInvariant();
+        var attempt = await _attempts.GetAttemptByIdAsync(evidence.AttemptId, includeEvidence: false, ct)
+            ?? throw new ServiceException(404, "Delivery attempt not found.");
+        if (attempt.SubmissionStatus != AttemptSubmissionStatus.Draft) throw new ServiceException(409, "Submitted evidence is immutable.");
+        if (evidence.DeletionRequested) throw new ServiceException(409, "This evidence is pending deletion.");
         if (normalizedHash.Length != 64 || normalizedHash.Any(c => !Uri.IsHexDigit(c)))
         {
             throw new ServiceException(
@@ -268,6 +287,8 @@ public class EvidenceService : IEvidenceService
             await _ownershipVerifier.EnsureCustomerOwnsShipmentAsync(attempt.ShipmentId, callerId, ct);
         }
 
+        if (attempt.SubmissionStatus == AttemptSubmissionStatus.Draft && attempt.DriverId != callerId && callerRole != "Administrator")
+            throw new ServiceException(403, "Unsubmitted evidence is private to the recording driver.");
         var items = await _attempts.GetEvidenceByAttemptIdAsync(attemptId, ct);
         var expiry = DateTime.UtcNow.AddMinutes(_storage.DownloadUrlExpiryMinutes);
 
@@ -359,7 +380,7 @@ public class EvidenceService : IEvidenceService
         return (resourceType, format, evidence.ObjectKey);
     }
 
-    private static string ResolveResourceType(string mediaType)
+    internal static string ResolveResourceType(string mediaType)
     {
         if (mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             return "image";
@@ -371,7 +392,7 @@ public class EvidenceService : IEvidenceService
         return "raw";
     }
 
-    private static string SignCloudinaryParams(
+    internal static string SignCloudinaryParams(
         SortedDictionary<string, string> parameters,
         string apiSecret)
     {

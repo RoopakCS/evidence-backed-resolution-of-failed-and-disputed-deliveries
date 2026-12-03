@@ -1,5 +1,7 @@
 # Delivery Attempt Service API
 
+The current assignment, hub-return, dispatch and reassignment workflow is documented in [LIFECYCLE.md](LIFECYCLE.md), including migration/deployment order and integration checks. Assignment creation is administrator-only, creates a new immutable identity, and requires `idempotencyKey`. Attempts require `assignmentId`; delivered and failed outcomes both close that assignment. Active work and closed history use separate endpoints.
+
 The Delivery Attempt Service exposes APIs for driver assignments, delivery attempts, evidence, instruction decisions, and offline synchronization. Its unauthenticated `GET /health` endpoint is a liveness check: it returns HTTP `200` with `Healthy` when the service process is responding and does not probe the database.
 
 ## Base URL
@@ -28,7 +30,11 @@ The token must contain the required role and user ID claims.
 | `GET` | `/api/attempts/{attemptId}` | `Driver`, `SupportAgent`, `Administrator`, `Customer` | Get one delivery attempt |
 | `GET` | `/api/attempts/shipment/{shipmentId}` | `Driver`, `SupportAgent`, `Administrator`, `Customer` | Get attempts for a shipment |
 | `GET` | `/api/driver/assignments` | `Driver` | Get the authenticated driver's assignments |
-| `POST` | `/api/driver/assignments` | `Administrator`, `SupportAgent` | Create or update an assignment |
+| `POST` | `/api/driver/assignments` | `Administrator` | Explicitly create a new assignment |
+| `GET` | `/api/driver/assignments/history` | `Driver` | Get the authenticated driver's closed assignments |
+| `GET` | `/api/dispatch/shipments?stage=AwaitingReturn` | `Administrator` | View the hub/dispatch queue |
+| `POST` | `/api/dispatch/shipments/{shipmentId}/confirm-return` | `Administrator` | Confirm physical hub receipt |
+| `POST` | `/api/dispatch/shipments/{shipmentId}/ready-for-reassignment` | `Administrator` | Release a received parcel to dispatch |
 | `POST` | `/api/evidence/upload-url` | `Driver` | Create a presigned evidence upload URL |
 | `POST` | `/api/evidence/confirm` | `Driver` | Confirm an evidence upload |
 | `GET` | `/api/evidence/attempt/{attemptId}` | `Driver`, `SupportAgent`, `Administrator`, `Customer` | Get evidence for an attempt |
@@ -50,6 +56,7 @@ POST /api/attempts
 
 ```json
 {
+  "assignmentId": "880e8400-e29b-41d4-a716-446655440003",
   "shipmentId": "550e8400-e29b-41d4-a716-446655440000",
   "result": "Delivered",
   "failureReason": null,
@@ -61,10 +68,11 @@ POST /api/attempts
 }
 ```
 
-For a failed attempt, `failureReason` is required:
+For a failed attempt, `failureReason` and `attemptNote` are required:
 
 ```json
 {
+  "assignmentId": "880e8400-e29b-41d4-a716-446655440003",
   "shipmentId": "550e8400-e29b-41d4-a716-446655440000",
   "result": "Failed",
   "failureReason": "RecipientUnavailable",
@@ -83,6 +91,7 @@ A new attempt returns `201 Created`. Repeating a request with the same idempoten
 ```json
 {
   "attemptId": "660e8400-e29b-41d4-a716-446655440001",
+  "assignmentId": "880e8400-e29b-41d4-a716-446655440003",
   "shipmentId": "550e8400-e29b-41d4-a716-446655440000",
   "driverId": "770e8400-e29b-41d4-a716-446655440002",
   "result": "Delivered",
@@ -168,13 +177,14 @@ The `date` query parameter is optional. No request body is accepted.
 POST /api/driver/assignments
 ```
 
-**Roles:** `Administrator`, `SupportAgent`
+**Role:** `Administrator`
 
 ### Request body
 
 ```json
 {
   "shipmentId": "550e8400-e29b-41d4-a716-446655440000",
+  "idempotencyKey": "new-assignment-request-001",
   "driverId": "770e8400-e29b-41d4-a716-446655440002",
   "customerId": "bb0e8400-e29b-41d4-a716-446655440006",
   "trackingNumber": "1Z999AA10123456784",
@@ -345,7 +355,7 @@ POST /api/driver/sync
 	  "actionType": "RecordAttempt",
 	  "idempotencyKey": "attempt-offline-2026-11-29-001",
 	  "capturedAt": "2026-11-29T08:00:00Z",
-	  "payloadJson": "{\"shipmentId\":\"550e8400-e29b-41d4-a716-446655440000\",\"result\":\"Delivered\",\"attemptNote\":\"Left with doorman\",\"capturedAt\":\"2026-11-29T08:00:00Z\",\"idempotencyKey\":\"attempt-offline-2026-11-29-001\"}"
+	  "payloadJson": "{\"assignmentId\":\"880e8400-e29b-41d4-a716-446655440003\",\"shipmentId\":\"550e8400-e29b-41d4-a716-446655440000\",\"result\":\"Delivered\",\"attemptNote\":\"Left with doorman\",\"capturedAt\":\"2026-11-29T08:00:00Z\",\"idempotencyKey\":\"attempt-offline-2026-11-29-001\"}"
 	},
 	{
 	  "actionId": "offline-002",
