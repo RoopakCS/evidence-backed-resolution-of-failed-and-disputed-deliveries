@@ -17,7 +17,7 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
     const inactive = { ...driver, id: '20000000-0000-0000-0000-000000000003', firstName: 'Inactive', isActive: false }
     const profile = user => ({ userId: user.id, verificationStatus: 'Verified', availabilityStatus: 'Available', vehicleType: 'Van', vehicleRegistrationNumber: 'TEST' })
     const posts = [], pages = []
-    let assignmentCreated = false, failAssignment = true, hubStage = 'AwaitingReturn'
+    let assignmentCreated = false, failAssignment = true, hubStage = 'AwaitingReturn', createdDriver, createdProfile
     await page.route('**/api/**', async route => {
       const request = route.request(), url = new URL(request.url())
       if (!url.pathname.startsWith('/api/')) { await route.continue(); return }
@@ -30,8 +30,19 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
         pages.push(url.searchParams.get('page'))
         response = url.searchParams.get('page') === '1' ? Array.from({ length: 100 }, (_, i) => ({ ...shipment, id: 'old-' + i, trackingNumber: 'OLD-' + i, status: 'Delivered' })) : [shipment, hubShipment, activeShipment]
       } else if (url.pathname.startsWith('/api/shipments/')) response = [shipment, hubShipment, activeShipment].find(s => url.pathname.endsWith(s.id))
-      else if (url.pathname === '/api/users') response = [driver, unavailable, inactive]
-      else if (url.pathname === '/api/drivers') response = [profile(driver), { ...profile(unavailable), availabilityStatus: 'Unavailable' }, profile(inactive)]
+      else if (url.pathname === '/api/users') response = [driver, unavailable, inactive, ...(createdDriver ? [createdDriver] : [])]
+      else if (url.pathname === '/api/drivers') response = [profile(driver), { ...profile(unavailable), availabilityStatus: 'Unavailable' }, profile(inactive), ...(createdProfile ? [createdProfile] : [])]
+      else if (url.pathname === '/api/drivers/accounts' && request.method() === 'POST') {
+        const body = request.postDataJSON()
+        assert.equal(body.role, 'Driver'); assert.equal(body.driverProfile.licenseNumber, 'NEW-LICENCE')
+        createdDriver = { ...driver, id: '20000000-0000-0000-0000-000000000004', firstName: body.firstName, lastName: body.lastName, email: body.email }
+        createdProfile = { ...profile(createdDriver), ...body.driverProfile, verificationStatus: 'Pending', availabilityStatus: 'Unavailable' }
+        await route.fulfill({ status: 201, json: createdDriver }); return
+      }
+      else if (createdDriver && url.pathname === '/api/drivers/' + createdDriver.id + '/verify') {
+        assert.equal(request.method(), 'PUT'); assert.equal(request.postDataJSON().verificationStatus, 'Verified')
+        createdProfile.verificationStatus = 'Verified'; response = createdProfile
+      }
       else if (url.pathname === '/api/drivers/' + driver.id) response = profile(driver)
       else if (url.pathname === '/api/dispatch/shipments') {
         const records = [
@@ -84,8 +95,28 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
     assert.equal(posts.find(p => p.path.endsWith('/confirm-return')).body.assignmentId, 'failed-id')
     await page.setViewportSize({ width: 390, height: 844 })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone layout stays within viewport')
+    await page.getByText(/Create driver \/ Manage drivers/).click()
+    const form = page.getByRole('form', { name: 'Create driver account' })
+    await form.getByLabel('First name').fill('New')
+    await form.getByLabel('Last name').fill('Driver')
+    await form.getByLabel('Driver email').fill('new@example.test')
+    await form.getByLabel('Phone number').fill('+15555550199')
+    await form.getByLabel('Initial password').fill('test-only-123')
+    await form.getByLabel('Licence number').fill('NEW-LICENCE')
+    await form.getByLabel('Vehicle type').fill('Van')
+    await form.getByLabel('Vehicle registration').fill('NEW-REG')
+    await form.getByRole('button', { name: 'Create driver account' }).click()
+    await page.getByText(/Driver account created for new@example.test/).waitFor()
+    assert.equal(await form.getByLabel('Initial password').inputValue(), '', 'password cleared after creation')
+    const accountRow = page.getByRole('row').filter({ hasText: 'new@example.test' })
+    await accountRow.getByRole('button', { name: 'Verify reviewed driver' }).waitFor()
+    assert.match(await accountRow.innerText(), /Pending/)
+    await accountRow.getByRole('button', { name: 'Verify reviewed driver' }).click()
+    await accountRow.getByText('Verified', { exact: true }).first().waitFor()
+    assert.equal(createdProfile.availabilityStatus, 'Unavailable', 'verification does not silently change driver availability')
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'creation form fits phone viewport')
     assert.deepEqual(errors, [])
     await page.screenshot({ path: require('node:path').join(require('node:os').tmpdir(), 'docket-simple-dispatch.png'), fullPage: true })
-    console.log('PASS sign-in, pagination, driver availability, active-assignment exclusion, HTTP idempotent retry, hub receipt/release, customer requirements and mobile layout')
+    console.log('PASS dispatch workflow, driver creation, password clearing, explicit verification, availability preservation and mobile layout')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

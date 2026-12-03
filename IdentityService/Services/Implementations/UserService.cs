@@ -6,6 +6,8 @@ using IdentityService.Models.Enums;
 using IdentityService.Repositories.Interfaces;
 using IdentityService.Services.Interfaces;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 
 namespace IdentityService.Services.Implementations;
 
@@ -13,13 +15,16 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IDriverProfileRepository _driverProfiles;
 
     public UserService(
         IUserRepository userRepository,
-        IRefreshTokenRepository refreshTokenRepository)
+        IRefreshTokenRepository refreshTokenRepository,
+        IDriverProfileRepository driverProfiles)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _driverProfiles = driverProfiles;
     }
 
     public async Task<UserResponse> GetProfileAsync(Guid userId)
@@ -74,6 +79,11 @@ public class UserService : IUserService
 
     public async Task<UserResponse> CreateUserAsync(CreateUserRequest request)
     {
+        if (request.DriverProfile is not null && request.Role != Role.Driver)
+            throw new ServiceException(400, "Driver profile details are only valid for Driver accounts.");
+        if (request.DriverProfile is not null &&
+            await _driverProfiles.ExistsByLicenseNumberAsync(request.DriverProfile.LicenseNumber.Trim()))
+            throw new ServiceException(409, "A driver profile with this license number already exists.");
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var normalizedPhone = request.PhoneNumber.Trim();
 
@@ -117,7 +127,22 @@ public class UserService : IUserService
             };
         }
 
-        await _userRepository.AddAsync(user);
+        if (request.DriverProfile is { } driver)
+        {
+            user.DriverProfile = new DriverProfile
+            {
+                UserId = user.Id, LicenseNumber = driver.LicenseNumber.Trim(),
+                VehicleType = driver.VehicleType.Trim(), VehicleRegistrationNumber = driver.VehicleRegistrationNumber.Trim(),
+                VerificationStatus = DriverVerificationStatus.Pending, AvailabilityStatus = DriverAvailabilityStatus.Unavailable,
+                CreatedAt = now, UpdatedAt = now
+            };
+        }
+        // Saving the navigation graph commits the login and profile in one transaction.
+        try { await _userRepository.AddAsync(user); }
+        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: 1062 })
+        {
+            throw new ServiceException(409, "An account or driver license with these details already exists.");
+        }
 
         return MapToUserResponse(user);
     }

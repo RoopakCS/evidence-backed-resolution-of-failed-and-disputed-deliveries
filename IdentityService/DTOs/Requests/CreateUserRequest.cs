@@ -3,8 +3,15 @@ using IdentityService.Models.Enums;
 
 namespace IdentityService.DTOs.Requests;
 
-public class CreateUserRequest
+public class CreateUserRequest : IValidatableObject
 {
+    public DriverProfileRequest? DriverProfile { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (DriverProfile is not null && Role != Role.Driver)
+            yield return new ValidationResult("Driver profile details are only valid for Driver accounts.", [nameof(DriverProfile)]);
+    }
     [Required(ErrorMessage = "First name is required.")]
     [StringLength(100, ErrorMessage = "First name cannot exceed 100 characters.")]
     public string FirstName { get; set; } = string.Empty;

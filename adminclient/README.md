@@ -13,6 +13,14 @@ Only eligible shipments appear by default. Uncheck the filter to inspect other s
 
 If no drivers appear, the driver should open **Driver app → Profile → Set available**, then refresh the admin screen. Administrators do not silently change a driver's availability here.
 
+## Create driver accounts
+
+Expand **Create driver / Manage drivers**, enter the driver's name, email, phone, initial password, licence and vehicle details, then submit. The admin-only `POST /api/drivers/accounts` creates an active Driver login and its pending, unavailable profile atomically. Passwords are hashed with BCrypt by IdentityService, never returned or saved to browser storage, and the form clears after success.
+
+Review the licence/vehicle details in the driver table and click **Verify reviewed driver**. The driver can then log in and mark themselves Available. Verification alone does not change availability. Duplicate email, phone or licence values are rejected.
+
+Deploy/restart the updated **IdentityService** along with this client before using account creation. This feature uses the existing tables and needs no migration. The new dedicated route returns 404 on an older service, avoiding creation of an incomplete account by a service that ignores the profile fields.
+
 Expand **Hub returns** for failed deliveries. Confirm receipt only after physical return, then release the parcel for reassignment. It becomes selectable above. Each step uses the existing backend workflow; no automatic return confirmation or reassignment occurs.
 
 Retries reuse the original action key, and the backend remains authoritative for conflicts and assignment eligibility. Driver availability is rechecked immediately before assignment. The screen does not provide a manual database or user-ID entry workflow.
