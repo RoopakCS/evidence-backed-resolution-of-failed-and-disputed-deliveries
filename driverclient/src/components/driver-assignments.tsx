@@ -8,6 +8,7 @@ import { Input } from './ui/input'
 import { DeliveryWorkflow } from './delivery-workflow'
 import { DriverHistory, DriverProfileScreen } from './driver-records'
 import { formatLocalDate, localDateKey } from '@/lib/date'
+import { useDriverNavigation } from '@/lib/driver-navigation'
 
 const delivered = (assignment: DriverAssignment) => assignment.deliveryState.toLowerCase() === 'delivered'
 const address = (assignment: DriverAssignment) => [assignment.addressLine1, assignment.addressLine2, assignment.city, assignment.state, assignment.postalCode, assignment.country].filter(Boolean).join(', ')
@@ -18,11 +19,9 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   assignments: DriverAssignment[]; session: DriverSession; error: string | null; isLoading: boolean
   onLogout: () => void; onRefresh: () => void; onSessionExpired: () => void
 }) {
-  const [tab, setTab] = useState<'deliveries' | 'history' | 'profile'>('deliveries')
+  const { tab, outcome: historyOutcome, filter, navigate } = useDriverNavigation()
   const [deliveredToday, setDeliveredToday] = useState<number | null>(null)
-  const [historyOutcome, setHistoryOutcome] = useState<'Delivered'>()
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState<DriverAssignment | null>(null)
   const [workflow, setWorkflow] = useState(false)
   const [pending, setPending] = useState<AttemptDraft>()
@@ -47,7 +46,7 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   }, [assignments])
   const activeSelection = assignments.find(item => item.assignmentId === selected?.assignmentId)
   const completeCount = deliveredToday ?? 0
-  const visible = assignments.filter(item => (filter === 'all' || (filter === 'delivered' ? delivered(item) : !delivered(item))) && `${item.trackingNumber} ${item.recipientName} ${address(item)}`.toLowerCase().includes(query.toLowerCase()))
+  const visible = assignments.filter(item => (filter === 'all' || !delivered(item)) && `${item.trackingNumber} ${item.recipientName} ${address(item)}`.toLowerCase().includes(query.toLowerCase()))
   if (workflow && selected) return <DeliveryWorkflow key={selected.assignmentId} assignment={selected} userId={session.user.id} restored={pending?.assignment.assignmentId === selected.assignmentId ? pending : undefined} onBack={() => { setWorkflow(false); setSelected(null); void loadDraft(session.user.id).then(setPending).catch(() => setDraftError('Could not reload saved work. Refresh before starting another attempt.')) }} onAssignmentClosed={onRefresh} onComplete={() => { setPending(undefined) }} />
   return <div className="driver-shell"><header className="brand-bar"><div className="brand"><span><Package aria-hidden="true" /></span><strong>Docket <small>Driver</small></strong></div><Button variant="ghost" size="icon" onClick={onRefresh} disabled={isLoading} aria-label="Refresh deliveries"><RefreshCw /></Button></header>
     <main className="driver-page" id="main-content">
@@ -59,14 +58,14 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
         <section className="delivery-stats" aria-label="Delivery statistics"><div><strong>{isLoading && !assignments.length ? '—' : assignments.length}</strong><span>Assigned</span></div><div><strong>{isLoading && !assignments.length ? '—' : deliveredToday ?? '—'}</strong><span>Delivered</span></div></section>
         <div className="row-between"><h2>My Deliveries</h2><span className="muted">{visible.length} stops</span></div>
         <label className="search-field"><Search aria-hidden="true" /><span className="sr-only">Search deliveries by recipient, tracking number or city</span><Input type="search" placeholder="Recipient, tracking number or city" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <div className="delivery-filters" role="group" aria-label="Filter deliveries">{[['all', 'All'], ['remaining', 'To deliver'], ['delivered', 'Delivered']].map(([value, label]) => <Button key={value} variant={filter === value ? 'default' : 'outline'} aria-pressed={filter === value} onClick={() => { if (value === 'delivered') { setHistoryOutcome('Delivered'); setTab('history') } else setFilter(value) }}>{label} ({value === 'all' ? assignments.length : value === 'delivered' ? completeCount : assignments.length})</Button>)}</div>
+        <div className="delivery-filters" role="group" aria-label="Filter deliveries">{[['all', 'All'], ['remaining', 'To deliver'], ['delivered', 'Delivered']].map(([value, label]) => <Button key={value} variant={filter === value ? 'default' : 'outline'} aria-pressed={filter === value} onClick={() => { if (value === 'delivered') navigate('history', { outcome: 'Delivered' }); else navigate('deliveries', { filter: value }) }}>{label} ({value === 'all' ? assignments.length : value === 'delivered' ? completeCount : assignments.length})</Button>)}</div>
         {error && <div className="error-panel" role="alert">{error}<Button variant="outline" onClick={onRefresh}>Try again</Button></div>}
         {isLoading && !assignments.length && <p role="status">Loading your deliveries…</p>}
         {!isLoading && !visible.length && <div className="empty-state"><Package /><h2>{assignments.length ? 'No matching deliveries' : 'No deliveries assigned today'}</h2><p>{assignments.length ? 'Try a different search or filter.' : 'Refresh when your next deliveries are ready.'}</p></div>}
         <div className="delivery-list">{visible.map(item => <button className="delivery-card" key={item.shipmentId} onClick={() => setSelected(item)}><div className="row-between"><strong>{item.trackingNumber}</strong><Status assignment={item} /></div><p>{item.recipientName}</p><div className="row-between"><span className="card-address"><MapPin aria-hidden="true" />{address(item)}</span><ChevronRight aria-hidden="true" /></div></button>)}</div>
       </>}
     </main>
-    <nav className="bottom-nav" aria-label="Main navigation">{[{ id: 'deliveries', label: 'Deliveries', icon: Truck }, { id: 'history', label: 'History', icon: Clock3 }, { id: 'profile', label: 'Profile', icon: User }].map(item => <button key={item.id} aria-current={tab === item.id ? 'page' : undefined} onClick={() => { setHistoryOutcome(undefined); setTab(item.id as typeof tab); setSelected(null) }}><item.icon aria-hidden="true" />{item.label}</button>)}</nav>
+    <nav className="bottom-nav" aria-label="Main navigation">{([{ id: 'deliveries', label: 'Deliveries', icon: Truck }, { id: 'history', label: 'History', icon: Clock3 }, { id: 'profile', label: 'Profile', icon: User }] as const).map(item => <button key={item.id} aria-current={tab === item.id ? 'page' : undefined} onClick={() => { navigate(item.id); setSelected(null) }}><item.icon aria-hidden="true" />{item.label}</button>)}</nav>
   </div>
 }
 function DeliveryDetails({ assignment, onBack, onAttempt, blocked }: { assignment: DriverAssignment; onBack: () => void; onAttempt: () => void; blocked: boolean }) {
