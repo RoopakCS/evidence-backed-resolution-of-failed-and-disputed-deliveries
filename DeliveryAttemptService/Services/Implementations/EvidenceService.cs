@@ -17,6 +17,23 @@ namespace DeliveryAttemptService.Services.Implementations;
 public class EvidenceService : IEvidenceService
 {
     private const string DeliveryTypeAuthenticated = "authenticated";
+    private static readonly HashSet<string> AllowedMediaTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/heic",
+        "image/heif",
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+        "audio/mp4",
+        "audio/webm",
+        "audio/mpeg",
+        "audio/ogg",
+        "audio/wav"
+    };
 
     private readonly IDeliveryAttemptRepository _attempts;
     private readonly IShipmentOwnershipVerifier _ownershipVerifier;
@@ -54,6 +71,20 @@ public class EvidenceService : IEvidenceService
 
         var evidenceId = Guid.NewGuid();
         var mediaType = request.MediaType.Trim();
+        if (!AllowedMediaTypes.Contains(mediaType))
+        {
+            throw new ServiceException(
+                StatusCodes.Status400BadRequest,
+                $"MediaType '{mediaType}' is not allowed. Only in-app captured image, video, or audio media types are permitted.");
+        }
+
+        if (!Enum.IsDefined(request.EvidenceType))
+        {
+            throw new ServiceException(
+                StatusCodes.Status400BadRequest,
+                "EvidenceType is invalid.");
+        }
+
         var resourceType = ResolveResourceType(mediaType);
         var safeFileName = SanitizeFileName(request.FileName);
         var publicIdSegment = resourceType == "raw"
@@ -319,6 +350,9 @@ public class EvidenceService : IEvidenceService
             "video/webm" => "webm",
             "video/quicktime" => "mov",
             "audio/mpeg" => "mp3",
+            "audio/mp4" => "m4a",
+            "audio/webm" => "webm",
+            "audio/ogg" => "ogg",
             "audio/wav" or "audio/x-wav" => "wav",
             _ => null
         };

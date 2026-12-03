@@ -59,10 +59,8 @@ export type FailureReason =
   | 'Other'
 export type EvidenceType =
   | 'DeliveryPhoto'
-  | 'LocationProof'
   | 'Signature'
   | 'Audio'
-  | 'Other'
 
 export interface DeliveryEvidence {
   evidenceId: string

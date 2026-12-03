@@ -55,10 +55,8 @@ const failureReasons: { value: FailureReason; label: string }[] = [
 
 const evidenceTypes: { value: EvidenceType; label: string }[] = [
   { value: 'DeliveryPhoto', label: 'Delivery photo' },
-  { value: 'LocationProof', label: 'Location proof' },
   { value: 'Signature', label: 'Signature' },
   { value: 'Audio', label: 'Audio' },
-  { value: 'Other', label: 'Other' },
 ]
 
 interface DeliveryAttemptPanelProps {

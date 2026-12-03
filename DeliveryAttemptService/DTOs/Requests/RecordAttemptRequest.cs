@@ -43,7 +43,19 @@ public class RecordAttemptRequest : IValidatableObject
                 "FailureReason is required when AttemptResult is Failed.",
                 new[] { nameof(FailureReason) });
         }
+        if (Result == AttemptResult.Failed && string.IsNullOrWhiteSpace(AttemptNote))
+        {
+            yield return new ValidationResult(
+                "AttemptNote is required when AttemptResult is Failed.",
+                new[] { nameof(AttemptNote) });
+        }
         if (FailureReason.HasValue && !Enum.IsDefined(FailureReason.Value))
             yield return new ValidationResult("FailureReason is invalid.", new[] { nameof(FailureReason) });
+        if (Latitude.HasValue != Longitude.HasValue)
+        {
+            yield return new ValidationResult(
+                "Latitude and Longitude must both be provided together.",
+                new[] { nameof(Latitude), nameof(Longitude) });
+        }
     }
 }
