@@ -1,30 +1,43 @@
-# Docket Admin Client
+# Docket Admin — Dispatch
 
-The admin-facing delivery operations interface, built with React, TypeScript, Vite, Tailwind CSS v4, and shadcn/ui (Base UI).
+A small assignment screen built with native forms, a table and minimal CSS using the shared Docket tokens. Existing Base UI components remain in the repository; the dispatch screen needs no new UI dependencies.
+
+## Use
+
+1. Sign in with an existing Administrator account.
+2. Search by tracking number, recipient or city and select a shipment.
+3. Choose an available, verified, active driver by name/email.
+4. Choose the delivery date (UTC), then click **Assign shipment**.
+
+Only eligible shipments appear by default. Uncheck the filter to inspect other shipments. Existing active assignments and delivered shipments cannot be selected. Customer signature/ID requirements are visible and remain unchanged.
+
+If no drivers appear, the driver should open **Driver app → Profile → Set available**, then refresh the admin screen. Administrators do not silently change a driver's availability here.
+
+Expand **Hub returns** for failed deliveries. Confirm receipt only after physical return, then release the parcel for reassignment. It becomes selectable above. Each step uses the existing backend workflow; no automatic return confirmation or reassignment occurs.
+
+Retries reuse the original action key, and the backend remains authoritative for conflicts and assignment eligibility. Driver availability is rechecked immediately before assignment. The screen does not provide a manual database or user-ID entry workflow.
 
 ## Development
 
-From this directory:
+Run `npm install`, then `npm run dev` from this directory. The default port is **55776**.
+Run `npm run build` and `npm run lint` for verification.
+
+| Service | Default URL | Environment override |
+| --- | --- | --- |
+| IdentityService | http://localhost:5000 | VITE_IDENTITY_API_URL |
+| ShipmentManagementService | http://localhost:5001 | VITE_SHIPMENT_API_URL |
+| DeliveryAttemptService | http://localhost:5002 | VITE_DELIVERY_ATTEMPT_API_URL |
+
+Vite forwards `/api/auth`, `/api/users`, `/api/drivers` to IdentityService; `/api/shipments` to ShipmentManagementService; and `/api/driver`, `/api/dispatch`, `/api/attempts`, `/api/evidence` to DeliveryAttemptService. Production hosting needs the same proxy routes. Restart the dev server if its proxy routes have not reloaded.
+
+The screen reads shipment pages and the existing user, driver and dispatch directories. Assignment/hub mutations use authenticated backend APIs exclusively. All required backend endpoints already exist; this change needs no database migration.
+
+## Focused browser check
+
+`tests/dispatch-smoke.cjs` uses isolated API fixtures to check login, pagination, availability, existing-assignment exclusions, retry keys, physical hub receipt/release, immutable customer requirements and phone layout. Set `DOCKET_PLAYWRIGHT_MODULE` to an installed Playwright package, and `DOCKET_TEST_URL` to a running admin Vite origin, then run:
 
 ```sh
-npm install
-npm run dev
+node tests/dispatch-smoke.cjs
 ```
 
-Use `npm run build` for a production build and `npm run lint` for ESLint.
-
-The admin client signs in through IdentityService and loads shipment pages, shipment history, public tracking, returns, reschedules, and delivery instructions from ShipmentManagementService. It also reads attempts, evidence, driver instruction decisions, and creates driver assignments through DeliveryAttemptService. The account sheet reads and updates the signed-in profile and can update driver verification through IdentityService. Sign in with an account whose role is `Administrator`. Metrics are derived only from the loaded shipment pages and attempt responses; ticket/dispute data is not shown because the backend does not expose an admin ticket endpoint.
-
-Shipment creation and driver assignment require existing IdentityService IDs. The backend does not expose an administrator customer or driver directory, so those IDs must be obtained from the existing identity records.
-
-The Vite development server proxies API requests to local services using these defaults:
-
-| Service | Default URL | Override |
-| --- | --- | --- |
-| IdentityService | `http://localhost:5000` | `VITE_IDENTITY_API_URL` |
-| ShipmentManagementService | `http://localhost:5001` | `VITE_SHIPMENT_API_URL` |
-| DeliveryAttemptService | `http://localhost:5002` | `VITE_DELIVERY_ATTEMPT_API_URL` |
-
-Set overrides in the shell or an `adminclient/.env.local` file when services use different URLs. A production deployment must provide equivalent same-origin routes: `/api/auth`, `/api/users`, and `/api/drivers` to IdentityService; `/api/shipments` to ShipmentManagementService; and `/api/driver`, `/api/attempts`, and `/api/evidence` to DeliveryAttemptService.
-
-shadcn configuration lives in `components.json`; reusable UI primitives are in `src/components/ui`.
+Fixtures are confined to the test; the application uses real services.

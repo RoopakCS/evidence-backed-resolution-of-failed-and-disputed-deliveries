@@ -47,6 +47,10 @@ export default defineConfig(({ mode }) => {
                     target: deliveryAttemptService,
                     changeOrigin: true,
                 },
+                '/api/dispatch': {
+                    target: deliveryAttemptService,
+                    changeOrigin: true,
+                },
             },
         },
     }
