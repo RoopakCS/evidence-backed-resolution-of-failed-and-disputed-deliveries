@@ -46,7 +46,7 @@ public class ShipmentDbContext : DbContext
             entity.HasIndex(i => i.ShipmentId);
 
             entity.Property(i => i.InstructionType).HasConversion<string>().HasMaxLength(40);
-            entity.Property(i => i.DropOffPlace).HasMaxLength(100).IsRequired();
+            entity.Property(i => i.DropOffPlace).HasMaxLength(100);
             entity.Property(i => i.GateOrAccessCode).HasMaxLength(50);
             entity.Property(i => i.Floor).HasMaxLength(30);
             entity.Property(i => i.Door).HasMaxLength(30);
@@ -110,6 +110,7 @@ public class ShipmentDbContext : DbContext
 
             entity.Property(r => r.Key).HasMaxLength(128).IsRequired();
             entity.Property(r => r.Endpoint).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.RequestHash).HasMaxLength(128);
         });
 
         modelBuilder.Entity<OutboxMessage>(entity =>

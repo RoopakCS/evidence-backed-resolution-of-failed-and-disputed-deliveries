@@ -23,10 +23,15 @@ public class AssignmentService : IAssignmentService
     public async Task<List<DriverAssignmentResponse>> GetAssignmentsForDriverAsync(
         Guid driverId,
         DateTime? dateUtc,
+        bool includeAllDates = false,
         CancellationToken ct = default)
     {
-        var targetDate = (dateUtc ?? DateTime.UtcNow).ToUniversalTime().Date;
-        var items = await _assignments.GetByDriverAndDateAsync(driverId, targetDate, ct);
+        var items = includeAllDates
+            ? await _assignments.GetByDriverAsync(driverId, ct)
+            : await _assignments.GetByDriverAndDateAsync(
+                driverId,
+                (dateUtc ?? DateTime.UtcNow).ToUniversalTime().Date,
+                ct);
         return items.Select(AttemptMapper.ToResponse).ToList();
     }
 

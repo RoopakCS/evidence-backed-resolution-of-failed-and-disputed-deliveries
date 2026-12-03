@@ -26,6 +26,15 @@ public class AssignmentRepository : IAssignmentRepository
             .ToListAsync(ct);
     }
 
+    public Task<List<DriverAssignment>> GetByDriverAsync(Guid driverId, CancellationToken ct = default)
+    {
+        return _db.DriverAssignments
+            .AsNoTracking()
+            .Where(a => a.DriverId == driverId)
+            .OrderBy(a => a.CreatedAt)
+            .ToListAsync(ct);
+    }
+
     public Task<DriverAssignment?> GetByShipmentAndDriverAsync(Guid shipmentId, Guid driverId, CancellationToken ct = default)
     {
         return _db.DriverAssignments

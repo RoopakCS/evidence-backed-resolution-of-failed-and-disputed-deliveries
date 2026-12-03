@@ -409,7 +409,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     setEditingInstructionId(instruction.id);
     setInstructionDraft({
       instructionType: instruction.type,
-      dropOffPlace: instruction.dropOffPlace,
+      dropOffPlace: instruction.dropOffPlace ?? '',
       gateOrAccessCode: instruction.gateOrAccessCode ?? '',
       floor: instruction.floor ?? '',
       door: instruction.door ?? '',

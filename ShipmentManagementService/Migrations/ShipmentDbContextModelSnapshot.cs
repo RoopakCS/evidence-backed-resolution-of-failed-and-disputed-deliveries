@@ -36,7 +36,6 @@ namespace ShipmentManagementService.Migrations
                         .HasColumnType("varchar(30)");
 
                     b.Property<string>("DropOffPlace")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
@@ -94,6 +93,11 @@ namespace ShipmentManagementService.Migrations
                         .HasColumnType("varchar(200)");
 
                     b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("RequestHash")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");

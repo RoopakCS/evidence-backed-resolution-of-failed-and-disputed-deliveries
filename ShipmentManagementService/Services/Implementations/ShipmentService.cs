@@ -15,22 +15,57 @@ public class ShipmentService : IShipmentService
 {
     private readonly IShipmentRepository _shipments;
     private readonly ShipmentDbContext _db;
+    private readonly IIdempotencyService _idempotency;
+    private readonly IIdentityClient _identity;
+    private readonly IDriverAssignmentClient _driverAssignments;
 
-    public ShipmentService(IShipmentRepository shipments, ShipmentDbContext db)
+    public ShipmentService(
+        IShipmentRepository shipments,
+        ShipmentDbContext db,
+        IIdempotencyService idempotency,
+        IIdentityClient identity,
+        IDriverAssignmentClient driverAssignments)
     {
         _shipments = shipments;
         _db = db;
+        _idempotency = idempotency;
+        _identity = identity;
+        _driverAssignments = driverAssignments;
     }
 
     public async Task<ShipmentResponse> CreateAsync(
         CreateShipmentRequest request,
         Guid actorUserId,
         string actorRole,
+        string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var customerId = IsStaff(actorRole) && request.CustomerId.HasValue
-            ? request.CustomerId.Value
-            : actorUserId;
+        const string endpoint = "POST:/api/shipments";
+        var cached = await _idempotency.GetCachedResponseAsync<CreateShipmentRequest, ShipmentResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
+
+        Guid customerId;
+        if (IsStaff(actorRole))
+        {
+            if (!request.CustomerId.HasValue || request.CustomerId.Value == Guid.Empty)
+            {
+                throw new ServiceException(
+                    StatusCodes.Status400BadRequest,
+                    "CustomerId is required when creating a shipment on behalf of a customer.");
+            }
+
+            customerId = request.CustomerId.Value;
+            if (string.Equals(actorRole, "Administrator", StringComparison.OrdinalIgnoreCase))
+            {
+                await _identity.EnsureCustomerExistsAndActiveAsync(customerId, ct);
+            }
+        }
+        else
+        {
+            customerId = actorUserId;
+        }
 
         var now = DateTime.UtcNow;
         var trackingNumber = await GenerateUniqueTrackingNumberAsync(ct);
@@ -72,7 +107,7 @@ public class ShipmentService : IShipmentService
                 {
                     ShipmentId = shipment.Id,
                     InstructionType = instr.InstructionType,
-                    DropOffPlace = instr.DropOffPlace.Trim(),
+                    DropOffPlace = instr.DropOffPlace?.Trim(),
                     GateOrAccessCode = instr.GateOrAccessCode?.Trim(),
                     Floor = instr.Floor?.Trim(),
                     Door = instr.Door?.Trim(),
@@ -86,9 +121,22 @@ public class ShipmentService : IShipmentService
         }
 
         await _shipments.AddAsync(shipment, ct);
+
+        var response = ShipmentMapper.ToResponse(shipment, includeInstructions: true);
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status201Created,
+                response,
+                _idempotency.ComputeHash(request));
+        }
+
         await _shipments.SaveChangesAsync(ct);
 
-        return ShipmentMapper.ToResponse(shipment, includeInstructions: true);
+        return response;
     }
 
     public async Task<ShipmentResponse> GetByIdAsync(
@@ -100,7 +148,7 @@ public class ShipmentService : IShipmentService
         var shipment = await _shipments.GetByIdAsync(id, includeDetails: true, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        EnsureReadAccess(shipment, actorUserId, actorRole);
+        await EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
         return ShipmentMapper.ToResponse(shipment, includeInstructions: true);
     }
@@ -115,9 +163,20 @@ public class ShipmentService : IShipmentService
         var normalizedPage = Math.Max(1, page);
         var normalizedSize = Math.Clamp(pageSize, 1, 100);
 
-        var items = IsStaff(actorRole) || IsDriver(actorRole)
-            ? await _shipments.GetAllAsync(normalizedPage, normalizedSize, ct)
-            : await _shipments.GetByCustomerIdAsync(actorUserId, normalizedPage, normalizedSize, ct);
+        List<Shipment> items;
+        if (IsStaff(actorRole))
+        {
+            items = await _shipments.GetAllAsync(normalizedPage, normalizedSize, ct);
+        }
+        else if (IsDriver(actorRole))
+        {
+            var assignedIds = await _driverAssignments.GetAssignedShipmentIdsAsync(ct);
+            items = await _shipments.GetByIdsAsync(assignedIds, normalizedPage, normalizedSize, ct);
+        }
+        else
+        {
+            items = await _shipments.GetByCustomerIdAsync(actorUserId, normalizedPage, normalizedSize, ct);
+        }
 
         return items.Select(ShipmentMapper.ToSummaryResponse).ToList();
     }
@@ -174,8 +233,15 @@ public class ShipmentService : IShipmentService
         Guid id,
         RecordTrackingUpdateRequest request,
         Guid actorUserId,
+        string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        var endpoint = $"POST:/api/shipments/{id}/tracking";
+        var cached = await _idempotency.GetCachedResponseAsync<RecordTrackingUpdateRequest, ShipmentStatusHistoryResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
+
         var shipment = await _shipments.GetByIdAsync(id, includeDetails: false, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
@@ -197,9 +263,99 @@ public class ShipmentService : IShipmentService
         };
 
         await _db.ShipmentStatusHistories.AddAsync(entry, ct);
+
+        var response = ShipmentMapper.ToResponse(entry);
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status200OK,
+                response,
+                _idempotency.ComputeHash(request));
+        }
+
         await _db.SaveChangesAsync(ct);
 
-        return ShipmentMapper.ToResponse(entry);
+        return response;
+    }
+
+    public async Task<ShipmentStatusHistoryResponse> RecordAttemptOutcomeAsync(
+        Guid id,
+        RecordAttemptOutcomeRequest request,
+        Guid actorUserId,
+        string actorRole,
+        CancellationToken ct = default)
+    {
+        var endpoint = $"POST:/api/shipments/{id}/attempt-outcome";
+        var idempotencyKey = $"attempt-outcome:{request.AttemptId:D}";
+        var cached = await _idempotency.GetCachedResponseAsync<RecordAttemptOutcomeRequest, ShipmentStatusHistoryResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
+
+        var shipment = await _shipments.GetByIdAsync(id, includeDetails: false, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
+
+        if (IsDriver(actorRole))
+        {
+            var assigned = await _driverAssignments.IsAssignedToShipmentAsync(shipment.Id, ct);
+            if (!assigned)
+                throw new ServiceException(StatusCodes.Status403Forbidden, "You are not assigned to this shipment.");
+        }
+
+        ShipmentStatus newStatus;
+        string note;
+        if (string.Equals(request.Result, "Delivered", StringComparison.OrdinalIgnoreCase))
+        {
+            newStatus = ShipmentStatus.Delivered;
+            note = $"Delivery attempt {request.AttemptId:D} completed.";
+        }
+        else if (string.Equals(request.Result, "Failed", StringComparison.OrdinalIgnoreCase))
+        {
+            newStatus = ShipmentStatus.DeliveryFailed;
+            note = string.IsNullOrWhiteSpace(request.FailureReason)
+                ? $"Delivery attempt {request.AttemptId:D} failed."
+                : $"Delivery attempt {request.AttemptId:D} failed ({request.FailureReason.Trim()}).";
+        }
+        else
+        {
+            throw new ServiceException(
+                StatusCodes.Status400BadRequest,
+                "Result must be 'Delivered' or 'Failed'.");
+        }
+
+        var occurredAt = request.OccurredAt.HasValue
+            ? DateTime.SpecifyKind(request.OccurredAt.Value, DateTimeKind.Utc)
+            : DateTime.UtcNow;
+
+        shipment.Status = newStatus;
+        shipment.UpdatedAt = DateTime.UtcNow;
+
+        var entry = new ShipmentStatusHistory
+        {
+            ShipmentId = shipment.Id,
+            Status = newStatus,
+            Note = note,
+            RecordedByUserId = actorUserId,
+            OccurredAt = occurredAt
+        };
+
+        await _db.ShipmentStatusHistories.AddAsync(entry, ct);
+
+        var response = ShipmentMapper.ToResponse(entry);
+        _idempotency.StageRecord(
+            idempotencyKey,
+            actorUserId,
+            endpoint,
+            StatusCodes.Status200OK,
+            response,
+            _idempotency.ComputeHash(request));
+
+        await _db.SaveChangesAsync(ct);
+
+        return response;
     }
 
     public async Task<List<ShipmentStatusHistoryResponse>> GetStatusHistoryAsync(
@@ -211,7 +367,7 @@ public class ShipmentService : IShipmentService
         var shipment = await _shipments.GetByIdAsync(id, includeDetails: true, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        EnsureReadAccess(shipment, actorUserId, actorRole);
+        await EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
         return shipment.StatusHistory
             .OrderByDescending(h => h.OccurredAt)
@@ -219,10 +375,23 @@ public class ShipmentService : IShipmentService
             .ToList();
     }
 
-    internal static void EnsureReadAccess(Shipment shipment, Guid actorUserId, string actorRole)
+    internal static async Task EnsureReadAccessAsync(
+        Shipment shipment,
+        Guid actorUserId,
+        string actorRole,
+        IDriverAssignmentClient driverAssignments,
+        CancellationToken ct = default)
     {
-        if (IsStaff(actorRole) || IsDriver(actorRole))
+        if (IsStaff(actorRole))
             return;
+
+        if (IsDriver(actorRole))
+        {
+            var assigned = await driverAssignments.IsAssignedToShipmentAsync(shipment.Id, ct);
+            if (!assigned)
+                throw new ServiceException(StatusCodes.Status403Forbidden, "You are not assigned to this shipment.");
+            return;
+        }
 
         if (shipment.CustomerId != actorUserId)
             throw new ServiceException(StatusCodes.Status403Forbidden, "You do not have access to this shipment.");

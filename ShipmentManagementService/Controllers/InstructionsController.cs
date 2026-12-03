@@ -57,4 +57,17 @@ public class InstructionsController : ControllerBase
         var result = await _instructions.UpdateAsync(shipmentId, instructionId, request, userId, role, key, ct);
         return Ok(result);
     }
+
+    [HttpPost("photo-upload-url")]
+    [Authorize(Roles = "Customer,SupportAgent,Administrator")]
+    public async Task<ActionResult<CreateInstructionPhotoUploadUrlResponse>> CreatePhotoUploadUrl(
+        Guid shipmentId,
+        [FromBody] CreateInstructionPhotoUploadUrlRequest request,
+        CancellationToken ct)
+    {
+        var userId = User.GetRequiredUserId();
+        var role = User.GetRequiredRole();
+        var result = await _instructions.CreatePhotoUploadUrlAsync(shipmentId, request, userId, role, ct);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
 }

@@ -15,11 +15,16 @@ public class RescheduleService : IRescheduleService
 {
     private readonly ShipmentDbContext _db;
     private readonly IIdempotencyService _idempotency;
+    private readonly IDriverAssignmentClient _driverAssignments;
 
-    public RescheduleService(ShipmentDbContext db, IIdempotencyService idempotency)
+    public RescheduleService(
+        ShipmentDbContext db,
+        IIdempotencyService idempotency,
+        IDriverAssignmentClient driverAssignments)
     {
         _db = db;
         _idempotency = idempotency;
+        _driverAssignments = driverAssignments;
     }
 
     public async Task<List<RescheduleResponse>> ListByShipmentAsync(
@@ -34,7 +39,7 @@ public class RescheduleService : IRescheduleService
             .FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureReadAccess(shipment, actorUserId, actorRole);
+        await ShipmentService.EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
         return shipment.RescheduleRequests
             .OrderByDescending(r => r.RequestedAt)
@@ -51,12 +56,10 @@ public class RescheduleService : IRescheduleService
         CancellationToken ct = default)
     {
         var endpoint = $"POST:/api/shipments/{shipmentId}/reschedules";
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            var existing = await _idempotency.GetAsync(idempotencyKey, actorUserId, endpoint, ct);
-            if (existing is not null)
-                return JsonSerializer.Deserialize<RescheduleResponse>(existing.ResponseBody)!;
-        }
+        var cached = await _idempotency.GetCachedResponseAsync<RescheduleRequestDto, RescheduleResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
 
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
@@ -85,7 +88,15 @@ public class RescheduleService : IRescheduleService
 
         var response = ShipmentMapper.ToResponse(reschedule);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
-            _idempotency.StageRecord(idempotencyKey, actorUserId, endpoint, StatusCodes.Status201Created, response);
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status201Created,
+                response,
+                _idempotency.ComputeHash(request));
+        }
 
         await _db.SaveChangesAsync(ct);
         return response;
@@ -100,12 +111,10 @@ public class RescheduleService : IRescheduleService
         CancellationToken ct = default)
     {
         var endpoint = $"POST:/api/shipments/{shipmentId}/reschedules/{requestId}/process";
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
-        {
-            var existing = await _idempotency.GetAsync(idempotencyKey, actorUserId, endpoint, ct);
-            if (existing is not null)
-                return JsonSerializer.Deserialize<RescheduleResponse>(existing.ResponseBody)!;
-        }
+        var cached = await _idempotency.GetCachedResponseAsync<ProcessRescheduleRequest, RescheduleResponse>(
+            idempotencyKey, actorUserId, endpoint, request, ct);
+        if (cached is not null)
+            return cached;
 
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
@@ -151,7 +160,15 @@ public class RescheduleService : IRescheduleService
 
         var response = ShipmentMapper.ToResponse(reschedule);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
-            _idempotency.StageRecord(idempotencyKey, actorUserId, endpoint, StatusCodes.Status200OK, response);
+        {
+            _idempotency.StageRecord(
+                idempotencyKey,
+                actorUserId,
+                endpoint,
+                StatusCodes.Status200OK,
+                response,
+                _idempotency.ComputeHash(request));
+        }
 
         await _db.SaveChangesAsync(ct);
         return response;

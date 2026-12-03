@@ -57,6 +57,7 @@ builder.Services.AddScoped<IDeliveryAttemptRepository, DeliveryAttemptRepository
 // ── Services ─────────────────────────────────────────────────────────────────
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient<IShipmentOwnershipVerifier, ShipmentOwnershipVerifier>();
+builder.Services.AddHttpClient<IShipmentStatusSyncClient, ShipmentStatusSyncClient>();
 builder.Services.AddHttpClient<IDriverVerificationClient, DriverVerificationClient>();
 builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();

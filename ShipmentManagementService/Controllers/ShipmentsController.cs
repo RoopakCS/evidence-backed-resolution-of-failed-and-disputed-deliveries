@@ -60,7 +60,8 @@ public class ShipmentsController : ControllerBase
     {
         var userId = User.GetRequiredUserId();
         var role = User.GetRequiredRole();
-        var result = await _shipments.CreateAsync(request, userId, role, ct);
+        var key = Request.GetIdempotencyKey();
+        var result = await _shipments.CreateAsync(request, userId, role, key, ct);
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
@@ -96,7 +97,21 @@ public class ShipmentsController : ControllerBase
         CancellationToken ct)
     {
         var userId = User.GetRequiredUserId();
-        var result = await _shipments.RecordTrackingUpdateAsync(id, request, userId, ct);
+        var key = Request.GetIdempotencyKey();
+        var result = await _shipments.RecordTrackingUpdateAsync(id, request, userId, key, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/attempt-outcome")]
+    [Authorize(Roles = "Driver,SupportAgent,Administrator")]
+    public async Task<ActionResult<ShipmentStatusHistoryResponse>> RecordAttemptOutcome(
+        Guid id,
+        [FromBody] RecordAttemptOutcomeRequest request,
+        CancellationToken ct)
+    {
+        var userId = User.GetRequiredUserId();
+        var role = User.GetRequiredRole();
+        var result = await _shipments.RecordAttemptOutcomeAsync(id, request, userId, role, ct);
         return Ok(result);
     }
 }

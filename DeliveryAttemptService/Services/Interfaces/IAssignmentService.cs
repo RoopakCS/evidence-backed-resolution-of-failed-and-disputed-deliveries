@@ -5,7 +5,11 @@ namespace DeliveryAttemptService.Services.Interfaces;
 
 public interface IAssignmentService
 {
-    Task<List<DriverAssignmentResponse>> GetAssignmentsForDriverAsync(Guid driverId, DateTime? dateUtc, CancellationToken ct = default);
+    Task<List<DriverAssignmentResponse>> GetAssignmentsForDriverAsync(
+        Guid driverId,
+        DateTime? dateUtc,
+        bool includeAllDates = false,
+        CancellationToken ct = default);
 
     Task<DriverAssignmentResponse> UpsertAssignmentAsync(CreateDriverAssignmentRequest request, CancellationToken ct = default);
 }

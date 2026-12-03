@@ -10,7 +10,7 @@ public class DeliveryInstruction
 
     public InstructionType InstructionType { get; set; } = InstructionType.DeliveryLocation;
 
-    public string DropOffPlace { get; set; } = string.Empty;
+    public string? DropOffPlace { get; set; }
 
     public string? GateOrAccessCode { get; set; }
 

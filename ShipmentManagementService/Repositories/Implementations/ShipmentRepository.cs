@@ -51,6 +51,20 @@ public class ShipmentRepository : IShipmentRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<Shipment>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, int page, int pageSize, CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+            return new List<Shipment>();
+
+        return await _db.Shipments
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .OrderByDescending(s => s.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+    }
+
     public async Task<List<Shipment>> GetAllAsync(int page, int pageSize, CancellationToken ct = default)
     {
         return await _db.Shipments

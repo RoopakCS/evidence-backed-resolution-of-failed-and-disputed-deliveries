@@ -22,10 +22,11 @@ public class AssignmentsController : ControllerBase
     [Authorize(Roles = "Driver")]
     public async Task<ActionResult<List<DriverAssignmentResponse>>> GetMyAssignments(
         [FromQuery] DateTime? date,
-        CancellationToken ct)
+        [FromQuery] bool includeAllDates = false,
+        CancellationToken ct = default)
     {
         var driverId = User.GetRequiredUserId();
-        var assignments = await _assignmentService.GetAssignmentsForDriverAsync(driverId, date, ct);
+        var assignments = await _assignmentService.GetAssignmentsForDriverAsync(driverId, date, includeAllDates, ct);
         return Ok(assignments);
     }
 
