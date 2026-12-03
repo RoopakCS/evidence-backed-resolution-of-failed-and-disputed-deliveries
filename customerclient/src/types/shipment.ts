@@ -91,11 +91,19 @@ export interface DeliveryInstruction {
 
 export interface CreateInstructionRequest {
   instructionType: InstructionType;
-  dropOffPlace: string;
+  dropOffPlace?: string;
   gateOrAccessCode: string;
   floor: string;
   door: string;
   instructionText: string;
+  photoUrl?: string | null;
+}
+
+export interface CreateInstructionPhotoUploadUrlResponse {
+  uploadUrl: string;
+  httpMethod: string;
+  formFields: Record<string, string>;
+  expiresAt: string;
   photoUrl: string;
 }
 
