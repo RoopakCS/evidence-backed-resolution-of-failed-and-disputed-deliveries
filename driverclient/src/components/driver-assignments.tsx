@@ -7,6 +7,7 @@ import { Badge } from './ui/badge'
 import { Input } from './ui/input'
 import { DeliveryWorkflow } from './delivery-workflow'
 import { DriverHistory, DriverProfileScreen } from './driver-records'
+import { formatLocalDate, localDateKey } from '@/lib/date'
 
 const delivered = (assignment: DriverAssignment) => assignment.deliveryState.toLowerCase() === 'delivered'
 const address = (assignment: DriverAssignment) => [assignment.addressLine1, assignment.addressLine2, assignment.city, assignment.state, assignment.postalCode, assignment.country].filter(Boolean).join(', ')
@@ -40,7 +41,7 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   useEffect(() => {
     let active = true
     getDriverAssignmentHistory().then(history => {
-      if (active) setDeliveredToday(history.filter(item => item.closureReason === 'Delivered' && item.closedAt?.slice(0, 10) === new Date().toISOString().slice(0, 10)).length)
+      if (active) setDeliveredToday(history.filter(item => item.closureReason === 'Delivered' && item.closedAt && localDateKey(new Date(item.closedAt)) === localDateKey()).length)
     }).catch(() => { if (active) setDeliveredToday(null) })
     return () => { active = false }
   }, [assignments])
@@ -54,7 +55,7 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
       {draftError && <p className="error-panel" role="alert">{draftError}</p>}
       {pending && !selected && <div className="pending-banner"><strong>Submission needs attention</strong><p>{pending.assignment.trackingNumber} · Your photos and progress are saved.</p><Button onClick={() => { setSelected(pending.assignment); setWorkflow(true) }}>Resume submission</Button></div>}
       {tab === 'profile' ? <DriverProfileScreen session={session} onLogout={onLogout} /> : tab === 'history' ? <DriverHistory userId={session.user.id} outcomeFilter={historyOutcome} /> : activeSelection ? <DeliveryDetails key={activeSelection.assignmentId} assignment={activeSelection} onBack={() => setSelected(null)} onAttempt={() => setWorkflow(true)} blocked={Boolean(pending && pending.assignment.assignmentId !== activeSelection.assignmentId)} /> : <>
-        <section className="greeting"><p>Welcome back,</p><h1>{session.user.firstName} {session.user.lastName}</h1><p className="route-date">{new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date())} <span>(UTC)</span></p></section>
+        <section className="greeting"><p>Welcome back,</p><h1>{session.user.firstName} {session.user.lastName}</h1><p className="route-date">{formatLocalDate()} <span>(local time)</span></p></section>
         <section className="delivery-stats" aria-label="Delivery statistics"><div><strong>{isLoading && !assignments.length ? '—' : assignments.length}</strong><span>Assigned</span></div><div><strong>{isLoading && !assignments.length ? '—' : deliveredToday ?? '—'}</strong><span>Delivered</span></div></section>
         <div className="row-between"><h2>My Deliveries</h2><span className="muted">{visible.length} stops</span></div>
         <label className="search-field"><Search aria-hidden="true" /><span className="sr-only">Search deliveries by recipient, tracking number or city</span><Input type="search" placeholder="Recipient, tracking number or city" value={query} onChange={event => setQuery(event.target.value)} /></label>
