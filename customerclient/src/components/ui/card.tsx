@@ -13,14 +13,16 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-export function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />;
+export function CardHeader({ className, spacing = 'default', ...props }: React.ComponentProps<'div'> & {
+  spacing?: 'default' | 'none';
+}) {
+  return <div className={cn('flex flex-col', spacing === 'none' ? 'gap-0 p-0' : 'gap-docket-sm p-docket-lg', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: React.ComponentProps<'h2'>) {
   return (
     <h2
-      className={cn('font-heading text-base font-semibold leading-snug tracking-tight', className)}
+      className={cn('font-heading text-base font-medium leading-snug', className)}
       {...props}
     />
   );

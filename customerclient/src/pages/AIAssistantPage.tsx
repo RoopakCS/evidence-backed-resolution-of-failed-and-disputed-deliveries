@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { LoaderCircle, Package, Send, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { LoaderCircle, MessageSquare, Package, Send, ShieldCheck, Truck } from 'lucide-react';
 import { ChatApiError, getChatErrorMessage, getChatHistory, sendChatMessageStream } from '../api/chatApi';
 import { ChatMessageView, DocketAvatar } from '../components/chat/ChatMessage';
 import { ChatAutoScroll } from '../components/chat/ChatAutoScroll';
@@ -14,7 +14,7 @@ import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem,
   MessageScrollerProvider, MessageScrollerViewport,
 } from '../components/ui/message-scroller';
-import { Skeleton } from '../components/ui/skeleton';
+import { ConversationLoading } from '../components/loading-states';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '../components/ui/trace';
 import { pickStatusMessage } from '../lib/chatActivity';
@@ -226,20 +226,15 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
       <a href="#main-content" className="sr-only rounded-lg bg-background px-docket-md py-docket-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:ring-2 focus:ring-ring">Skip to content</a>
       <PortalHeader session={session} activePage="assistant" onSignOut={onSignOut} />
       <main id="main-content" className="mx-auto flex min-h-0 min-w-0 w-full max-w-7xl flex-1 flex-col gap-docket-lg px-docket-md py-docket-lg sm:px-docket-lg lg:px-docket-xl lg:py-docket-xl">
-        <header className="hidden shrink-0 flex-col items-center gap-docket-sm text-center lg:flex">
+        <header className="hidden shrink-0 items-center gap-docket-sm lg:flex">
           <DocketAvatar />
-          <h1 className="font-display text-lg font-semibold tracking-tight sm:text-xl">Docket AI</h1>
+          <h1 className="font-display text-xl font-medium">Delivery assistant</h1>
         </header>
 
         <section aria-label="Conversation with Docket AI" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 min-w-0 flex-1">
             {historyState === 'loading' ? (
-              <div className="flex h-full flex-col justify-center gap-docket-lg p-docket-lg" role="status">
-                <span className="sr-only">Loading your conversation…</span>
-                <Skeleton className="h-14 w-2/3" />
-                <Skeleton className="ml-auto h-14 w-1/2" />
-                <Skeleton className="h-20 w-3/4" />
-              </div>
+              <ConversationLoading />
             ) : (
               <MessageScrollerProvider autoScroll defaultScrollPosition="end">
                 <MessageScroller>
@@ -259,7 +254,7 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                   >
                     <header className="flex flex-col items-center gap-docket-sm py-docket-lg text-center lg:hidden">
                       <DocketAvatar />
-                      <h1 className="font-display text-lg font-semibold tracking-tight">Docket AI</h1>
+                      <h1 className="font-display text-lg font-medium">Delivery assistant</h1>
                     </header>
                     {olderCursor && (
                       <div className="flex min-h-14 items-center justify-center px-docket-md" aria-live="polite">
@@ -281,9 +276,9 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
                         <MessageScrollerItem messageId="welcome" className="my-auto">
                           <Empty>
                             <EmptyHeader className="hidden lg:flex">
-                              <EmptyMedia variant="assistant"><Sparkles aria-hidden="true" /></EmptyMedia>
-                              <EmptyTitle role="heading" aria-level={2}>Hello, I&apos;m Docket AI</EmptyTitle>
-                              <EmptyDescription>Your personal assistant for shipments and deliveries. Ask me anything!</EmptyDescription>
+                              <EmptyMedia variant="icon"><MessageSquare aria-hidden="true" /></EmptyMedia>
+                              <EmptyTitle role="heading" aria-level={2}>Start with your delivery</EmptyTitle>
+                              <EmptyDescription>Ask about your shipments, instructions, or delivery attempts. Answers use your case records.</EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent className="max-w-full">
                               <div className="flex w-full flex-col justify-center gap-docket-sm sm:flex-row sm:flex-wrap">

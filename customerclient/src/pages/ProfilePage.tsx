@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Calendar,
-  Camera,
   Check,
   Lock,
   Pencil,
   Save,
   Truck,
-  UserRound,
 } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
 import { getMyShipments } from '../api/shipmentApi';
@@ -374,15 +372,12 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
         id="main-content"
         className="mx-auto w-full max-w-[1200px] px-docket-md py-docket-xl sm:px-docket-lg lg:px-docket-xl"
       >
-        <header className="mb-docket-xl flex flex-col items-center text-center">
-          <span className="mb-docket-md grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
-            <UserRound className="size-5" aria-hidden="true" />
-          </span>
-          <h1 className="font-display text-3xl font-bold tracking-[-0.04em] text-foreground sm:text-4xl">
-            Your Profile
+        <header className="mb-docket-xl flex flex-col gap-docket-sm">
+          <h1 className="font-display text-3xl font-medium text-foreground">
+            Your profile
           </h1>
           <p className="mt-docket-sm text-sm text-muted-foreground sm:text-base">
-            Manage your personal details, contact information, and delivery address.
+            Personal details, contact information, and your delivery address
           </p>
         </header>
 
@@ -391,20 +386,14 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
             <div className="flex min-w-0 items-center gap-docket-lg">
               <div className="relative shrink-0">
                 <Avatar className="size-20 bg-secondary text-primary">
-                  <AvatarFallback className="bg-secondary font-display text-2xl font-bold text-primary">
+                  <AvatarFallback className="font-display text-2xl font-medium">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
-                <span
-                  className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
-                  aria-hidden="true"
-                >
-                  <Camera className="size-3.5" />
-                </span>
               </div>
 
               <div className="min-w-0">
-                <h2 className="truncate font-display text-xl font-bold text-foreground">
+                <h2 className="truncate font-display text-xl font-medium text-foreground">
                   {fullName || profileUser.email}
                 </h2>
                 <p className="mt-0.5 truncate text-sm text-muted-foreground">
@@ -466,7 +455,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   className="space-y-docket-lg px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl"
                 >
                   <div>
-                    <h3 id="personal-details-heading" className="font-display text-lg font-bold text-foreground">
+                    <h3 id="personal-details-heading" className="font-display text-lg font-medium text-foreground">
                       Personal details
                     </h3>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -596,7 +585,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   className="space-y-docket-lg border-t border-border px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl lg:border-t-0"
                 >
                   <div>
-                    <h3 id="delivery-address-heading" className="font-display text-lg font-bold text-foreground">
+                    <h3 id="delivery-address-heading" className="font-display text-lg font-medium text-foreground">
                       Default delivery address
                     </h3>
                     <p className="mt-1 text-sm text-muted-foreground">

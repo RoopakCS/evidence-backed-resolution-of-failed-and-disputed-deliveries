@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { loadAuthSession, restoreAuthSession, revokeAuthSession, setSessionChangeListener, subscribeToAuthStorage } from './api/authApi';
 import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './pages/LoginPage';
@@ -12,11 +12,17 @@ import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
 import { PortalHeader } from './components/PortalHeader';
 import type { LoginResponse } from './types/auth';
-import loginHero from './assets/Docket-Image.png';
+import loginHero from './assets/Package Delivery Tracking Journey.png';
 import { Button } from './components/ui/button';
 import { Alert } from './components/ui/alert';
+import { ConversationLoading, WorkspaceLoading } from './components/loading-states';
 
 const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then((module) => ({ default: module.AIAssistantPage })));
+
+function ShipmentReadOnlyRedirect() {
+  const { shipmentId } = useParams();
+  return <Navigate to={`/shipments/${encodeURIComponent(shipmentId ?? '')}`} replace />;
+}
 
 function App() {
   const { pathname } = useLocation();
@@ -48,7 +54,7 @@ function App() {
     await revokeAuthSession();
   };
 
-  if (authState === 'restoring' && pathname !== '/track' && pathname !== '/') return <main className="grid min-h-svh place-items-center bg-page-background p-docket-lg"><p role="status">Restoring your session…</p></main>;
+  if (authState === 'restoring' && pathname !== '/track' && pathname !== '/') return <WorkspaceLoading />;
   if (authState === 'error' && pathname !== '/track' && pathname !== '/') return (
     <main className="grid min-h-svh place-items-center bg-page-background p-docket-lg">
       <Alert className="flex max-w-md flex-col gap-docket-md">
@@ -87,13 +93,13 @@ function App() {
       <Route path="/track" element={<PublicTrackingPage session={session} onSignOut={handleSignOut} />} />
       <Route element={session ? <Outlet /> : <Navigate to="/login" replace />}>
         <Route path="/assistant" element={session && (
-          <Suspense fallback={<div className="min-h-svh bg-page-background portal-shell"><PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} /><p role="status" className="p-docket-xl">Loading Docket AI…</p></div>}>
+          <Suspense fallback={<div className="flex min-h-svh flex-col bg-page-background portal-shell"><PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} /><main className="flex flex-1 flex-col"><ConversationLoading /></main></div>}>
             <AIAssistantPage key={session.user.id} session={session} onSignOut={handleSignOut} />
           </Suspense>
         )} />
         <Route path="/profile" element={session && <ProfilePage session={session} onSignOut={handleSignOut} />} />
         <Route path="/shipments/new" element={session && <ShipmentFormPage session={session} onSignOut={handleSignOut} />} />
-        <Route path="/shipments/:shipmentId/edit" element={session && <ShipmentFormPage session={session} onSignOut={handleSignOut} />} />
+        <Route path="/shipments/:shipmentId/edit" element={<ShipmentReadOnlyRedirect />} />
         <Route path="/shipments/:shipmentId" element={session && <ShipmentDetailsPage session={session} onSignOut={handleSignOut} />} />
         <Route path="/shipments" element={session && <ShipmentsPage session={session} onSignOut={handleSignOut} />} />
       </Route>

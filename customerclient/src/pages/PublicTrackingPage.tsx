@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { LoaderCircle, Package, Search } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -136,13 +136,50 @@ export function PublicTrackingPage({ session, onSignOut }: {
   session: LoginResponse | null;
   onSignOut: () => Promise<void>;
 }) {
-  const [trackingNumber, setTrackingNumber] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchedNumber = searchParams.get('trackingNumber')?.trim() ?? '';
+
+  return <TrackingPageContent
+    key={searchedNumber}
+    session={session}
+    onSignOut={onSignOut}
+    searchedNumber={searchedNumber}
+    onSearch={(number) => {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('trackingNumber', number);
+      setSearchParams(nextParams);
+    }}
+  />;
+}
+
+function TrackingPageContent({ session, onSignOut, searchedNumber, onSearch }: {
+  session: LoginResponse | null;
+  onSignOut: () => Promise<void>;
+  searchedNumber: string;
+  onSearch: (number: string) => void;
+}) {
+  const [trackingNumber, setTrackingNumber] = useState(searchedNumber);
   const [tracking, setTracking] = useState<PublicTrackingResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [isSearching, setIsSearching] = useState(Boolean(searchedNumber));
+  const [retryVersion, setRetryVersion] = useState(0);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    if (!searchedNumber) return;
+
+    let active = true;
+    void trackShipment(searchedNumber).then((result) => {
+      if (active) setTracking(result);
+    }).catch((requestError: unknown) => {
+      if (active) setError(getTrackingError(requestError));
+    }).finally(() => {
+      if (active) setIsSearching(false);
+    });
+
+    return () => { active = false; };
+  }, [searchedNumber, retryVersion]);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedTrackingNumber = trackingNumber.trim();
     if (!normalizedTrackingNumber) {
@@ -151,21 +188,15 @@ export function PublicTrackingPage({ session, onSignOut }: {
       return;
     }
 
-    setHasSearched(true);
-    setTracking(null);
-    setError(null);
-    setIsSearching(true);
-    try {
-      const result = await trackShipment(normalizedTrackingNumber);
-      setTracking(result);
-    } catch (requestError) {
-      setError(getTrackingError(requestError));
-    } finally {
-      setIsSearching(false);
+    if (normalizedTrackingNumber === searchedNumber) {
+      setTracking(null);
+      setError(null);
+      setIsSearching(true);
+      setRetryVersion((version) => version + 1);
+    } else {
+      onSearch(normalizedTrackingNumber);
     }
   };
-
-  const isCompactTop = hasSearched || isSearching || tracking !== null;
 
   return (
     <div className={cn('flex min-h-svh flex-col bg-page-background', session && 'portal-shell')}>
@@ -178,10 +209,10 @@ export function PublicTrackingPage({ session, onSignOut }: {
       {session ? <PortalHeader session={session} activePage="track" onSignOut={onSignOut} /> : <header className="border-b border-border bg-background">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5 text-foreground no-underline">
-            <span className="grid size-10 place-items-center rounded-xl bg-docket-accent font-display text-lg font-bold text-white">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary font-display text-lg font-bold text-primary-foreground">
               D
             </span>
-            <span className="font-display text-xl font-bold tracking-tight">Docket</span>
+            <span className="font-display text-xl font-semibold">Docket</span>
           </Link>
           <Button asChild variant="outline">
             <Link to="/login">Sign in</Link>
@@ -193,30 +224,18 @@ export function PublicTrackingPage({ session, onSignOut }: {
         id="main-content"
         className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-docket-md py-docket-xl sm:px-docket-lg lg:px-docket-xl"
       >
-        <div
-          aria-hidden="true"
-          className={cn(
-            'shrink-0 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-            isCompactTop ? 'h-0' : 'h-[16svh] sm:h-[22svh]',
-          )}
-        />
-
-        <section className="mx-auto flex w-full max-w-xl flex-col items-center text-center">
-          <div className="mb-docket-md grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
-            <Search className="size-5" aria-hidden="true" />
-          </div>
-
-          <h1 className="font-display text-3xl font-bold tracking-[-0.04em] text-foreground sm:text-4xl">
+        <section className="mx-auto flex w-full max-w-xl flex-col items-start">
+          <h1 className="font-display text-3xl font-medium text-foreground sm:text-4xl">
             Track a shipment
           </h1>
           <p className="mt-docket-sm text-sm text-muted-foreground sm:text-base">
-            Enter your tracking number to view real-time delivery status and updates.
+            View the latest recorded status and delivery activity
           </p>
 
           <form onSubmit={handleSubmit} className="mt-docket-lg w-full" aria-label="Track a shipment">
-            <InputGroup className="h-14 rounded-full border-border bg-background px-2 shadow-card">
+            <InputGroup className="h-14 bg-background px-docket-xs has-[[data-slot=input-group-control]:disabled]:bg-background">
               <InputGroupAddon align="inline-start" className="pl-3 text-muted-foreground">
-                <Package className="size-5" aria-hidden="true" />
+                <Package aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
                 id="tracking-number"
@@ -242,12 +261,11 @@ export function PublicTrackingPage({ session, onSignOut }: {
                   size="icon"
                   disabled={isSearching}
                   aria-label={isSearching ? 'Searching shipment' : 'Search shipment'}
-                  className="size-10 rounded-full"
                 >
                   {isSearching ? (
-                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
-                    <Search className="size-4" aria-hidden="true" />
+                    <Search aria-hidden="true" />
                   )}
                 </Button>
               </InputGroupAddon>
@@ -261,7 +279,7 @@ export function PublicTrackingPage({ session, onSignOut }: {
           </form>
         </section>
 
-        {isCompactTop && (
+        {(isSearching || tracking !== null) && (
           <section className="mx-auto mt-docket-xl w-full max-w-3xl">
             {isSearching ? (
               <div className="tracking-result-enter flex flex-col gap-docket-lg" role="status" aria-label="Loading tracking details">

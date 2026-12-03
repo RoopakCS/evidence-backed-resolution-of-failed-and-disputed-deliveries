@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Package, PackageCheck, Pencil, Plus, Search } from 'lucide-react';
+import { MapPin, PackageCheck, Plus, Search } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
 import { getMyShipments } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
@@ -15,8 +15,11 @@ import {
 } from '../components/ui/card';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { PortalHeader } from '../components/PortalHeader';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../components/ui/empty';
+import { Skeleton } from '../components/ui/skeleton';
+import { Separator } from '../components/ui/separator';
 import type { LoginResponse } from '../types/auth';
-import { isShipmentEditable, type ShipmentStatus, type ShipmentSummary } from '../types/shipment';
+import { type ShipmentStatus, type ShipmentSummary } from '../types/shipment';
 
 const PAGE_SIZE = 20;
 
@@ -55,7 +58,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
       <CardHeader className="pb-docket-md">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle className="break-all text-base">
+            <CardTitle className="break-all tabular-nums">
               {shipment.trackingNumber}
             </CardTitle>
           </div>
@@ -64,9 +67,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
       </CardHeader>
       <CardContent>
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground">
-            <MapPin aria-hidden="true" />
-          </span>
+          <MapPin className="mt-docket-xs size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-sm font-semibold wrap-anywhere">{shipment.recipientName}</p>
             <p className="text-sm text-muted-foreground wrap-anywhere">
@@ -78,7 +79,8 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4">
+        <Separator className="my-docket-md" />
+        <div className="grid grid-cols-2 gap-docket-md tabular-nums">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Expected delivery</p>
             <p className="mt-1 text-sm font-semibold">{formatDate(shipment.expectedDeliveryDate)}</p>
@@ -93,14 +95,6 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
         <Button asChild variant="outline">
           <Link to={`/shipments/${shipment.id}`}>View details</Link>
         </Button>
-        {isShipmentEditable(shipment.status) && (
-          <Button asChild variant="subtle">
-            <Link to={`/shipments/${shipment.id}/edit`}>
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Edit shipment
-            </Link>
-          </Button>
-        )}
       </CardFooter>
     </Card>
   );
@@ -211,8 +205,8 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         id="main-content"
         className="mx-auto w-full max-w-7xl px-docket-md pt-docket-sm pb-docket-lg sm:px-docket-lg lg:px-docket-2xl lg:py-docket-xl"
       >
-        <div className="relative mb-docket-xl flex flex-col gap-docket-lg">
-          <div className="hidden justify-end lg:absolute lg:right-0 lg:top-0 lg:flex">
+        <div className="mb-docket-xl flex flex-col gap-docket-lg lg:flex-row-reverse lg:items-center lg:justify-between">
+          <div className="hidden lg:flex">
             <Button asChild>
               <Link to="/shipments/new">
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -220,15 +214,12 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
               </Link>
             </Button>
           </div>
-          <div className="flex flex-col items-center gap-docket-sm text-center">
-            <span className="grid size-12 place-items-center rounded-xl bg-secondary text-secondary-foreground" aria-hidden="true">
-              <Package className="size-6" />
-            </span>
-            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          <div className="flex flex-col gap-docket-sm">
+            <h1 className="font-display text-2xl font-medium sm:text-3xl">
               My shipments
             </h1>
             <p className="text-sm text-muted-foreground">
-              Check delivery status and review your recent shipments.
+              Delivery status, instructions, and proof for your parcels
             </p>
           </div>
             <p className="sr-only" aria-live="polite">
@@ -237,7 +228,7 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         </div>
 
         <section aria-label="Shipment list">
-          <div className="mx-auto mb-docket-xl w-full max-w-[425px]">
+          <div className="mb-docket-lg w-full max-w-lg">
             <label htmlFor="shipment-search" className="sr-only">
               Search shipments
             </label>
@@ -272,9 +263,10 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
           )}
 
           {isLoading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground" role="status">
-              Loading shipments…
-            </p>
+            <div className="grid gap-docket-lg md:grid-cols-2" role="status">
+              <span className="sr-only">Loading shipments…</span>
+              {[0, 1].map(item => <Card key={item}><CardHeader><Skeleton className="h-5 w-2/3" /></CardHeader><CardContent className="flex flex-col gap-docket-md"><Skeleton className="h-12 w-full" /><Skeleton className="h-5 w-1/2" /></CardContent></Card>)}
+            </div>
           ) : filteredShipments.length > 0 ? (
             <div className="grid grid-cols-1 gap-docket-lg md:grid-cols-2">
               {filteredShipments.map((shipment) => (
@@ -282,26 +274,9 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
               ))}
             </div>
           ) : shipments.length > 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <p className="font-semibold">No shipments match that search</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Try a tracking number, recipient name, or destination city.
-                </p>
-              </CardContent>
-            </Card>
+            <Empty className="py-docket-2xl"><EmptyHeader><EmptyTitle>No shipments match that search</EmptyTitle><EmptyDescription>Try a tracking number, recipient name, or destination city</EmptyDescription></EmptyHeader></Empty>
           ) : !error ? (
-            <Card>
-              <CardContent className="flex flex-col items-center py-12 text-center">
-                <span className="mb-4 grid size-12 place-items-center rounded-xl bg-secondary text-secondary-foreground">
-                  <PackageCheck aria-hidden="true" />
-                </span>
-                <p className="font-semibold">No shipments yet</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Shipments for your account will appear here.
-                </p>
-              </CardContent>
-            </Card>
+            <Empty className="py-docket-2xl"><EmptyHeader><EmptyMedia variant="icon"><PackageCheck aria-hidden="true" /></EmptyMedia><EmptyTitle>No shipments yet</EmptyTitle><EmptyDescription>Shipments for your account will appear here</EmptyDescription></EmptyHeader></Empty>
           ) : null}
 
           {hasMore && !error && (
