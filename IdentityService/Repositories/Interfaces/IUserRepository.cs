@@ -1,10 +1,13 @@
 using IdentityService.Models;
+using IdentityService.Models.Enums;
 
 namespace IdentityService.Repositories.Interfaces;
 
 public interface IUserRepository
 {
     Task<User?> GetByIdAsync(Guid id);
+
+    Task<IReadOnlyList<User>> GetAllAsync(Role? role = null, bool? isActive = null, string? search = null);
 
     Task<User?> GetByEmailAsync(string email);
 

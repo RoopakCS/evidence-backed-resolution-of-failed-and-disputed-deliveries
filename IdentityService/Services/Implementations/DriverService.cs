@@ -32,6 +32,17 @@ public class DriverService : IDriverService
         return MapToResponse(profile);
     }
 
+    public async Task<IReadOnlyList<DriverProfileResponse>> GetDriversAsync(
+        DriverVerificationStatus? verificationStatus = null,
+        DriverAvailabilityStatus? availabilityStatus = null)
+    {
+        var profiles = await _driverProfileRepository.GetAllAsync(
+            verificationStatus,
+            availabilityStatus);
+
+        return profiles.Select(MapToResponse).ToList();
+    }
+
     public async Task<DriverProfileResponse> UpsertDriverProfileAsync(Guid userId, DriverProfileRequest request)
     {
         var user = await _userRepository.GetByIdAsync(userId)
@@ -77,11 +88,21 @@ public class DriverService : IDriverService
             return MapToResponse(newProfile);
         }
 
+        var normalizedRegistration = request.VehicleRegistrationNumber.Trim();
+        var requiresReverification =
+            !string.Equals(existing.LicenseNumber, normalizedLicense, StringComparison.Ordinal) ||
+            !string.Equals(existing.VehicleRegistrationNumber, normalizedRegistration, StringComparison.OrdinalIgnoreCase);
+
         existing.LicenseNumber = normalizedLicense;
         existing.VehicleType = request.VehicleType.Trim();
-        existing.VehicleRegistrationNumber = request.VehicleRegistrationNumber.Trim();
+        existing.VehicleRegistrationNumber = normalizedRegistration;
 
-        // Re-require verification if license or vehicle registration changed
+        if (requiresReverification)
+        {
+            existing.VerificationStatus = DriverVerificationStatus.Pending;
+            existing.AvailabilityStatus = DriverAvailabilityStatus.Unavailable;
+        }
+
         await _driverProfileRepository.UpdateAsync(existing);
 
         return MapToResponse(existing);
@@ -142,6 +163,10 @@ public class DriverService : IDriverService
             VehicleRegistrationNumber = profile.VehicleRegistrationNumber,
             VerificationStatus = profile.VerificationStatus,
             AvailabilityStatus = profile.AvailabilityStatus,
+            FirstName = profile.User?.FirstName,
+            LastName = profile.User?.LastName,
+            Email = profile.User?.Email,
+            PhoneNumber = profile.User?.PhoneNumber,
             CreatedAt = profile.CreatedAt,
             UpdatedAt = profile.UpdatedAt
         };

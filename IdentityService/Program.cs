@@ -29,16 +29,32 @@ var builder = WebApplication.CreateBuilder(builderArguments);
 
 builder.Services.AddHealthChecks();
 
+var configuredCorsOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .ToArray();
+
+var allowedCorsOrigins = configuredCorsOrigins is { Length: > 0 }
+    ? configuredCorsOrigins
+    :
+    [
+        "http://localhost:55434",
+        "https://localhost:55434",
+        "http://localhost:55478",
+        "https://localhost:55478",
+        "http://localhost:55776",
+        "https://localhost:55776",
+        "http://localhost:5173",
+        "https://localhost:5173"
+    ];
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ClientApps", policy =>
     {
         policy
-            .WithOrigins(
-                "http://localhost:55434",
-                "https://localhost:55434",
-                "http://localhost:5173",
-                "https://localhost:5173")
+            .WithOrigins(allowedCorsOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod();
     });

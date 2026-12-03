@@ -1,5 +1,6 @@
 using IdentityService.Data;
 using IdentityService.Models;
+using IdentityService.Models.Enums;
 using IdentityService.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,28 @@ public class DriverProfileRepository : IDriverProfileRepository
     public async Task<DriverProfile?> GetByUserIdAsync(Guid userId)
     {
         return await _context.DriverProfiles
+            .Include(dp => dp.User)
             .FirstOrDefaultAsync(dp => dp.UserId == userId);
+    }
+
+    public async Task<IReadOnlyList<DriverProfile>> GetAllAsync(
+        DriverVerificationStatus? verificationStatus = null,
+        DriverAvailabilityStatus? availabilityStatus = null)
+    {
+        var query = _context.DriverProfiles
+            .AsNoTracking()
+            .Include(dp => dp.User)
+            .AsQueryable();
+
+        if (verificationStatus.HasValue)
+            query = query.Where(dp => dp.VerificationStatus == verificationStatus.Value);
+
+        if (availabilityStatus.HasValue)
+            query = query.Where(dp => dp.AvailabilityStatus == availabilityStatus.Value);
+
+        return await query
+            .OrderByDescending(dp => dp.CreatedAt)
+            .ToListAsync();
     }
 
     public async Task<bool> ExistsByLicenseNumberAsync(string licenseNumber, Guid? excludeUserId = null)

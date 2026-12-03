@@ -1,6 +1,7 @@
 using Docket.Security.Claims;
 using IdentityService.DTOs.Requests;
 using IdentityService.DTOs.Responses;
+using IdentityService.Models.Enums;
 using IdentityService.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -56,6 +57,24 @@ public class DriverController : ControllerBase
         var response = await _driverService.UpdateAvailabilityAsync(
             userId.Value,
             request.AvailabilityStatus);
+        return Ok(response);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "Administrator")]
+    public async Task<ActionResult<IReadOnlyList<DriverProfileResponse>>> GetDrivers(
+        [FromQuery] DriverVerificationStatus? verificationStatus,
+        [FromQuery] DriverAvailabilityStatus? availabilityStatus)
+    {
+        var response = await _driverService.GetDriversAsync(verificationStatus, availabilityStatus);
+        return Ok(response);
+    }
+
+    [HttpGet("{driverUserId:guid}")]
+    [Authorize(Roles = "Administrator")]
+    public async Task<ActionResult<DriverProfileResponse>> GetDriverByUserId(Guid driverUserId)
+    {
+        var response = await _driverService.GetDriverProfileAsync(driverUserId);
         return Ok(response);
     }
 

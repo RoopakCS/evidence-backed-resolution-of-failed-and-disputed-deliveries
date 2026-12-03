@@ -1,5 +1,6 @@
 using IdentityService.Data;
 using IdentityService.Models;
+using IdentityService.Models.Enums;
 using IdentityService.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,34 @@ public class UserRepository : IUserRepository
             .Include(u => u.CustomerProfile)
             .Include(u => u.DriverProfile)
             .FirstOrDefaultAsync(u => u.Id == id);
+    }
+
+    public async Task<IReadOnlyList<User>> GetAllAsync(
+        Role? role = null,
+        bool? isActive = null,
+        string? search = null)
+    {
+        var query = _context.Users.AsNoTracking();
+
+        if (role.HasValue)
+            query = query.Where(u => u.Role == role.Value);
+
+        if (isActive.HasValue)
+            query = query.Where(u => u.IsActive == isActive.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(u =>
+                u.FirstName.Contains(term) ||
+                u.LastName.Contains(term) ||
+                u.Email.Contains(term) ||
+                u.PhoneNumber.Contains(term));
+        }
+
+        return await query
+            .OrderByDescending(u => u.CreatedAt)
+            .ToListAsync();
     }
 
     public async Task<User?> GetByEmailAsync(string email)
