@@ -9,6 +9,8 @@ public class CreateUserRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Role != Role.Driver && (string.IsNullOrEmpty(Password) || Password.Length < 8 || Password.Length > 100))
+            yield return new ValidationResult("Password must be between 8 and 100 characters.", [nameof(Password)]);
         if (DriverProfile is not null && Role != Role.Driver)
             yield return new ValidationResult("Driver profile details are only valid for Driver accounts.", [nameof(DriverProfile)]);
     }
@@ -30,8 +32,6 @@ public class CreateUserRequest : IValidatableObject
     [StringLength(20, ErrorMessage = "Phone number cannot exceed 20 characters.")]
     public string PhoneNumber { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Password is required.")]
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be between 8 and 100 characters.")]
     public string Password { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Role is required.")]

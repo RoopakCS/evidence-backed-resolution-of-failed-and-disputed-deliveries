@@ -167,6 +167,18 @@ namespace ShipmentManagementService.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("LockedBy")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime>("OccurredAt")
                         .HasColumnType("datetime(6)");
 
@@ -176,6 +188,9 @@ namespace ShipmentManagementService.Migrations
 
                     b.Property<DateTime?>("ProcessedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

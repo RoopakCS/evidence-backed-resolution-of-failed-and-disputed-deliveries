@@ -1,3 +1,4 @@
+using Docket.Messaging;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Docket.Security.Extensions;
@@ -5,7 +6,6 @@ using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
-using MySqlConnector;
 using TicketManagementService.Clients;
 using TicketManagementService.Clients.Implementations;
 using TicketManagementService.Clients.Interfaces;
@@ -17,7 +17,8 @@ using TicketManagementService.Repositories.Interfaces;
 using TicketManagementService.Services.Implementations;
 using TicketManagementService.Services.Interfaces;
 
-Env.Load();
+Env.NoClobber().Load();
+if (File.Exists(Path.Combine("..", "docker-compose.yml"))) Env.NoClobber().Load(Path.Combine("..", ".env"));
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -79,20 +80,7 @@ builder.Services.PostConfigure<JwtBearerOptions>(
     options => options.MapInboundClaims = false);
 
 // ── Database ─────────────────────────────────────────────────────────────────
-var dbSettings = builder.Configuration
-    .GetSection(DatabaseSettings.SectionName)
-    .Get<DatabaseSettings>();
-
-var connectionString = dbSettings is not null && !string.IsNullOrWhiteSpace(dbSettings.Host)
-    ? new MySqlConnectionStringBuilder
-    {
-        Server = dbSettings.Host,
-        Port = (uint)(dbSettings.Port > 0 ? dbSettings.Port : 3306),
-        Database = dbSettings.Name,
-        UserID = dbSettings.Username,
-        Password = dbSettings.Password
-    }.ConnectionString
-    : "Server=localhost;Port=3311;Database=docket_ticket_management;User=root;Password=;";
+var connectionString = DatabaseSettings.CreateConnectionString(builder.Configuration);
 
 builder.Services.AddDbContext<TicketDbContext>(options =>
     options.UseMySql(
@@ -124,6 +112,7 @@ builder.Services.AddHttpClient<IDeliveryAttemptServiceClient, DeliveryAttemptSer
     client.Timeout = TimeSpan.FromSeconds(10);
 }).AddHttpMessageHandler<TransientHttpRetryHandler>();
 
+builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<TicketDbContext, TicketManagementService.Models.OutboxMessage>();
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────

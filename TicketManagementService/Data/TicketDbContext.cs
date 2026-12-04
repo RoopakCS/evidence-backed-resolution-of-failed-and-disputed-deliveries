@@ -23,9 +23,40 @@ public class TicketDbContext : DbContext
 
     public DbSet<TicketEvidenceReference> TicketEvidenceReferences => Set<TicketEvidenceReference>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in ChangeTracker.Entries<Ticket>().ToArray())
+        {
+            var ticket = entry.Entity;
+            object? evt = entry.State == EntityState.Added
+                ? new Contracts.TicketCreated { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow,
+                    TicketId = ticket.Id, ShipmentId = ticket.ShipmentId, Source = ticket.Source.ToString(), Severity = ticket.Severity.ToString() }
+                : entry.State == EntityState.Modified && entry.Property(t => t.Status).IsModified
+                    ? new Contracts.TicketStatusUpdated { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow,
+                        TicketId = ticket.Id, ShipmentId = ticket.ShipmentId, NewStatus = ticket.Status.ToString() } : null;
+            if (evt is null) continue;
+            // A failed save may be retried on this same context; retain its staged event.
+            if (OutboxMessages.Local.Any(m => m.EventType == evt.GetType().Name && m.Payload.Contains(ticket.Id.ToString()) && Entry(m).State == EntityState.Added)) continue;
+            var payload = System.Text.Json.JsonSerializer.Serialize(evt);
+            using var json = System.Text.Json.JsonDocument.Parse(payload);
+            OutboxMessages.Add(new OutboxMessage { EventId = json.RootElement.GetProperty("EventId").GetGuid(), EventType = evt.GetType().Name, Payload = payload });
+        }
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ProcessedEvent>(e => { e.ToTable("ProcessedEvents"); e.HasKey(m => m.Id); e.Property(m => m.EventType).HasMaxLength(100); e.HasIndex(m => m.EventId).IsUnique(); });
+        modelBuilder.Entity<OutboxMessage>(e => {
+            e.HasKey(m => m.Id); e.HasIndex(m => m.EventId).IsUnique();
+            e.Property(m => m.EventType).HasMaxLength(100); e.Property(m => m.LastError).HasMaxLength(2000);
+            e.Property(m => m.LockedBy).HasMaxLength(100);
+            e.HasIndex(m => m.ProcessedAt);
+            e.HasIndex(m => new { m.ProcessedAt, m.FailedAt, m.LockedUntil }).HasDatabaseName("IX_OutboxMessages_Claimable");
+        });
 
         // ── Ticket ──────────────────────────────────────────────────────────
         modelBuilder.Entity<Ticket>(entity =>

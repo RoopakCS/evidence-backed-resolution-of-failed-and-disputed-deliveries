@@ -155,7 +155,7 @@ export default function App() {
     {loading && <p role="status">Loading shipments and drivers…</p>}
     <details className="driver-accounts"><summary>Create driver / Manage drivers ({data.driverAccounts.length})</summary>
       <CreateDriverForm disabled={busy || loading} onBusyChange={value => { setBusy(value); if (value) { setError(''); setSuccess('') } }} onError={fail} onCreated={async user => {
-        setSuccess('Driver account created for ' + user.email + '. Review their details below and verify them. They can then sign in and set themselves Available.')
+        setSuccess('Driver account created for ' + user.email + '. An activation email has been queued. The driver must use the email link to set their password before signing in. Review and verify their details before they can set themselves Available.')
         await refresh()
       }} />
       <h2>Driver accounts</h2><p>Review licence and vehicle details before marking a driver verified.</p>

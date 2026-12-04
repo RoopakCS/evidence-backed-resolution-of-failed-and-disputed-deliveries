@@ -28,6 +28,8 @@ public class MailKitEmailService : IEmailService
         EmailMessage message,
         CancellationToken cancellationToken = default)
     {
+        if (!_settings.DeliveryEnabled || _settings.ConfigurationError is not null)
+            return EmailSendResult.Failed("Email delivery is disabled or SMTP is not configured.", isTransient: true);
         if (!IsValidEmail(message.ToEmail))
         {
             _logger.LogWarning("Invalid recipient email address: {ToEmail}", message.ToEmail);
@@ -60,7 +62,7 @@ public class MailKitEmailService : IEmailService
         {
             using var client = new SmtpClient();
             var secureSocket = _settings.EnableSsl
-                ? SecureSocketOptions.StartTlsWhenAvailable
+                ? (_settings.SmtpPort == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls)
                 : SecureSocketOptions.None;
 
             await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, secureSocket, timeoutCts.Token);

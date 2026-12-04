@@ -1,3 +1,4 @@
+using Docket.Messaging;
 using System.Text.Json.Serialization;
 using Docket.Security.Extensions;
 using DotNetEnv;
@@ -11,7 +12,8 @@ using ShipmentManagementService.Repositories.Interfaces;
 using ShipmentManagementService.Services.Implementations;
 using ShipmentManagementService.Services.Interfaces;
 
-Env.Load();
+Env.NoClobber().Load();
+if (File.Exists(Path.Combine("..", "docker-compose.yml"))) Env.NoClobber().Load(Path.Combine("..", ".env"));
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,6 +64,7 @@ builder.Services.AddScoped<IInstructionService, InstructionService>();
 builder.Services.AddScoped<IRescheduleService, RescheduleService>();
 builder.Services.AddScoped<IReturnService, ReturnService>();
 
+builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<ShipmentDbContext, ShipmentManagementService.Models.OutboxMessage>();
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────

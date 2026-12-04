@@ -11,6 +11,7 @@ public class IdentityDbContext : DbContext
     {
     }
 
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
     public DbSet<User> Users => Set<User>();
 
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
@@ -19,9 +20,18 @@ public class IdentityDbContext : DbContext
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AccountToken>(e => { e.HasKey(t => t.Id); e.Property(t => t.TokenHash).HasMaxLength(64); e.Property(t => t.Purpose).HasMaxLength(20); e.HasIndex(t => t.TokenHash).IsUnique(); });
+        modelBuilder.Entity<OutboxMessage>(e => {
+            e.HasKey(m => m.Id); e.HasIndex(m => m.EventId).IsUnique();
+            e.Property(m => m.EventType).HasMaxLength(100); e.Property(m => m.LastError).HasMaxLength(2000);
+            e.Property(m => m.LockedBy).HasMaxLength(100);
+            e.HasIndex(m => new { m.ProcessedAt, m.FailedAt, m.LockedUntil });
+        });
 
         // ── User ────────────────────────────────────────────────────────────
         modelBuilder.Entity<User>(entity =>

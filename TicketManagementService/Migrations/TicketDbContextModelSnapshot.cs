@@ -125,11 +125,9 @@ namespace TicketManagementService.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EventId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_OutboxMessages_EventId");
+                        .IsUnique();
 
-                    b.HasIndex("ProcessedAt")
-                        .HasDatabaseName("IX_OutboxMessages_ProcessedAt");
+                    b.HasIndex("ProcessedAt");
 
                     b.HasIndex("ProcessedAt", "FailedAt", "LockedUntil")
                         .HasDatabaseName("IX_OutboxMessages_Claimable");
@@ -157,10 +155,9 @@ namespace TicketManagementService.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EventId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_ProcessedEvents_EventId");
+                        .IsUnique();
 
-                    b.ToTable("ProcessedEvents");
+                    b.ToTable("ProcessedEvents", (string)null);
                 });
 
             modelBuilder.Entity("TicketManagementService.Models.Ticket", b =>

@@ -1,308 +1,124 @@
 using Contracts;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using NotificationService.BackgroundServices;
 using NotificationService.Clients.Interfaces;
 using NotificationService.Configuration;
+using NotificationService.Data;
+using NotificationService.Handlers.Driver;
+using NotificationService.Messaging.Serialization;
 using NotificationService.Models;
 using NotificationService.Models.Enums;
-using NotificationService.Repositories.Interfaces;
 using NotificationService.Services.Implementations;
 using NotificationService.Services.Interfaces;
 using Xunit;
 
 namespace NotificationService.Tests;
 
-public class NotificationEventHandlerTests
+public sealed class NotificationEventHandlerTests : IDisposable
 {
-    private readonly Mock<IProcessedEventRepository> _processedEventRepo = new();
-    private readonly Mock<IShipmentServiceClient> _shipmentClient = new();
-    private readonly Mock<IIdentityServiceClient> _identityClient = new();
-    private readonly Mock<IPreferenceRepository> _preferenceRepo = new();
-    private readonly Mock<INotificationRepository> _notificationRepo = new();
-    private readonly IEmailTemplateService _templateService = new EmailTemplateService();
-    private readonly Mock<IEmailService> _emailService = new();
-    private readonly NotificationEventHandler _sut;
-
+    private readonly SqliteConnection connection = new("Data Source=:memory:");
+    private readonly ServiceProvider services;
+    private readonly NotificationDbContext db;
+    private readonly Mock<IEmailService> email = new();
+    private readonly Mock<IShipmentServiceClient> shipments = new();
+    private readonly EmailSettings settings = new();
+    private readonly Guid userId = Guid.NewGuid();
     public NotificationEventHandlerTests()
     {
-        _sut = new NotificationEventHandler(
-            _processedEventRepo.Object,
-            _shipmentClient.Object,
-            _identityClient.Object,
-            _preferenceRepo.Object,
-            _notificationRepo.Object,
-            _templateService,
-            _emailService.Object,
-            NullLogger<NotificationEventHandler>.Instance);
+        connection.Open();
+        var registrations = new ServiceCollection();
+        registrations.AddDbContext<NotificationDbContext>(o => o.UseSqlite(connection));
+        registrations.AddSingleton(email.Object);
+        registrations.AddSingleton(Mock.Of<IIdentityServiceClient>());
+        services = registrations.BuildServiceProvider();
+        db = services.GetRequiredService<NotificationDbContext>(); db.Database.EnsureCreated();
+        shipments.Setup(s => s.GetCustomerIdByShipmentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(userId);
     }
-
-    private void SetupValidRecipient(Guid shipmentId, Guid customerId, string email = "customer@example.com")
-    {
-        _processedEventRepo
-            .Setup(r => r.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-        _shipmentClient
-            .Setup(c => c.GetCustomerIdByShipmentAsync(shipmentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(customerId);
-        _identityClient
-            .Setup(c => c.GetUserContactAsync(customerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserContactInfo(email, "Test Customer"));
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-123"));
-    }
-
+    private NotificationIntentService Intents() => new(db, Options.Create(new AdminNotificationSettings()));
+    private NotificationEventHandler Handler() => new(shipments.Object, new EmailTemplateService(), Intents());
+    private DeliveryAttemptCompleted Completed() => new() { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, AttemptId = Guid.NewGuid(), ShipmentId = Guid.NewGuid() };
+    private EmailDeliveryWorker Worker() => new(services.GetRequiredService<IServiceScopeFactory>(), Options.Create(settings), NullLogger<EmailDeliveryWorker>.Instance);
     [Fact]
-    public async Task HandleShipmentInstructionUpdatedAsync_SendsExpectedEmail()
+    public async Task DuplicateProducesOneNotificationAndDeliveryWithoutSendingEmail()
     {
-        var shipmentId = Guid.NewGuid();
-        var customerId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, customerId);
-
-        EmailMessage? sent = null;
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((m, _) => sent = m)
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-1"));
-
-        await _sut.HandleShipmentInstructionUpdatedAsync(new ShipmentInstructionUpdated
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            ShipmentId = shipmentId,
-            InstructionId = Guid.NewGuid(),
-            State = "Active"
-        });
-
-        Assert.NotNull(sent);
-        Assert.Equal("Your delivery instructions have been updated", sent!.Subject);
-        Assert.Equal("customer@example.com", sent.ToEmail);
+        var evt = Completed(); await Handler().HandleDeliveryAttemptCompletedAsync(evt); await Handler().HandleDeliveryAttemptCompletedAsync(evt);
+        Assert.Equal(1, await db.Notifications.CountAsync()); Assert.Equal(1, await db.NotificationDeliveries.CountAsync()); Assert.Equal(1, await db.ProcessedEvents.CountAsync());
+        email.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
-
     [Fact]
-    public async Task HandleDeliveryAttemptCompletedAsync_SendsExpectedEmail()
+    public async Task DisabledEmailStillCreatesInboxNotification()
     {
-        var shipmentId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, Guid.NewGuid());
-
-        EmailMessage? sent = null;
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((m, _) => sent = m)
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-2"));
-
-        await _sut.HandleDeliveryAttemptCompletedAsync(new DeliveryAttemptCompleted
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = shipmentId
-        });
-
-        Assert.NotNull(sent);
-        Assert.Equal("Your shipment has been delivered", sent!.Subject);
+        db.NotificationPreferences.Add(new NotificationPreference { UserId = userId, Channel = NotificationChannel.Email, Enabled = false }); await db.SaveChangesAsync();
+        await Handler().HandleDeliveryAttemptCompletedAsync(Completed());
+        Assert.Single(await db.Notifications.ToListAsync()); Assert.Empty(await db.NotificationDeliveries.ToListAsync()); Assert.Single(await db.ProcessedEvents.ToListAsync());
     }
-
     [Fact]
-    public async Task HandleDeliveryAttemptFailedAsync_SendsExpectedEmail()
+    public async Task MissingSmtpLeavesPendingDeliveryWithNoAttempts()
     {
-        var shipmentId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, Guid.NewGuid());
-
-        EmailMessage? sent = null;
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((m, _) => sent = m)
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-3"));
-
-        await _sut.HandleDeliveryAttemptFailedAsync(new DeliveryAttemptFailed
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = shipmentId,
-            Reason = "Recipient unavailable"
-        });
-
-        Assert.NotNull(sent);
-        Assert.Equal("Delivery attempt unsuccessful", sent!.Subject);
-        Assert.Contains("Recipient unavailable", sent.PlainTextBody);
+        await Handler().HandleDeliveryAttemptCompletedAsync(Completed()); await Worker().DeliverBatchAsync(default);
+        var delivery = await db.NotificationDeliveries.SingleAsync(); Assert.Equal(DeliveryStatus.Pending, delivery.Status); Assert.Equal(0, delivery.Attempts);
+        email.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
-
     [Fact]
-    public async Task HandleTicketCreatedAsync_SendsExpectedEmail()
+    public async Task TransientEmailFailureSchedulesRetryThenStopsAtLimit()
     {
-        var shipmentId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, Guid.NewGuid());
-
-        EmailMessage? sent = null;
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((m, _) => sent = m)
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-4"));
-
-        await _sut.HandleTicketCreatedAsync(new TicketCreated
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            TicketId = Guid.NewGuid(),
-            ShipmentId = shipmentId,
-            Source = "AutoRule",
-            Severity = "High"
-        });
-
-        Assert.NotNull(sent);
-        Assert.Equal("Your support ticket has been created", sent!.Subject);
+        settings.DeliveryEnabled = true; settings.SmtpHost = "mock.invalid"; settings.FromEmail = "sender@example.com"; settings.MaxAttempts = 2;
+        await Intents().PersistAsync(Guid.NewGuid(), "DriverActivated", userId, NotificationType.General, userId, "Account", new EmailTemplate { Subject = "Test", HtmlBody = "Test", PlainTextBody = "Test" }, default, "driver@example.com");
+        email.Setup(e => e.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>())).ReturnsAsync(EmailSendResult.Failed("Temporary failure", true));
+        await Worker().DeliverBatchAsync(default); db.ChangeTracker.Clear();
+        var first = await db.NotificationDeliveries.SingleAsync(); Assert.Equal(DeliveryStatus.Pending, first.Status); Assert.Equal(1, first.Attempts); Assert.True(first.NextAttemptAt > DateTime.UtcNow);
+        first.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1); await db.SaveChangesAsync();
+        await Worker().DeliverBatchAsync(default); db.ChangeTracker.Clear();
+        var final = await db.NotificationDeliveries.SingleAsync(); Assert.Equal(DeliveryStatus.Failed, final.Status); Assert.Equal(2, final.Attempts);
     }
-
     [Fact]
-    public async Task HandleTicketStatusUpdatedAsync_SendsExpectedEmail()
+    public async Task DriverLinkIsKeptOutOfInboxAndNameIsEscaped()
     {
-        var shipmentId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, Guid.NewGuid());
-
-        EmailMessage? sent = null;
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<EmailMessage, CancellationToken>((m, _) => sent = m)
-            .ReturnsAsync(EmailSendResult.Succeeded("msg-5"));
-
-        await _sut.HandleTicketStatusUpdatedAsync(new TicketStatusUpdated
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            TicketId = Guid.NewGuid(),
-            ShipmentId = shipmentId,
-            NewStatus = "Resolved"
-        });
-
-        Assert.NotNull(sent);
-        Assert.Equal("Your support ticket status has changed", sent!.Subject);
-        Assert.Contains("Resolved", sent.PlainTextBody);
+        await new DriverAccountHandler(Intents()).HandleAsync(new DriverCreated { EventId = Guid.NewGuid(), UserId = userId, Email = "driver@example.com", FullName = "<script>", ActionUrl = "https://driver.example/account#token=secret", ExpiresAt = DateTime.UtcNow.AddHours(1) }, default);
+        Assert.DoesNotContain("secret", (await db.Notifications.SingleAsync()).Body);
+        var delivery = await db.NotificationDeliveries.SingleAsync(); Assert.Contains("token=secret", delivery.HtmlBody); Assert.DoesNotContain("<script>", delivery.HtmlBody);
     }
-
     [Fact]
-    public async Task HandleEvent_DoesNotSendEmail_WhenEmailPreferenceIsDisabled()
+    public async Task DispatcherRejectsInvalidIdentityAndUnknownType()
     {
-        var shipmentId = Guid.NewGuid();
-        var customerId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, customerId);
-
-        _preferenceRepo
-            .Setup(r => r.GetByUserAndChannelAsync(customerId, NotificationChannel.Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new NotificationPreference
-            {
-                UserId = customerId,
-                Channel = NotificationChannel.Email,
-                Enabled = false
-            });
-
-        await _sut.HandleDeliveryAttemptCompletedAsync(new DeliveryAttemptCompleted
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = shipmentId
-        });
-
-        _emailService.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        var dispatcher = new NotificationEventDispatcher(Handler(), new DriverAccountHandler(Intents()), db);
+        var evt = Completed(); var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(evt);
+        await Assert.ThrowsAsync<InvalidDataException>(() => dispatcher.DispatchAsync("unknown", bytes, null, default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => dispatcher.DispatchAsync("unknown", bytes, evt.EventId.ToString(), default));
+        Assert.Empty(await db.ProcessedEvents.ToListAsync());
     }
-
     [Fact]
-    public async Task HandleEvent_RecordsFailedDelivery_WhenRecipientEmailMissing()
+    public async Task AllCustomerEventsPersist()
     {
-        var shipmentId = Guid.NewGuid();
-        var customerId = Guid.NewGuid();
-        _processedEventRepo.Setup(r => r.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _shipmentClient.Setup(c => c.GetCustomerIdByShipmentAsync(shipmentId, It.IsAny<CancellationToken>())).ReturnsAsync(customerId);
-        _identityClient.Setup(c => c.GetUserContactAsync(customerId, It.IsAny<CancellationToken>())).ReturnsAsync((UserContactInfo?)null);
-
-        NotificationDelivery? recorded = null;
-        _notificationRepo
-            .Setup(r => r.AddDeliveryAsync(It.IsAny<NotificationDelivery>(), It.IsAny<CancellationToken>()))
-            .Callback<NotificationDelivery, CancellationToken>((d, _) => recorded = d)
-            .Returns(Task.CompletedTask);
-
-        await _sut.HandleDeliveryAttemptCompletedAsync(new DeliveryAttemptCompleted
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = shipmentId
-        });
-
-        _emailService.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        Assert.NotNull(recorded);
-        Assert.Equal(DeliveryStatus.Failed, recorded!.Status);
+        var h = Handler(); var shipment = Guid.NewGuid(); await h.HandleDeliveryAttemptCompletedAsync(Completed());
+        await h.HandleDeliveryAttemptFailedAsync(new() { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, AttemptId = Guid.NewGuid(), ShipmentId = shipment, Reason = "No answer" });
+        await h.HandleShipmentInstructionUpdatedAsync(new() { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, ShipmentId = shipment, InstructionId = Guid.NewGuid(), State = "Active" });
+        await h.HandleShipmentOutForDeliveryAsync(new() { EventId = Guid.NewGuid(), CustomerId = userId, ShipmentId = shipment, TrackingNumber = "TRACK-1" });
+        await h.HandleTicketCreatedAsync(new() { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, ShipmentId = shipment, TicketId = Guid.NewGuid(), Source = "CustomerDispute", Severity = "High" });
+        await h.HandleTicketStatusUpdatedAsync(new() { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, ShipmentId = shipment, TicketId = Guid.NewGuid(), NewStatus = "Resolved" });
+        Assert.Equal(6, await db.Notifications.CountAsync()); Assert.Equal(6, await db.NotificationDeliveries.CountAsync());
     }
-
     [Fact]
-    public async Task HandleEvent_RecordsFailedDelivery_WhenEmailProviderFails()
+    public void TemplatesEscapeTextAndOmitDatabaseIds()
     {
-        var shipmentId = Guid.NewGuid();
-        SetupValidRecipient(shipmentId, Guid.NewGuid());
-        _emailService
-            .Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(EmailSendResult.Failed("SMTP connection refused", isTransient: true));
-
-        NotificationDelivery? recorded = null;
-        _notificationRepo
-            .Setup(r => r.AddDeliveryAsync(It.IsAny<NotificationDelivery>(), It.IsAny<CancellationToken>()))
-            .Callback<NotificationDelivery, CancellationToken>((d, _) => recorded = d)
-            .Returns(Task.CompletedTask);
-
-        await _sut.HandleDeliveryAttemptCompletedAsync(new DeliveryAttemptCompleted
-        {
-            EventId = Guid.NewGuid(),
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = shipmentId
-        });
-
-        Assert.NotNull(recorded);
-        Assert.Equal(DeliveryStatus.Failed, recorded!.Status);
-        Assert.Equal("SMTP connection refused", recorded.LastError);
-        Assert.Equal(1, recorded.Attempts);
+        var evt = new DeliveryAttemptFailed { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow, AttemptId = Guid.NewGuid(), ShipmentId = Guid.NewGuid(), Reason = "<script>alert(1)</script>" };
+        var template = new EmailTemplateService().BuildDeliveryAttemptFailed(evt);
+        Assert.DoesNotContain("<script>", template.HtmlBody); Assert.DoesNotContain(evt.ShipmentId.ToString(), template.HtmlBody); Assert.DoesNotContain(evt.AttemptId.ToString(), template.PlainTextBody);
     }
-
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(8, true)]
+    public void ConsumerRetriesStopAtConfiguredLimit(int retries, bool dead) =>
+        Assert.Equal(dead, NotificationService.Messaging.Consumers.ConsumerRetryPolicy.ShouldDeadLetter(new HttpRequestException(), retries, 3));
     [Fact]
-    public async Task HandleEvent_SkipsProcessing_WhenEventIsDuplicate()
-    {
-        var eventId = Guid.NewGuid();
-        _processedEventRepo
-            .Setup(r => r.ExistsAsync(eventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
-        await _sut.HandleDeliveryAttemptCompletedAsync(new DeliveryAttemptCompleted
-        {
-            EventId = eventId,
-            OccurredAt = DateTime.UtcNow,
-            AttemptId = Guid.NewGuid(),
-            ShipmentId = Guid.NewGuid()
-        });
-
-        _shipmentClient.Verify(c => c.GetCustomerIdByShipmentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-        _emailService.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task MailKitEmailService_ReturnsPermanentFailure_WhenEmailIsInvalid()
-    {
-        var service = new MailKitEmailService(
-            Options.Create(new EmailSettings { SmtpHost = "smtp.example.com", FromEmail = "noreply@docket.local" }),
-            NullLogger<MailKitEmailService>.Instance);
-
-        var result = await service.SendAsync(new EmailMessage
-        {
-            ToEmail = "not-an-email",
-            Subject = "Test",
-            HtmlBody = "<p>Test</p>",
-            PlainTextBody = "Test"
-        });
-
-        Assert.False(result.Success);
-        Assert.False(result.IsTransient);
-        Assert.Equal("Invalid recipient email address.", result.ErrorMessage);
-    }
+    public void PermanentPayloadFailureGoesStraightToDeadLetters() =>
+        Assert.True(NotificationService.Messaging.Consumers.ConsumerRetryPolicy.ShouldDeadLetter(new InvalidDataException(), 0, 3));
+    public void Dispose() { services.Dispose(); connection.Dispose(); }
 }

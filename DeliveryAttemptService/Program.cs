@@ -1,3 +1,4 @@
+using Docket.Messaging;
 using System.Text.Json.Serialization;
 using DeliveryAttemptService.Configuration;
 using DeliveryAttemptService.Data;
@@ -11,7 +12,8 @@ using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
-Env.Load();
+Env.NoClobber().Load();
+if (File.Exists(Path.Combine("..", "docker-compose.yml"))) Env.NoClobber().Load(Path.Combine("..", ".env"));
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,6 +72,7 @@ builder.Services.AddHostedService<TemporaryEvidenceCleanup>();
 builder.Services.AddHttpClient<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IOfflineSyncService, OfflineSyncService>();
 
+builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<DeliveryAttemptDbContext, DeliveryAttemptService.Models.OutboxMessage>();
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────
