@@ -14,9 +14,9 @@ public sealed class EmailTemplateService : IEmailTemplateService
     public EmailTemplate BuildDeliveryAttemptFailed(DeliveryAttemptFailed evt, string? recipientName = null) =>
         Render("Delivery attempt unsuccessful", $"The delivery attempt at {evt.OccurredAt:yyyy-MM-dd HH:mm} UTC was unsuccessful. Reason: {evt.Reason}. Open Docket to review evidence and delivery options.", recipientName);
     public EmailTemplate BuildTicketCreated(TicketCreated evt, string? recipientName = null) =>
-        Render("Your support ticket has been created", "Your support ticket has been created. Open Docket for updates and the case timeline.", recipientName);
+        Render("Your support ticket has been created", evt.BlocksDelivery ? "A support ticket has been opened for your delivery issue. Further delivery attempts are on hold until support resolves it. Open Docket for updates." : "Your support ticket has been created. Open Docket for updates and the case timeline.", recipientName);
     public EmailTemplate BuildTicketStatusUpdated(TicketStatusUpdated evt, string? recipientName = null) =>
-        Render("Your support ticket status has changed", $"Your support ticket status is now {evt.NewStatus}. Open Docket to review the case timeline.", recipientName);
+        Render("Your support ticket status has changed", $"Your support ticket status is now {evt.NewStatus}. Next action: {evt.NextAction ?? "See case details"}. Open Docket to review the case timeline.", recipientName);
     private static EmailTemplate Render(string subject, string text, string? name) => new() {
         Subject = subject, PlainTextBody = text,
         HtmlBody = BuildMessage(subject, string.IsNullOrWhiteSpace(name) ? "Hello," : $"Hello {WebUtility.HtmlEncode(name)},", WebUtility.HtmlEncode(text))

@@ -79,6 +79,45 @@ namespace TicketManagementService.Migrations
                         .HasDatabaseName("IX_ExceptionRules_Name");
 
                     b.ToTable("ExceptionRules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c8e802f3-04b4-4c94-985e-0bca95ed3101"),
+                            Active = true,
+                            Configuration = "{\"MatchFailureReasons\":[\"AddressIssue\",\"AccessBlocked\",\"RecipientRefused\",\"Other\"]}",
+                            CreatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Description = "Hold delivery for address, access, refusal and other failures until a next action is recorded.",
+                            Name = "Delivery issue requires resolution",
+                            RuleType = "BlockingDeliveryFailure",
+                            Severity = "High",
+                            UpdatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedBy = new Guid("00000000-0000-0000-0000-000000000000")
+                        });
+                });
+
+            modelBuilder.Entity("TicketManagementService.Models.FailureEvaluationReceipt", b =>
+                {
+                    b.Property<Guid>("AttemptId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ShipmentId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("AttemptId");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.ToTable("FailureEvaluationReceipts");
                 });
 
             modelBuilder.Entity("TicketManagementService.Models.OutboxMessage", b =>
@@ -169,6 +208,9 @@ namespace TicketManagementService.Migrations
                     b.Property<Guid?>("AssignedAgentId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("BlocksDelivery")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime(6)");
 
@@ -191,6 +233,10 @@ namespace TicketManagementService.Migrations
 
                     b.Property<Guid?>("MatchingRuleId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("NextAction")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
 
                     b.Property<string>("Resolution")
                         .HasMaxLength(4000)

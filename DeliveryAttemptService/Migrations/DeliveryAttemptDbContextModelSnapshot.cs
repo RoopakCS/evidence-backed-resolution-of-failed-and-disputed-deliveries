@@ -533,6 +533,9 @@ namespace DeliveryAttemptService.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("BlockingAttemptId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid>("LatestAssignmentId")
                         .HasColumnType("char(36)");
 

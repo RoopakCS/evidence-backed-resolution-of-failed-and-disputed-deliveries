@@ -12,18 +12,32 @@ using Microsoft.EntityFrameworkCore;
 namespace DeliveryAttemptService.Controllers;
 
 [ApiController, Route("api/dispatch"), Authorize(Roles = "Administrator")]
-public class DispatchController(DeliveryAttemptDbContext db, IIdempotencyService idempotency) : ControllerBase
+public class DispatchController(DeliveryAttemptDbContext db, IIdempotencyService idempotency, TicketClearanceClient clearance) : ControllerBase
 {
     [HttpGet("shipments")]
     public async Task<IActionResult> List([FromQuery] DispatchStage stage = DispatchStage.AwaitingReturn, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(stage)) throw new ServiceException(400, "Invalid dispatch stage.");
-        return Ok(await (from state in db.ShipmentDispatches.AsNoTracking()
+        var rows = await (from state in db.ShipmentDispatches.AsNoTracking()
                          join assignment in db.DriverAssignments.AsNoTracking() on state.LatestAssignmentId equals assignment.Id
-                         where state.Stage == stage
-                         orderby state.UpdatedAt
+                         where state.Stage == stage orderby state.UpdatedAt
                          select new { state.ShipmentId, state.LatestAssignmentId, state.Stage, state.Revision, state.UpdatedAt,
-                             assignment.TrackingNumber, assignment.RecipientName, assignment.ClosedAt }).ToListAsync(ct));
+                             state.BlockingAttemptId, assignment.TrackingNumber, assignment.RecipientName, assignment.ClosedAt }).ToListAsync(ct);
+        var result = new List<object>();
+        foreach (var row in rows)
+        {
+            var held = row.BlockingAttemptId.HasValue;
+            if (row.BlockingAttemptId is Guid attemptId)
+            {
+                try { await clearance.EnsureRetryAllowedAsync(row.ShipmentId, attemptId, ct); held = false; }
+                catch (ServiceException) { }
+                catch (HttpRequestException) { }
+                catch (TaskCanceledException) when (!ct.IsCancellationRequested) { }
+            }
+            result.Add(new { row.ShipmentId, row.LatestAssignmentId, row.Stage, row.Revision, row.UpdatedAt,
+                row.TrackingNumber, row.RecipientName, row.ClosedAt, deliveryHeld = held });
+        }
+        return Ok(result);
     }
 
     [HttpGet("shipments/{shipmentId:guid}/history")]

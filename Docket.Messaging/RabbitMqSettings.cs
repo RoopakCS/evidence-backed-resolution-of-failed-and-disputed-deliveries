@@ -11,12 +11,19 @@ public sealed class RabbitMqSettings
     public string Password { get; set; } = "";
     public string VirtualHost { get; set; } = "/";
     public string Exchange { get; set; } = "docket.events";
+    public string TicketQueue { get; set; } = "ticket.failure.events";
     public string Queue { get; set; } = "notification.events";
     public string DeadLetterExchange { get; set; } = "docket.events.dlx";
     public string DeadLetterQueue { get; set; } = "notification.events.dlq";
     public int PublisherRetryBaseSeconds { get; set; } = 5;
     public int PublisherRetryMaxSeconds { get; set; } = 900;
     public int[] RetryDelaysSeconds { get; set; } = [10, 60, 300];
+    public RabbitMqSettings ForSubscriber(string queue, params string[] types) => new() {
+        Host = Host, Port = Port, User = User, Password = Password, VirtualHost = VirtualHost,
+        Exchange = Exchange, Queue = queue, DeadLetterExchange = DeadLetterExchange,
+        DeadLetterQueue = queue + ".dlq", RetryDelaysSeconds = RetryDelaysSeconds,
+        RoutingKeys = types.ToDictionary(t => t, t => RoutingKeys[t])
+    };
     public static RabbitMqSettings Load(IConfiguration config)
     {
         var value = config.GetSection("RabbitMQ").Get<RabbitMqSettings>() ?? new();

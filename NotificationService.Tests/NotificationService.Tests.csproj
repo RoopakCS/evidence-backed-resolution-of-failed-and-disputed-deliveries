@@ -24,4 +24,5 @@
   </ItemGroup>
 
 <ItemGroup><ProjectReference Include="../IdentityService/IdentityService.csproj" /><ProjectReference Include="../TicketManagementService/TicketManagementService.csproj" /></ItemGroup>
+<ItemGroup><ProjectReference Include="../DeliveryAttemptService/DeliveryAttemptService.csproj" /></ItemGroup>
 </Project>

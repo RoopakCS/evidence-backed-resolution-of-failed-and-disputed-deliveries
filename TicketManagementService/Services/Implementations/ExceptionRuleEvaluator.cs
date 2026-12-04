@@ -95,6 +95,7 @@ public class ExceptionRuleEvaluator : IExceptionRuleEvaluator
                 DeliveryAttemptId = failedEvent.AttemptId,
                 CustomerId = customerId,
                 DriverId = driverId,
+                BlocksDelivery = true,
                 Source = TicketSource.AutomaticRule,
                 TicketType = match.TicketType,
                 Severity = match.Rule.Severity,
@@ -121,6 +122,8 @@ public class ExceptionRuleEvaluator : IExceptionRuleEvaluator
                     sourceEventId = failedEvent.EventId,
                     attemptId = failedEvent.AttemptId,
                     failureReason = failedEvent.Reason,
+                    failureSubReason = failedEvent.FailureSubReason,
+                    attemptNote = failedEvent.AttemptNote,
                     attemptCountForShipment
                 }),
                 CreatedAt = now

@@ -1,4 +1,4 @@
-namespace NotificationService.Messaging.Consumers;
+namespace Docket.Messaging;
 
 public static class ConsumerRetryPolicy
 {

@@ -116,9 +116,9 @@ public sealed class NotificationEventHandlerTests : IDisposable
     [InlineData(3, true)]
     [InlineData(8, true)]
     public void ConsumerRetriesStopAtConfiguredLimit(int retries, bool dead) =>
-        Assert.Equal(dead, NotificationService.Messaging.Consumers.ConsumerRetryPolicy.ShouldDeadLetter(new HttpRequestException(), retries, 3));
+        Assert.Equal(dead, Docket.Messaging.ConsumerRetryPolicy.ShouldDeadLetter(new HttpRequestException(), retries, 3));
     [Fact]
     public void PermanentPayloadFailureGoesStraightToDeadLetters() =>
-        Assert.True(NotificationService.Messaging.Consumers.ConsumerRetryPolicy.ShouldDeadLetter(new InvalidDataException(), 0, 3));
+        Assert.True(Docket.Messaging.ConsumerRetryPolicy.ShouldDeadLetter(new InvalidDataException(), 0, 3));
     public void Dispose() { services.Dispose(); connection.Dispose(); }
 }

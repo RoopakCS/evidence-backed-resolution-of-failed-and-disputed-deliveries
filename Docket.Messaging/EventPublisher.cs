@@ -22,6 +22,8 @@ public sealed class EventPublisher(RabbitMqConnection connection, RabbitMqSettin
         var conn = await connection.GetAsync(ct);
         await using var channel = await conn.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
         await NotificationTopology.DeclareAsync(channel, settings, ct);
+        if (eventType == nameof(Contracts.DeliveryAttemptFailed))
+            await NotificationTopology.DeclareAsync(channel, settings.ForSubscriber(settings.TicketQueue, eventType), ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         await channel.BasicPublishAsync(settings.Exchange, route, true, new BasicProperties

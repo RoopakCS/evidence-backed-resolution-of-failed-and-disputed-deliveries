@@ -8,6 +8,7 @@ public enum AssignmentClosureReason { Delivered, DeliveryFailed, Cancelled, Reas
 public class ShipmentDispatch
 {
     public Guid ShipmentId { get; set; }
+    public Guid? BlockingAttemptId { get; set; }
     public Guid LatestAssignmentId { get; set; }
     public DispatchStage Stage { get; set; }
     public long Revision { get; set; }

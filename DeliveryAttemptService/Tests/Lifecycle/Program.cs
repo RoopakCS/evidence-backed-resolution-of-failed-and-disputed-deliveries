@@ -130,6 +130,7 @@ try
     builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
     builder.Services.AddScoped<IDeliveryAttemptRepository, DeliveryAttemptRepository>();
     builder.Services.AddScoped<IIdempotencyService, IdempotencyService>();
+    builder.Services.AddHttpClient<TicketClearanceClient>();
     builder.Services.AddScoped<IAssignmentService, AssignmentService>();
     builder.Services.AddScoped<IAttemptService, AttemptService>();
     builder.Services.AddScoped<IInstructionDecisionService, InstructionDecisionService>();

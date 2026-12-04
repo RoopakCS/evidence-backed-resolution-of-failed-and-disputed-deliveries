@@ -24,19 +24,21 @@ public class AttemptService : IAttemptService
     private readonly IIdempotencyService _idempotency;
     private readonly IShipmentOwnershipVerifier _ownershipVerifier;
     private readonly DeliveryAttemptDbContext _db;
+    private readonly TicketClearanceClient _clearance;
 
     public AttemptService(
         IDeliveryAttemptRepository attempts,
         IAssignmentRepository assignments,
         IIdempotencyService idempotency,
         IShipmentOwnershipVerifier ownershipVerifier,
-        DeliveryAttemptDbContext db)
+        DeliveryAttemptDbContext db, TicketClearanceClient clearance)
     {
         _attempts = attempts;
         _assignments = assignments;
         _idempotency = idempotency;
         _ownershipVerifier = ownershipVerifier;
         _db = db;
+        _clearance = clearance;
     }
 
     public async Task<(AttemptResponse Response, bool AlreadyProcessed)> RecordAttemptAsync(
@@ -95,6 +97,9 @@ public class AttemptService : IAttemptService
         if (request.AssignmentId != assignment.Id)
             throw new ServiceException(409, "This attempt targets an old or missing assignment identity. Refresh your active assignments.");
 
+        var heldDispatch = await _db.ShipmentDispatches.FindAsync([request.ShipmentId], ct);
+        if (heldDispatch?.BlockingAttemptId is Guid blockingAttempt)
+            await _clearance.EnsureRetryAllowedAsync(request.ShipmentId, blockingAttempt, ct);
         var now = DateTime.UtcNow;
         var capturedAtUtc = request.CapturedAt.Kind == DateTimeKind.Unspecified
             ? DateTime.SpecifyKind(request.CapturedAt, DateTimeKind.Utc)
@@ -174,8 +179,18 @@ public class AttemptService : IAttemptService
                 OccurredAt = now,
                 AttemptId = attempt.Id,
                 ShipmentId = attempt.ShipmentId,
+                FailedAttemptCount = await _db.DeliveryAttempts.CountAsync(a => a.ShipmentId == attempt.ShipmentId && a.Result == AttemptResult.Failed && a.SubmissionStatus == AttemptSubmissionStatus.Submitted && a.Id != attempt.Id, ct) + 1,
+                FailureSubReason = attempt.FailureSubReason, CustomerId = assignment.CustomerId, DriverId = driverId,
+                RequiresTicket = attempt.FailureReason != DeliveryAttemptService.Models.Enums.FailureReason.RecipientUnavailable,
+                AttemptNote = attempt.AttemptNote,
+                EvidenceIds = attempt.EvidenceItems.Where(e => e.IsConfirmed).Select(e => e.Id).ToArray(),
                 Reason = attempt.FailureReason?.ToString() ?? "Other"
             };
+            if (evt.RequiresTicket)
+            {
+                var dispatch = await _db.ShipmentDispatches.FindAsync([attempt.ShipmentId], ct);
+                dispatch!.BlockingAttemptId = attempt.Id;
+            }
             await _attempts.AddOutboxMessageAsync(new OutboxMessage
             {
                 EventType = nameof(DeliveryAttemptFailed),

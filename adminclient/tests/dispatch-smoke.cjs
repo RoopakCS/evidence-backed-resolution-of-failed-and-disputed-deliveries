@@ -26,7 +26,8 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
       }
       assert.equal(request.headers().authorization, 'Bearer test-access')
       let response = []
-      if (url.pathname === '/api/shipments') {
+      if (url.pathname === '/api/v1/tickets') response = { items: [], totalPages: 0 }
+      else if (url.pathname === '/api/shipments') {
         pages.push(url.searchParams.get('page'))
         response = url.searchParams.get('page') === '1' ? Array.from({ length: 100 }, (_, i) => ({ ...shipment, id: 'old-' + i, trackingNumber: 'OLD-' + i, status: 'Delivered' })) : [shipment, hubShipment, activeShipment]
       } else if (url.pathname.startsWith('/api/shipments/')) response = [shipment, hubShipment, activeShipment].find(s => url.pathname.endsWith(s.id))

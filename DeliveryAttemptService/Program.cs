@@ -73,6 +73,7 @@ builder.Services.AddHttpClient<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IOfflineSyncService, OfflineSyncService>();
 
 builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<DeliveryAttemptDbContext, DeliveryAttemptService.Models.OutboxMessage>();
+builder.Services.AddHttpClient<TicketClearanceClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────

@@ -5,6 +5,8 @@ namespace TicketManagementService.DTOs.Requests;
 
 public class UpdateTicketStatusRequest : IValidatableObject
 {
+    [EnumDataType(typeof(DeliveryResolutionAction))]
+    public DeliveryResolutionAction? NextAction { get; set; }
     [Required(ErrorMessage = "TargetStatus is required.")]
     public TicketStatus TargetStatus { get; set; }
 

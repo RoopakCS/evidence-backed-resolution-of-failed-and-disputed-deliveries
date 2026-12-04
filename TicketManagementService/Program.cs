@@ -1,3 +1,4 @@
+using TicketManagementService.Messaging;
 using Docket.Messaging;
 using System.Reflection;
 using System.Text.Json.Serialization;
@@ -113,6 +114,9 @@ builder.Services.AddHttpClient<IDeliveryAttemptServiceClient, DeliveryAttemptSer
 }).AddHttpMessageHandler<TransientHttpRetryHandler>();
 
 builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<TicketDbContext, TicketManagementService.Models.OutboxMessage>();
+builder.Services.AddScoped<FailureTicketHandler>();
+builder.Services.AddHostedService<FailureTicketConsumer>();
+builder.Services.AddHttpClient<TicketReturnClient>(c => c.Timeout = TimeSpan.FromSeconds(15));
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────

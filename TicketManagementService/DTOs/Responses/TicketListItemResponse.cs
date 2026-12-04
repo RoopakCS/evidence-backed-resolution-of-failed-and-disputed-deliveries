@@ -7,6 +7,9 @@ namespace TicketManagementService.DTOs.Responses;
 /// </summary>
 public class TicketListItemResponse
 {
+    public Guid TicketId { get; set; }
+    public bool BlocksDelivery { get; set; }
+    public DeliveryResolutionAction? NextAction { get; set; }
     public string TicketNumber { get; set; } = string.Empty;
 
     public Guid ShipmentId { get; set; }
