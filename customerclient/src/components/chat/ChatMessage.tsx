@@ -1,10 +1,11 @@
 import { ImageGallery } from './ImageGallery';
-import { MessageSquare } from 'lucide-react';
+import { FileText, MessageSquare } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Bubble, BubbleContent } from '../ui/bubble';
 import { Message, MessageContent } from '../ui/message';
+import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../ui/trace';
 import { cn } from '../../lib/utils';
 import type { ChatMessage } from '../../types/chat';
 
@@ -52,11 +53,17 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
           <ImageGallery images={message.attachments} />
         )}
         {message.citations.length > 0 && (
-          <ul aria-label="Sources" className="flex min-w-0 max-w-full flex-col gap-docket-xs text-xs wrap-anywhere text-muted-foreground">
+          <Trace aria-label="Sources" role="list">
             {message.citations.map((citation, index) => (
-              <li key={`${citation.sourceId}-${index}`}>{citation.displayText}</li>
+              <TraceLine role="listitem" key={`${citation.sourceId}-${index}`} className="flex-wrap">
+                <TraceIcon><FileText /></TraceIcon>
+                <TraceTitle>{citation.displayText}</TraceTitle>
+                {citation.retrievedAt && !Number.isNaN(Date.parse(citation.retrievedAt)) && <TraceDescription>
+                  <time dateTime={citation.retrievedAt}>Checked {new Date(citation.retrievedAt).toLocaleString()}</time>
+                </TraceDescription>}
+              </TraceLine>
             ))}
-          </ul>
+          </Trace>
         )}
       </MessageContent>
     </Message>

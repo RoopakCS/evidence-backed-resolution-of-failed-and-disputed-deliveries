@@ -1,4 +1,4 @@
-﻿using ChatbotService.Enums;
+using ChatbotService.Enums;
 
 namespace ChatbotService.Models;
 
@@ -12,6 +12,7 @@ public class Message
 
     public string Content { get; set; } = string.Empty;
     // Stable IDs only. Signed download URLs must never be stored here.
+    public string? CitationReferencesJson { get; set; }
     public string? EvidenceReferencesJson { get; set; }
 
     public DateTime CreatedAt { get; set; }

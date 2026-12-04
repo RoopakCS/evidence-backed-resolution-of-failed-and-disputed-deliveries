@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><IsPackable>false</IsPackable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.0" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+    <ProjectReference Include="../ChatbotService.csproj" />
+    <ProjectReference Include="../../TicketManagementService/TicketManagementService.csproj" />
+    <ProjectReference Include="../../DeliveryAttemptService/DeliveryAttemptService.csproj" />
+    <Compile Include="TicketToolsTests.cs" />
+    <None Include="../Configuration/Prompts/SystemPrompt.txt" Link="Configuration/Prompts/SystemPrompt.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

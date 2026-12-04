@@ -1,3 +1,4 @@
+using ChatbotService.Tools.TicketTools;
 using ChatbotService.AI;
 using ChatbotService.Configuration;
 using ChatbotService.Data;
@@ -79,6 +80,12 @@ builder.Services.AddTransient<IChatTool>(
 builder.Services.AddTransient<IChatTool>(
     sp => sp.GetRequiredService<GetDeliveryInstructionsTool>());
 
+builder.Services.AddHttpClient<GetMyTicketsTool>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<GetTicketDetailsTool>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<GetDeliveryTicketStatusTool>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddTransient<IChatTool>(sp => sp.GetRequiredService<GetMyTicketsTool>());
+builder.Services.AddTransient<IChatTool>(sp => sp.GetRequiredService<GetTicketDetailsTool>());
+builder.Services.AddTransient<IChatTool>(sp => sp.GetRequiredService<GetDeliveryTicketStatusTool>());
 builder.Services.AddScoped<ToolRegistry>();
 builder.Services.AddScoped<ToolExecutor>();
 

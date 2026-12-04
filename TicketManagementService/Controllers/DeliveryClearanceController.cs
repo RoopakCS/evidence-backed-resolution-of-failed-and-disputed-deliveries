@@ -15,6 +15,8 @@ public sealed class DeliveryClearanceController(TicketDbContext db) : Controller
         var tickets = await db.Tickets.AsNoTracking().Where(t => t.ShipmentId == shipmentId && t.BlocksDelivery).ToListAsync(ct);
         var canRetry = evaluated && tickets.Any(t => t.DeliveryAttemptId == attemptId) && tickets.All(t =>
             t.Status is TicketStatus.Resolved or TicketStatus.Closed && t.NextAction == DeliveryResolutionAction.RetryDelivery);
-        return Ok(new { canRetry, reason = canRetry ? "All blocking tickets permit retry delivery." : "Delivery is held until all blocking tickets permit retry; return decisions prohibit reassignment." });
+        var state = !evaluated ? "ticket_pending" : tickets.Any(t => t.NextAction == DeliveryResolutionAction.ReturnParcel && t.Status is TicketStatus.Resolved or TicketStatus.Closed)
+            ? "return_selected" : canRetry ? "retry_permitted" : "blocked_by_ticket";
+        return Ok(new { canRetry, state, tickets = tickets.Select(t => new { ticketId = t.Id, t.TicketNumber }), reason = canRetry ? "All blocking tickets permit retry delivery." : "Delivery is held until all blocking tickets permit retry; return decisions prohibit reassignment." });
     }
 }

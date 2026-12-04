@@ -48,11 +48,11 @@ namespace ChatbotService.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
-                    b.Property<string>("Content")
-                        .IsRequired()
+                    b.Property<string>("CitationReferencesJson")
                         .HasColumnType("longtext");
 
-                    b.Property<string>("EvidenceReferencesJson")
+                    b.Property<string>("Content")
+                        .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<Guid>("ConversationId")
@@ -60,6 +60,9 @@ namespace ChatbotService.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EvidenceReferencesJson")
+                        .HasColumnType("longtext");
 
                     b.Property<int>("Sender")
                         .HasColumnType("int");

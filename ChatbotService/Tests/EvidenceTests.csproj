@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="TicketToolsTests.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Reference Include="ChatbotService">
       <HintPath>../bin/EvidenceVerification/ChatbotService.dll</HintPath>
