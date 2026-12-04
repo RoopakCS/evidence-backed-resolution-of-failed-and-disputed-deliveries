@@ -107,6 +107,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
 
 export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
   const [shipments, setShipments] = useState<ShipmentSummary[]>([]);
+  const [roleFilter, setRoleFilter] = useState<'all' | 'sender' | 'receiver'>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -166,11 +167,27 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
     };
   }, []);
 
-  const filteredShipments = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    if (!query) return shipments;
+  const roleCounts = useMemo(() => {
+    let sent = 0;
+    let receiving = 0;
+    for (const shipment of shipments) {
+      if (shipment.callerRole === 'Receiver') receiving += 1;
+      else sent += 1;
+    }
+    return { all: shipments.length, sent, receiving };
+  }, [shipments]);
 
-    return shipments.filter((shipment) =>
+  const filteredShipments = useMemo(() => {
+    const byRole = shipments.filter((shipment) => {
+      if (roleFilter === 'sender') return shipment.callerRole !== 'Receiver';
+      if (roleFilter === 'receiver') return shipment.callerRole === 'Receiver';
+      return true;
+    });
+
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return byRole;
+
+    return byRole.filter((shipment) =>
       [
         shipment.trackingNumber,
         shipment.recipientName,
@@ -182,7 +199,7 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         .toLocaleLowerCase()
         .includes(query),
     );
-  }, [search, shipments]);
+  }, [roleFilter, search, shipments]);
 
   return (
     <div className="min-h-svh bg-page-background portal-shell">
@@ -233,25 +250,66 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         </div>
 
         <section aria-label="Shipment list">
-          <div className="mb-docket-lg w-full max-w-lg">
-            <label htmlFor="shipment-search" className="sr-only">
-              Search shipments
-            </label>
-            <InputGroup className="h-11 rounded-xl border-border bg-background shadow-xs">
-              <InputGroupAddon className="pl-docket-md"><Search aria-hidden="true" /></InputGroupAddon>
-              <InputGroupInput
-              className="h-full pr-docket-md py-docket-sm placeholder:text-muted-foreground"
-              id="shipment-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tracking number, recipient, or city"
-              aria-describedby="shipment-search-help"
-              />
-            </InputGroup>
-            <p id="shipment-search-help" className="sr-only">
-              Search loaded shipments. Load more to include older shipments.
-            </p>
+          <div className="mb-docket-lg flex flex-col gap-docket-md sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="tablist"
+              aria-label="Filter shipments by role"
+              className="inline-flex w-full flex-wrap gap-1 rounded-xl border border-border bg-background p-1 sm:w-auto"
+            >
+              {([
+                { id: 'all', label: 'All', count: roleCounts.all },
+                { id: 'sender', label: 'Sent by me', count: roleCounts.sent },
+                { id: 'receiver', label: 'Receiving', count: roleCounts.receiving },
+              ] as const).map((tab) => {
+                const selected = roleFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setRoleFilter(tab.id)}
+                    className={`inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors sm:flex-initial ${
+                      selected
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
+                        selected
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="w-full sm:max-w-sm">
+              <label htmlFor="shipment-search" className="sr-only">
+                Search shipments
+              </label>
+              <InputGroup className="h-11 rounded-xl border-border bg-background shadow-xs">
+                <InputGroupAddon className="pl-docket-md"><Search aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput
+                className="h-full pr-docket-md py-docket-sm placeholder:text-muted-foreground"
+                id="shipment-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tracking number, recipient, or city"
+                aria-describedby="shipment-search-help"
+                />
+              </InputGroup>
+              <p id="shipment-search-help" className="sr-only">
+                Search loaded shipments. Load more to include older shipments.
+              </p>
+            </div>
           </div>
 
           {error && (
@@ -279,7 +337,24 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
               ))}
             </div>
           ) : shipments.length > 0 ? (
-            <Empty className="py-docket-2xl"><EmptyHeader><EmptyTitle>No shipments match that search</EmptyTitle><EmptyDescription>Try a tracking number, recipient name, or destination city</EmptyDescription></EmptyHeader></Empty>
+            <Empty className="py-docket-2xl">
+              <EmptyHeader>
+                <EmptyTitle>
+                  {search.trim()
+                    ? 'No shipments match that search'
+                    : roleFilter === 'receiver'
+                      ? 'No receiving shipments yet'
+                      : 'No sent shipments yet'}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {search.trim()
+                    ? 'Try a tracking number, recipient name, or destination city'
+                    : roleFilter === 'receiver'
+                      ? 'Shipments you claim via a sender share link will appear here'
+                      : 'Shipments you create will appear here'}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : !error ? (
             <Empty className="py-docket-2xl"><EmptyHeader><EmptyMedia variant="icon"><PackageCheck aria-hidden="true" /></EmptyMedia><EmptyTitle>No shipments yet</EmptyTitle><EmptyDescription>Shipments for your account will appear here</EmptyDescription></EmptyHeader></Empty>
           ) : null}
