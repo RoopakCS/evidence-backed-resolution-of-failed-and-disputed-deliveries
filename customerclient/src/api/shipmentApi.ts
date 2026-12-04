@@ -1,5 +1,6 @@
-import { fetchPublic, fetchWithAuth } from './authApi';
-import { parseApiResponse } from './apiResponse';
+import { fetchPublic, fetchWithAuth } from './authApi.ts';
+import { parseApiResponse } from './apiResponse.ts';
+import { createClientId } from '../lib/client-id.ts';
 import type {
   CreateInstructionPhotoUploadUrlResponse,
   CreateInstructionRequest,
@@ -19,7 +20,7 @@ import type {
 function mutationHeaders(): HeadersInit {
   return {
     'Content-Type': 'application/json',
-    'Idempotency-Key': crypto.randomUUID(),
+    'Idempotency-Key': createClientId(),
   };
 }
 

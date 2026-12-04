@@ -9,7 +9,7 @@ const DialogTrigger = DialogPrimitive.Trigger;
 const DialogTitle = DialogPrimitive.Title;
 const DialogDescription = DialogPrimitive.Description;
 
-function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+function DialogContent({ className, children, closeLabel = 'Close image preview', ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-md" />
@@ -19,7 +19,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       >
         {children}
         <DialogPrimitive.Close asChild>
-          <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2" aria-label="Close image preview">
+          <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2" aria-label={closeLabel}>
             <X />
           </Button>
         </DialogPrimitive.Close>

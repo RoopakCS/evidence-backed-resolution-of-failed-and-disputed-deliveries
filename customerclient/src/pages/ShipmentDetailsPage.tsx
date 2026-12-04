@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { getAttemptEvidence, getShipmentAttempts } from '../api/deliveryAttemptApi';
 import { getAvailableEvidence } from '../lib/evidence';
 import { ImageGallery } from '../components/chat/ImageGallery';
+import { InstructionCamera } from '../components/InstructionCamera';
 import { AuthApiError } from '../api/authApi';
 import {
   createShipmentInstruction,
@@ -85,7 +86,7 @@ function emptyInstructionDraft(): InstructionDraft {
 }
 
 function apiErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof AuthApiError ? error.message : fallback;
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 function formatStatus(status: string): string {
@@ -261,7 +262,13 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const instructionErrorRef = useRef<HTMLDivElement | null>(null);
+  const instructionSubmitPending = useRef(false);
+
+  useEffect(() => {
+    if (instructionError) instructionErrorRef.current?.focus();
+  }, [instructionError]);
 
   useEffect(() => {
     let active = true;
@@ -320,11 +327,8 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
 
   const retryLoad = () => setReloadKey((current) => current + 1);
 
-  const handlePhotoSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
-    event.target.value = '';
-    if (!file || !shipmentId) return;
-
+  const uploadPhoto = async (file: File) => {
+    if (!shipmentId) { setInstructionError('Shipment ID is missing. Reopen this shipment before uploading a photo.'); return; }
     setInstructionError(null);
     setUploadingPhoto(true);
     try {
@@ -343,21 +347,29 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     }
   };
 
+  const handlePhotoSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) void uploadPhoto(file);
+  };
+
   const handleInstructionSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!shipmentId) return;
+    if (instructionSubmitPending.current) return;
+    if (!shipmentId) { setInstructionError('Shipment ID is missing. Reopen this shipment before saving.'); return; }
 
     const trimmedDropOff = instructionDraft.dropOffPlace.trim();
     const trimmedText = instructionDraft.instructionText.trim();
-    if (!trimmedDropOff && !trimmedText) {
-      setInstructionError('Enter a drop-off place or delivery instructions before saving.');
+    const trimmedPhotoUrl = instructionDraft.photoUrl.trim();
+    if (!trimmedDropOff && !trimmedText && !trimmedPhotoUrl) {
+      setInstructionError('Add delivery instructions, a drop-off place, or a photo before saving.');
       return;
     }
 
     setInstructionError(null);
     setActionSuccess(null);
     setSavingAction('instruction');
-    const trimmedPhotoUrl = instructionDraft.photoUrl.trim();
+    instructionSubmitPending.current = true;
     const payload: CreateInstructionRequest = {
       instructionType: instructionDraft.instructionType,
       dropOffPlace: trimmedDropOff || undefined,
@@ -377,6 +389,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     } catch (error) {
       setInstructionError(apiErrorMessage(error, 'Delivery instruction could not be saved.'));
     } finally {
+      instructionSubmitPending.current = false;
       setSavingAction(null);
     }
   };
@@ -404,15 +417,15 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   };
 
   const renderInstructionForm = () => (
-    <form onSubmit={handleInstructionSubmit} className="mt-5 rounded-xl border border-border p-4 sm:p-5">
-      <FieldSet>
+    <form onSubmit={handleInstructionSubmit} aria-busy={savingAction === 'instruction'} className="mt-docket-lg w-full min-w-0 rounded-xl border border-border p-docket-sm sm:p-docket-md">
+      <FieldSet className="w-full min-w-0" disabled={savingAction === 'instruction'}>
         <FieldLegend>New delivery instruction</FieldLegend>
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
+        <FieldGroup className="grid min-w-0 grid-cols-1 gap-docket-md sm:grid-cols-2 [&>[data-slot=field]]:min-w-0">
           <Field>
             <FieldLabel htmlFor="instruction-type">Instruction type</FieldLabel>
             <select
               id="instruction-type"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-docket-sm py-docket-sm text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               value={instructionDraft.instructionType}
               onChange={(event) =>
                 setInstructionDraft((current) => ({
@@ -448,7 +461,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               maxLength={50}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-2 gap-docket-sm [&>[data-slot=field]]:min-w-0">
             <Field>
               <FieldLabel htmlFor="instruction-floor">Floor</FieldLabel>
               <Input
@@ -495,17 +508,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               onChange={handlePhotoSelected}
               disabled={uploadingPhoto || savingAction !== null}
             />
-            <input
-              ref={cameraInputRef}
-              id="instruction-photo-camera"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={handlePhotoSelected}
-              disabled={uploadingPhoto || savingAction !== null}
-            />
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-docket-sm [&>button]:max-w-full [&>button]:whitespace-normal">
               <Button
                 type="button"
                 variant="outline"
@@ -518,7 +521,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={() => setCameraOpen(true)}
                 disabled={uploadingPhoto || savingAction !== null}
               >
                 <Camera data-icon="inline-start" aria-hidden="true" />
@@ -529,20 +532,20 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               Add a photo of your preferred drop-off spot from your gallery or camera.
             </FieldDescription>
             {getSafeExternalUrl(instructionDraft.photoUrl) && (
-              <div className="mt-3 flex items-center gap-3 rounded-xl border border-border p-3">
+              <div className="mt-docket-sm flex w-full min-w-0 flex-wrap items-center gap-docket-sm rounded-xl border border-border p-docket-sm">
                 <img
                   src={getSafeExternalUrl(instructionDraft.photoUrl) ?? undefined}
                   alt="Selected drop-off spot"
-                  className="size-16 rounded-lg border border-border object-cover"
+                  className="size-12 shrink-0 rounded-lg border border-border object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">Drop-off spot photo attached</p>
+                  <p className="text-sm font-medium wrap-anywhere">Drop-off spot photo attached</p>
                   <p className="truncate text-xs text-muted-foreground">{instructionDraft.photoUrl}</p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => setInstructionDraft((current) => ({ ...current, photoUrl: '' }))}
                   disabled={uploadingPhoto || savingAction !== null}
                   aria-label="Remove photo"
@@ -554,8 +557,8 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
           </Field>
         </FieldGroup>
       </FieldSet>
-      {instructionError && <p className="mt-3 text-sm text-destructive" role="alert">{instructionError}</p>}
-      <div className="mt-5 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+      {instructionError && <Alert ref={instructionErrorRef} tabIndex={-1} variant="destructive" className="mt-docket-md wrap-anywhere">{instructionError}</Alert>}
+      <div className="mt-docket-lg flex min-w-0 flex-col-reverse justify-end gap-docket-sm sm:flex-row [&>button]:w-full sm:[&>button]:w-auto">
         <Button
           type="button"
           variant="outline"
@@ -577,6 +580,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
         Skip to content
       </a>
       <PortalHeader session={session} activePage="shipments" onSignOut={onSignOut} />
+      {cameraOpen && <InstructionCamera onClose={() => setCameraOpen(false)} onCapture={file => { setCameraOpen(false); void uploadPhoto(file); }} />}
 
       <main id="main-content" className="mx-auto w-full min-w-0 max-w-6xl px-docket-md pb-docket-lg pt-docket-xs md:px-docket-lg lg:px-docket-xl lg:py-docket-lg">
         <Button asChild variant="ghost" className="mb-docket-md px-0">
@@ -691,12 +695,12 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
             </ShipmentSection>
 
             <ShipmentSection title="Delivery instructions" icon={FileText} action={canAddInstructions && (
-              <Button type="button" variant="outline" size="sm" onClick={() => {
+              <Button type="button" variant="outline" size="icon" className="sm:h-9 sm:w-auto sm:px-3" aria-label="Add instruction" onClick={() => {
                 setInstructionDraft(emptyInstructionDraft());
                 setInstructionFormOpen(true);
                 setInstructionError(null);
               }} disabled={savingAction !== null || Boolean(sectionErrors.instructions)}>
-                <Plus data-icon="inline-start" aria-hidden="true" />Add instruction
+                <Plus data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline">Add instruction</span>
               </Button>
             )}>
               {sectionErrors.instructions ? (

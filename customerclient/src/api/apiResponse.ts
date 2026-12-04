@@ -1,4 +1,4 @@
-import { AuthApiError, parseErrorResponse } from './authApi';
+import { AuthApiError, parseErrorResponse } from './authApi.ts';
 
 export async function parseApiResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
