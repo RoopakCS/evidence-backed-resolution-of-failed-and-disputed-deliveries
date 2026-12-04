@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { createClientId } from '../src/lib/client-id.ts';
 import { clearAuthSession, saveAuthSession } from '../src/api/authApi.ts';
-import { createShipmentInstruction, updateShipmentInstruction } from '../src/api/shipmentApi.ts';
+import { createShipmentInstruction, updateShipmentInstruction, uploadInstructionAudio } from '../src/api/shipmentApi.ts';
 
 function setup(t) {
   const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
@@ -58,4 +58,43 @@ test('missing secure randomness reports a specific browser error', t => {
   setup(t);
   Object.defineProperty(globalThis, 'crypto', { configurable: true, value: {} });
   assert.throws(createClientId, /cannot generate secure request identifiers/);
+});
+
+test('voice upload uses an authenticated audio ticket and preserves recorded bytes', async t => {
+  setup(t);
+  const file = new File(['recorded-voice'], 'instruction.webm', { type: 'audio/webm;codecs=opus' });
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, init });
+    if (requests.length === 1) return Response.json({ uploadUrl: 'https://media.example/upload', httpMethod: 'POST', formFields: { signature: 'test-signature' }, audioUrl: 'https://media.example/voice.webm' });
+    assert.equal(init.body.get('signature'), 'test-signature');
+    assert.equal(await init.body.get('file').text(), 'recorded-voice');
+    assert.equal(init.headers, undefined); // The customer bearer token must not go to storage.
+    return Response.json({ secure_url: 'https://media.example/uploaded.webm' });
+  };
+  assert.equal(await uploadInstructionAudio('shipment', file), 'https://media.example/uploaded.webm');
+  assert.equal(requests[0].url, '/api/shipments/shipment/instructions/audio-upload-url');
+  assert.deepEqual(JSON.parse(requests[0].init.body), { fileName: 'instruction.webm', mediaType: 'audio/webm' });
+  assert.equal(requests[0].init.headers.get('Authorization'), 'Bearer test-access');
+});
+
+test('voice upload failure reports a retryable error without consuming the recording', async t => {
+  setup(t);
+  const file = new File(['recorded-voice'], 'instruction.m4a', { type: 'audio/mp4' });
+  let calls = 0;
+  globalThis.fetch = async () => ++calls % 2
+    ? Response.json({ uploadUrl: 'https://media.example/upload', formFields: {}, audioUrl: 'https://media.example/voice.m4a' })
+    : new Response('', { status: 503 });
+  await assert.rejects(uploadInstructionAudio('shipment', file), /Your recording is still here/);
+  assert.equal(await file.text(), 'recorded-voice');
+});
+
+test('voice-only instruction sends its media URL without requiring text', async t => {
+  setup(t);
+  const payload = { instructionType: 'Other', instructionText: '', audioUrl: 'https://media.example/voice.webm' };
+  globalThis.fetch = async (_, init) => {
+    assert.deepEqual(JSON.parse(init.body), payload);
+    return Response.json({ id: 'voice-only', ...payload });
+  };
+  assert.equal((await createShipmentInstruction('shipment', payload)).audioUrl, payload.audioUrl);
 });

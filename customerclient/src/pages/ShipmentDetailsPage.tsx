@@ -5,12 +5,14 @@ import { getAttemptEvidence, getShipmentAttempts } from '../api/deliveryAttemptA
 import { getAvailableEvidence } from '../lib/evidence';
 import { ImageGallery } from '../components/chat/ImageGallery';
 import { InstructionCamera } from '../components/InstructionCamera';
+import { InstructionAudioRecorder } from '../components/InstructionAudioRecorder';
 import { AuthApiError } from '../api/authApi';
 import {
   createShipmentInstruction,
   getShipment,
   getShipmentInstructions,
   uploadInstructionPhoto,
+  uploadInstructionAudio,
 } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -158,15 +160,16 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-function ShipmentSection({ title, icon: Icon, children, action }: {
+function ShipmentSection({ title, icon: Icon, children, action, keepOpen = false }: {
   title: string;
   icon: LucideIcon;
   children: ReactNode;
   action?: ReactNode;
+  keepOpen?: boolean;
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
+    <Collapsible open={open || keepOpen} onOpenChange={next => { if (!keepOpen) setOpen(next); }} asChild>
       <Card className="min-w-0 overflow-hidden">
         <CardHeader spacing="none" className="border-b border-border">
           <div className="flex min-w-0 items-center justify-between gap-docket-sm pr-docket-md">
@@ -260,6 +263,9 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   const [instructionDraft, setInstructionDraft] = useState<InstructionDraft>(emptyInstructionDraft);
   const [instructionError, setInstructionError] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const uploadedAudio = useRef<{ file: File; url: string } | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -355,14 +361,14 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
 
   const handleInstructionSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (instructionSubmitPending.current) return;
+    if (instructionSubmitPending.current || audioBusy || uploadingPhoto) return;
     if (!shipmentId) { setInstructionError('Shipment ID is missing. Reopen this shipment before saving.'); return; }
 
     const trimmedDropOff = instructionDraft.dropOffPlace.trim();
     const trimmedText = instructionDraft.instructionText.trim();
     const trimmedPhotoUrl = instructionDraft.photoUrl.trim();
-    if (!trimmedDropOff && !trimmedText && !trimmedPhotoUrl) {
-      setInstructionError('Add delivery instructions, a drop-off place, or a photo before saving.');
+    if (!trimmedDropOff && !trimmedText && !trimmedPhotoUrl && !audioFile) {
+      setInstructionError('Add delivery instructions, a drop-off place, a photo, or a voice recording before saving.');
       return;
     }
 
@@ -381,10 +387,19 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     };
 
     try {
+      if (audioFile) {
+        if (uploadedAudio.current?.file !== audioFile) {
+          const url = await uploadInstructionAudio(shipmentId, audioFile);
+          uploadedAudio.current = { file: audioFile, url };
+        }
+        payload.audioUrl = uploadedAudio.current.url;
+      }
       const saved = await createShipmentInstruction(shipmentId, payload);
       setInstructions((current) => [saved, ...current]);
       setInstructionFormOpen(false);
       setInstructionDraft(emptyInstructionDraft());
+      setAudioFile(null);
+      uploadedAudio.current = null;
       setActionSuccess('Delivery instruction added.');
     } catch (error) {
       setInstructionError(apiErrorMessage(error, 'Delivery instruction could not be saved.'));
@@ -398,12 +413,16 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     setInstructionFormOpen(false);
     setInstructionDraft(emptyInstructionDraft());
     setInstructionError(null);
+    setAudioFile(null);
+    uploadedAudio.current = null;
   };
 
   const openInstructionForm = () => {
     setInstructionDraft(emptyInstructionDraft());
     setInstructionFormOpen(true);
     setInstructionError(null);
+    setAudioFile(null);
+    uploadedAudio.current = null;
   };
 
   const canAddInstructions = shipment ? isShipmentEditable(shipment.status) : false;
@@ -503,6 +522,8 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               rows={3}
             />
           </Field>
+          <InstructionAudioRecorder file={audioFile} disabled={uploadingPhoto || savingAction !== null}
+            onChange={file => { setAudioFile(file); uploadedAudio.current = null; }} onBusyChange={setAudioBusy} />
           <Field className="sm:col-span-2">
             <FieldLabel htmlFor="instruction-photo-gallery">Drop-off spot photo (optional)</FieldLabel>
             <input
@@ -569,11 +590,11 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
           type="button"
           variant="outline"
           onClick={cancelInstructionForm}
-          disabled={uploadingPhoto || savingAction !== null}
+          disabled={audioBusy || uploadingPhoto || savingAction !== null}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={uploadingPhoto || savingAction !== null}>
+        <Button type="submit" disabled={audioBusy || uploadingPhoto || savingAction !== null}>
           {savingAction === 'instruction' ? 'Saving…' : 'Add instruction'}
         </Button>
       </div>
@@ -700,7 +721,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               )}
             </ShipmentSection>
 
-            <ShipmentSection title="Delivery instructions" icon={FileText} action={canAddInstructions && instructions.length > 0 && !instructionFormOpen && (
+            <ShipmentSection title="Delivery instructions" icon={FileText} keepOpen={audioBusy} action={canAddInstructions && instructions.length > 0 && !instructionFormOpen && (
               <Button type="button" variant="outline" size="icon" className="sm:h-9 sm:w-auto sm:px-3" aria-label="Add instruction" onClick={openInstructionForm} disabled={savingAction !== null || Boolean(sectionErrors.instructions)}>
                 <Plus data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline">Add instruction</span>
               </Button>
@@ -735,6 +756,7 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
                             ].filter(Boolean).join(' · ')}
                           </p>}
                           {instruction.text && <p className="mt-docket-sm whitespace-pre-wrap wrap-anywhere" dir="auto">{instruction.text}</p>}
+                          {getSafeExternalUrl(instruction.audioUrl ?? null) && <audio controls preload="none" src={getSafeExternalUrl(instruction.audioUrl ?? null) ?? undefined} aria-label="Customer voice instruction" className="mt-docket-sm w-full min-w-0" />}
                           {getSafeExternalUrl(instruction.photoUrl) && <a
                             className="mt-docket-sm inline-block text-primary underline underline-offset-2"
                             href={getSafeExternalUrl(instruction.photoUrl) ?? undefined} target="_blank" rel="noopener noreferrer"
