@@ -400,6 +400,12 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
     setInstructionError(null);
   };
 
+  const openInstructionForm = () => {
+    setInstructionDraft(emptyInstructionDraft());
+    setInstructionFormOpen(true);
+    setInstructionError(null);
+  };
+
   const canAddInstructions = shipment ? isShipmentEditable(shipment.status) : false;
 
   const deliveredAttempt = attempts
@@ -694,19 +700,20 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
               )}
             </ShipmentSection>
 
-            <ShipmentSection title="Delivery instructions" icon={FileText} action={canAddInstructions && (
-              <Button type="button" variant="outline" size="icon" className="sm:h-9 sm:w-auto sm:px-3" aria-label="Add instruction" onClick={() => {
-                setInstructionDraft(emptyInstructionDraft());
-                setInstructionFormOpen(true);
-                setInstructionError(null);
-              }} disabled={savingAction !== null || Boolean(sectionErrors.instructions)}>
+            <ShipmentSection title="Delivery instructions" icon={FileText} action={canAddInstructions && instructions.length > 0 && !instructionFormOpen && (
+              <Button type="button" variant="outline" size="icon" className="sm:h-9 sm:w-auto sm:px-3" aria-label="Add instruction" onClick={openInstructionForm} disabled={savingAction !== null || Boolean(sectionErrors.instructions)}>
                 <Plus data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline">Add instruction</span>
               </Button>
             )}>
               {sectionErrors.instructions ? (
                 <SectionError message={sectionErrors.instructions} onRetry={retryLoad} />
               ) : instructions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No delivery instructions have been added</p>
+                <div className="flex min-w-0 flex-col items-start gap-docket-md">
+                  <p className="text-sm text-muted-foreground">No delivery instructions have been added</p>
+                  {canAddInstructions && !instructionFormOpen && <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={openInstructionForm} disabled={savingAction !== null}>
+                    <Plus data-icon="inline-start" aria-hidden="true" />Add instruction
+                  </Button>}
+                </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   {instructions.map(instruction => {
