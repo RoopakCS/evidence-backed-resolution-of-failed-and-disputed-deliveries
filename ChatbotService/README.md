@@ -1,5 +1,55 @@
 # ChatbotService
 
+## Customer ticket tools (December 2026)
+
+This section supersedes the older tool/citation descriptions below. The assistant now has read-only ticket tools alongside its shipment, attempt, evidence and instruction tools. Existing `ToolRegistry`, `ToolExecutor`, Groq orchestration and customer bearer-token forwarding are reused. No RabbitMQ subscription or cross-service database access is added: ticket creation remains asynchronous, while customer questions fetch current service records over HTTP.
+
+| Tool | Authoritative read |
+| --- | --- |
+| `get_my_tickets` | TicketManagementService `GET /api/v1/my-tickets`; optional shipment UUID, exact ticket number, page. Returns 20 records/page with `hasMore`. |
+| `get_ticket_details` | TicketManagementService `GET /api/v1/my-tickets/{ticketNumber}`; summary, recorded resolution and latest 100 safe status events, with a truncation flag. |
+| `get_delivery_ticket_status` | ShipmentManagementService customer shipment plus DeliveryAttemptService `GET /api/attempts/shipment/{shipmentId}/delivery-status`. |
+
+Ticket reads require the Customer role and query by the authenticated customer ID. Unknown and other customers' ticket references both return 404. Tool arguments cannot override customer identity. Status history excludes support comments, staff identities, event descriptions and arbitrary audit metadata. Recorded resolution text follows the existing customer ticket API's visibility. Titles/resolutions are untrusted data, never instructions to the assistant.
+
+DeliveryAttemptService verifies shipment ownership before reading its dispatch record. When a blocking attempt exists, it uses its existing privileged TicketClearanceClient internally; the chatbot only forwards the customer's JWT. Clearance considers the evaluation receipt and **all** blocking tickets for the shipment, rather than treating a resolved ticket or `BlocksDelivery` as proof of release.
+
+| Hold state | Meaning |
+| --- | --- |
+| `ticket_pending` | Blocking attempt exists; asynchronous ticket evaluation has not completed. |
+| `blocked_by_ticket` | Clearance has not been granted for all blocking tickets. |
+| `retry_permitted` | All blocking tickets permit retry. This does not assign a driver or schedule delivery. |
+| `return_selected` | A blocking ticket records a resolved/closed return decision. |
+| `no_recorded_hold` | No blocking attempt is recorded locally. This does not guarantee dispatch eligibility. |
+| `unavailable` | Clearance could not be checked; never interpret this as release. |
+
+Shipment status and local dispatch stage are returned separately from hold state. The services are read sequentially, so this is an observation, not an atomic snapshot. Follow-up questions about current state must fetch again. Service errors remain explicit failures, never an empty ticket list. Shipment lookup also accepts `page`, returning `items` and `mayHaveMore`; a model reaching its tool-round limit must acknowledge incomplete lookup.
+
+Successful tools supply server-created `Ticket` and `DeliveryStatus` citations with retrieval times. ChatService deduplicates and persists them in `Messages.CitationReferencesJson`; both normal/SSE responses and reloaded history use the same mapping. References are cleared between turns. The customer UI shows references and checked times in the existing sources area, using existing shadcn Nova primitives and shared design tokens. No ticket navigation or write tools are introduced. Historical references describe the earlier observation.
+
+### Configure and deploy
+
+In the ChatbotService environment, configure `TicketService__BaseUrl=http://localhost:5003` alongside the existing `ShipmentService__BaseUrl` and `DeliveryAttemptService__BaseUrl`. DeliveryAttemptService needs its existing `TicketService__BaseUrl` and shared service JWT settings. In containers, use the corresponding service DNS names instead of localhost. Keep secrets in ignored environment files.
+
+Stop ChatbotService, then from the repository root apply the new `PersistTicketCitations` migration:
+
+```powershell
+dotnet ef database update --project ChatbotService
+```
+
+Restart TicketManagementService, DeliveryAttemptService and ChatbotService, and rebuild/restart customerclient. No TicketManagementService or DeliveryAttemptService schema migration is required for this feature. The migration has been generated, not automatically applied.
+
+### Verify manually
+
+1. Sign in as a customer with a known automatic blocking ticket. Ask “Explain ticket [reference]”. Check the summary, status history and source reference; refresh the page and confirm the reference/time remain.
+2. Ask whether that parcel is held. Compare the answer with the actual ticket and shipment/dispatch state. Resolve every blocking ticket with retry delivery; ask again. It should explain retry permission without claiming dispatch occurred.
+3. Select return on a blocking ticket and ask again: it must report the return decision, not retry permission. Test multiple blocking tickets with only one resolved: delivery remains blocked.
+4. Ask immediately after a blocking failure but before asynchronous evaluation completes: the answer should describe ticket creation/evaluation as pending.
+5. Ask about another customer's ticket and shipment. No details, comments, staff identities or hidden metadata should appear. Try an unknown reference and an ambiguous parcel question too.
+6. Stop TicketManagementService and ask about a held parcel: the assistant must report that it cannot verify clearance. Restart and ask again for a fresh observation. Also test older paginated shipments/tickets, no tickets, and a Tamil or other preferred-language question.
+
+Automated coverage: `dotnet test ChatbotService/Tests/TicketToolsTests.csproj` uses SQLite and fake HTTP/Groq responses to test owner scoping, safe projections, forwarded tokens, failures, hold distinctions and persisted citations. It makes no real provider or email calls. Customer checks: `npm run build`, `npm test`, and targeted ESLint on the changed chat files. Live Groq behavior and full multi-service scenarios above still require manual verification.
+
 ChatbotService is the Docket conversational assistant API. It accepts authenticated customer messages, keeps one conversation per customer, sends the conversation to Groq for an assistant response, and can let the model request registered application tools. The current implementation includes one tool for retrieving the authenticated user's first page of shipments from ShipmentManagementService.
 
 This README describes the implementation currently present in this project. It does not describe capabilities that are only suggested by prompt text, DTOs, or database entities but are not wired into the request flow.

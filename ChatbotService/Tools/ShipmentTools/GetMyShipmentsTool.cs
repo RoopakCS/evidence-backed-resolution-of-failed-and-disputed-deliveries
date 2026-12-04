@@ -27,12 +27,12 @@ public class GetMyShipmentsTool : IChatTool
     public string Name => "get_my_shipments";
 
     public string Description =>
-        "Retrieves the authenticated user's shipments with their tracking numbers and internal UUIDs. Use this tool to: (1) Get a list of all the customer's shipments, (2) Find a specific shipment by matching the customer's human-readable TrackingNumber (e.g., DKT-INT-001, DCKT100001) to the Id field, (3) Obtain the internal shipment UUID (Id) needed for other delivery tools. Each shipment has a TrackingNumber (customer-facing reference) and an Id (internal UUID). Always use this tool first when the customer asks about a shipment by reference number or contextual follow-up.";
+        "Retrieves the authenticated user's shipments with their tracking numbers and internal UUIDs. Use this tool to: (1) Get a list of all the customer's shipments, (2) Find a specific shipment by matching the customer's human-readable TrackingNumber (e.g., DKT-INT-001, DCKT100001) to the Id field, (3) Obtain the internal shipment UUID (Id) needed for other delivery tools. Each shipment has a TrackingNumber (customer-facing reference) and an Id (internal UUID). Results contain items and pagination. If mayHaveMore is true, request the next page before claiming no matching tracking number exists. Always use this tool first when the customer asks about a shipment by reference number or contextual follow-up.";
 
     public object Parameters => new Dictionary<string, object>
     {
         ["type"] = "object",
-        ["properties"] = new Dictionary<string, object>(),
+        ["properties"] = new Dictionary<string, object> { ["page"] = new { type = "integer", minimum = 1, maximum = 10000 } },
         ["required"] = Array.Empty<string>(),
         ["additionalProperties"] = false
     };
@@ -43,11 +43,18 @@ public class GetMyShipmentsTool : IChatTool
         string accessToken,
         CancellationToken cancellationToken = default)
     {
+        var page = 1;
+        if (arguments.ValueKind != JsonValueKind.Object) return CreateErrorResult("invalid_arguments", "Provide an object with an optional page number.");
+        foreach (var arg in arguments.EnumerateObject())
+        {
+            if (arg.Name != "page" || arg.Value.ValueKind != JsonValueKind.Number || !arg.Value.TryGetInt32(out page) || page is < 1 or > 10000)
+                return CreateErrorResult("invalid_arguments", "Only a page number between 1 and 10000 is supported.");
+        }
         var baseUrl = _configuration["ShipmentService:BaseUrl"];
 
         if (string.IsNullOrWhiteSpace(baseUrl)
             || !Uri.TryCreate(
-                $"{baseUrl.TrimEnd('/')}/api/shipments?page=1&pageSize=10",
+                $"{baseUrl.TrimEnd('/')}/api/shipments?page={page}&pageSize=20",
                 UriKind.Absolute,
                 out var endpoint)
             || endpoint.Scheme is not ("http" or "https"))
@@ -126,9 +133,14 @@ public class GetMyShipmentsTool : IChatTool
                 authenticatedUserId,
                 sw.ElapsedMilliseconds);
 
-            return string.IsNullOrWhiteSpace(responseContent)
-                ? "[]"
-                : responseContent;
+            try
+            {
+                using var document = JsonDocument.Parse(responseContent);
+                if (document.RootElement.ValueKind != JsonValueKind.Array) return CreateErrorResult("invalid_response", "Shipment results could not be read.");
+                return JsonSerializer.Serialize(new { items = document.RootElement.Clone(), page, pageSize = 20,
+                    mayHaveMore = document.RootElement.GetArrayLength() == 20, retrievedAt = DateTime.UtcNow });
+            }
+            catch (JsonException) { return CreateErrorResult("invalid_response", "Shipment results could not be read."); }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

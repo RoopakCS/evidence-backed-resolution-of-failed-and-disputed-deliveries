@@ -1,3 +1,4 @@
+using ChatbotService.Tools.TicketTools;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ChatbotService.AI;
@@ -31,6 +32,9 @@ public partial class ChatService : IChatService
             ["get_my_shipments"] = "Getting your shipment details...",
             ["get_delivery_attempt_history"] = "Finding delivery attempts...",
             ["get_delivery_evidence"] = "Getting confirmed delivery evidence...",
+            ["get_my_tickets"] = "Checking your tickets...",
+            ["get_ticket_details"] = "Reading ticket status history...",
+            ["get_delivery_ticket_status"] = "Checking the delivery hold...",
             ["get_delivery_instructions"] = "Checking delivery instructions..."
         };
 
@@ -92,6 +96,8 @@ public partial class ChatService : IChatService
     {
         var evidenceTool = _toolRegistry.GetTool("get_delivery_evidence") as GetDeliveryEvidenceTool;
         evidenceTool?.ClearAttachments();
+        var citationSources = _toolRegistry.GetAllTools().OfType<ITicketCitationSource>().ToArray();
+        foreach (var source in citationSources) source.ClearCitations();
         var conversation = await _conversationRepository
             .GetByCustomerIdAsync(customerId, cancellationToken);
 
@@ -140,6 +146,7 @@ public partial class ChatService : IChatService
             cancellationToken);
 
         string assistantContent;
+        var completionSucceeded = false;
         try
         {
             assistantContent = await ProcessWithToolLoopAsync(
@@ -148,6 +155,7 @@ public partial class ChatService : IChatService
                 accessToken,
                 onToolStatus,
                 cancellationToken);
+            completionSucceeded = true;
         }
         catch (GroqServiceException ex)
         {
@@ -166,6 +174,9 @@ public partial class ChatService : IChatService
             ConversationId = conversation.Id,
             Sender = MessageSender.Assistant,
             Content = assistantContent,
+            CitationReferencesJson = completionSucceeded && citationSources.Any(s => s.Citations.Count > 0)
+                ? JsonSerializer.Serialize(citationSources.SelectMany(s => s.Citations)
+                    .GroupBy(c => (c.SourceType, c.SourceId)).Select(g => g.MaxBy(c => c.RetrievedAt)!)) : null,
             EvidenceReferencesJson = evidenceTool is { Attachments.Count: > 0 }
                 ? JsonSerializer.Serialize(evidenceTool.Attachments.Select(a => new EvidenceReference(a.EvidenceId, a.AttemptId)).Distinct())
                 : null,
@@ -629,8 +640,15 @@ public partial class ChatService : IChatService
             Sender = message.Sender,
             Content = message.Content,
             CreatedAt = message.CreatedAt,
-            Citations = []
+            Citations = ReadCitations(message.CitationReferencesJson)
         };
+    }
+
+    private static IReadOnlyCollection<AssistantCitationDto> ReadCitations(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<AssistantCitationDto>>(json) ?? []; }
+        catch (JsonException) { return []; }
     }
 
     [GeneratedRegex(@"\b(?:DKT-[A-Z0-9-]+|DCKT[A-Z0-9-]*\d[A-Z0-9-]*)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

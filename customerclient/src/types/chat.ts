@@ -1,5 +1,6 @@
 // ChatbotService.DTOs; MessageSender is serialized as a numeric enum.
 export interface AssistantCitation {
+  retrievedAt?: string | null;
   sourceType: string;
   sourceId: string;
   displayText: string;

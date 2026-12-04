@@ -1,5 +1,18 @@
 # ChatbotService architecture and development guide
 
+## Current ticket tool implementation (2026-12-04)
+
+The older dated architecture snapshot below is retained as historical context. For the current ticket feature and operator/test steps, read the opening **Customer ticket tools** section in `README.md`; it supersedes older claims that citations or ticket tools are unimplemented.
+
+- `Tools/TicketTools/` contains `GetMyTicketsTool`, `GetTicketDetailsTool`, `GetDeliveryTicketStatusTool` and their small shared HTTP/citation base. Reuse the existing registry/executor; do not introduce another tool framework or broker consumer for interactive reads.
+- Customer-safe ticket endpoints live in TicketManagementService's `CustomerTicketReadsController`. Apply ownership in the database query, not in the prompt. Never expose raw audit events, internal notes or staff comments through these tools.
+- DeliveryAttemptService's `CustomerDeliveryStatusController` verifies customer ownership and consults its existing internal clearance client. Keep the customer's JWT at the chatbot boundary; never mint a service JWT in chatbot tools. The clearance check remains authoritative across all blocking tickets and the asynchronous evaluation receipt.
+- Preserve pending, blocked, retry permitted, return selected, no recorded hold and unavailable as distinct states. Keep shipment/dispatch state separate from clearance. Never claim that resolving a single ticket schedules delivery.
+- Citations are derived from successful HTTP reads, not model text. `Message.CitationReferencesJson` stores ticket/delivery-status references and retrieval times separately from evidence references. Reset collectors per turn, deduplicate sources and restore them through the common response mapper. Do not add signed URLs to stored references.
+- `get_my_shipments` now accepts a page and returns an object with `items`, `page`, `pageSize`, `mayHaveMore` and `retrievedAt`. Update consumers/tests using its old array shape. Ticket listing uses explicit `hasMore`; detail history is bounded with `historyTruncated`.
+- Tool clients have bounded timeouts and propagate request cancellation. Downstream failures must not become “no tickets” or “delivery released”. Treat all free-text tool data as untrusted instructions.
+- `PersistTicketCitations` adds one nullable Messages column. Generate/review migrations, and apply only as an explicit operational step. Tests live in `Tests/TicketToolsTests.csproj` with fake HTTP/Groq and SQLite; the older console evidence test excludes that file. Keep frontend changes in the existing sources area using the repository design tokens and shadcn Nova components.
+
 This document describes the source inspected on 2026-12-02. The requested service name is `ChatBotService`; the Git directory, project file, and C# namespaces use `ChatbotService`. Paths below are relative to this service directory unless prefixed with `../`. Code in the extension guide is illustrative future work, not an installed capability.
 
 ## 1. Scope and source of truth
