@@ -28,8 +28,11 @@ public class ShipmentDbContext : DbContext
             entity.HasKey(s => s.Id);
             entity.HasIndex(s => s.TrackingNumber).IsUnique();
             entity.HasIndex(s => s.CustomerId);
+            entity.HasIndex(s => s.ReceiverId);
+            entity.HasIndex(s => s.ShareToken).IsUnique();
 
             entity.Property(s => s.TrackingNumber).HasMaxLength(64).IsRequired();
+            entity.Property(s => s.ShareToken).HasMaxLength(64);
             entity.Property(s => s.RecipientName).HasMaxLength(150).IsRequired();
             entity.Property(s => s.RecipientPhone).HasMaxLength(30).IsRequired();
             entity.Property(s => s.AddressLine1).HasMaxLength(200).IsRequired();

@@ -72,12 +72,23 @@ public class TicketRepository : ITicketRepository
     public async Task<(IReadOnlyList<Ticket> Items, int TotalCount)> GetPagedAsync(
         TicketQueryParameters query,
         Guid? restrictedCustomerId = null,
+        IReadOnlyCollection<Guid>? accessibleShipmentIds = null,
         CancellationToken cancellationToken = default)
     {
         var ticketsQuery = _context.Tickets.AsNoTracking().AsQueryable();
 
         if (restrictedCustomerId.HasValue)
-            ticketsQuery = ticketsQuery.Where(t => t.CustomerId == restrictedCustomerId.Value);
+        {
+            if (accessibleShipmentIds is { Count: > 0 })
+            {
+                ticketsQuery = ticketsQuery.Where(t =>
+                    t.CustomerId == restrictedCustomerId.Value || accessibleShipmentIds.Contains(t.ShipmentId));
+            }
+            else
+            {
+                ticketsQuery = ticketsQuery.Where(t => t.CustomerId == restrictedCustomerId.Value);
+            }
+        }
 
         if (query.Status.HasValue)
             ticketsQuery = ticketsQuery.Where(t => t.Status == query.Status.Value);

@@ -10,10 +10,15 @@ export type ShipmentStatus =
   | 'Returned'
   | 'Cancelled';
 
+export type ShipmentCallerRole = 'Sender' | 'Receiver' | 'Staff' | 'Driver' | 'Customer';
+
 export interface ShipmentSummary {
   id: string;
   trackingNumber: string;
   customerId: string;
+  receiverId?: string | null;
+  isReceiverClaimed?: boolean;
+  callerRole?: ShipmentCallerRole;
   recipientName: string;
   city: string;
   state: string;
@@ -28,12 +33,34 @@ export interface ShipmentDetails extends ShipmentSummary {
   requireRecipientSignature: boolean;
   requireRecipientIdVerification: boolean;
   allowAlternateRecipient: boolean;
+  receiverClaimedAt?: string | null;
+  shareToken?: string | null;
   recipientPhone: string;
   addressLine1: string;
   addressLine2: string | null;
   latitude: number | null;
   longitude: number | null;
   updatedAt: string;
+}
+
+export interface PublicSharePreview {
+  trackingNumber: string;
+  status: ShipmentStatus;
+  statusUpdatedAt: string;
+  statusAge: string;
+  expectedDeliveryDate: string;
+  city: string;
+  state: string;
+  country: string;
+  isClaimed: boolean;
+  history: ShipmentStatusHistory[];
+}
+
+export interface ShareLinkResponse {
+  shipmentId: string;
+  shareToken: string | null;
+  shareTokenCreatedAt: string | null;
+  isReceiverClaimed: boolean;
 }
 
 export interface ShipmentWriteRequest {

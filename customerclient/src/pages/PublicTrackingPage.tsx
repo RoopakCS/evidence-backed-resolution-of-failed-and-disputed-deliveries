@@ -277,6 +277,16 @@ function TrackingPageContent({ session, onSignOut, searchedNumber, onSearch }: {
               </p>
             )}
           </form>
+
+          {!session && (
+            <p className="mt-docket-md text-sm text-muted-foreground">
+              Want to add delivery instructions, view delivery attempts, or chat with our AI assistant?{' '}
+              <Link to="/register" className="font-semibold text-primary underline-offset-4 hover:underline">
+                Create an account
+              </Link>{' '}
+              or open the share link sent by your sender.
+            </p>
+          )}
         </section>
 
         {(isSearching || tracking !== null) && (

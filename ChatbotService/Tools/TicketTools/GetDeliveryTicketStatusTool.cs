@@ -17,7 +17,9 @@ public sealed class GetDeliveryTicketStatusTool(HttpClient http, IConfiguration 
             using var shipment = await ReadAsync("ShipmentService", $"api/shipments/{a.ShipmentId}", accessToken, cancellationToken);
             var s = shipment.RootElement;
             string? Text(string key) => s.TryGetProperty(key, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
-            if (!s.TryGetProperty("customerId", out var owner) || !owner.TryGetGuid(out var ownerId) || ownerId != authenticatedUserId)
+            var isOwner = s.TryGetProperty("customerId", out var owner) && owner.TryGetGuid(out var ownerId) && ownerId == authenticatedUserId;
+            var isReceiver = s.TryGetProperty("receiverId", out var receiver) && receiver.TryGetGuid(out var receiverId) && receiverId == authenticatedUserId;
+            if (!isOwner && !isReceiver)
                 return Error("not_found_or_not_accessible");
             var now = DateTime.UtcNow;
             using var hold = await ReadAsync("DeliveryAttemptService", $"api/attempts/shipment/{a.ShipmentId}/delivery-status", accessToken, cancellationToken);

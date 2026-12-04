@@ -13,6 +13,16 @@ public class ShipmentResponse
 
     public Guid CustomerId { get; set; }
 
+    public Guid? ReceiverId { get; set; }
+
+    public bool IsReceiverClaimed { get; set; }
+
+    public DateTime? ReceiverClaimedAt { get; set; }
+
+    public string? ShareToken { get; set; }
+
+    public string CallerRole { get; set; } = string.Empty;
+
     public string RecipientName { get; set; } = string.Empty;
 
     public string RecipientPhone { get; set; } = string.Empty;

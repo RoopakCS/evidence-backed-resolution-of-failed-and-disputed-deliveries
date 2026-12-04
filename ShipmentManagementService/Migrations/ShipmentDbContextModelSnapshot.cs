@@ -327,6 +327,12 @@ namespace ShipmentManagementService.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<DateTime?>("ReceiverClaimedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReceiverId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("RecipientName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -342,6 +348,13 @@ namespace ShipmentManagementService.Migrations
 
                     b.Property<bool>("RequireRecipientSignature")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ShareToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("ShareTokenCreatedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -364,6 +377,11 @@ namespace ShipmentManagementService.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("ReceiverId");
+
+                    b.HasIndex("ShareToken")
+                        .IsUnique();
 
                     b.HasIndex("TrackingNumber")
                         .IsUnique();

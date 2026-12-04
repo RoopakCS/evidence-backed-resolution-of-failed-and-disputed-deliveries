@@ -61,6 +61,11 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
             <CardTitle className="break-all tabular-nums">
               {shipment.trackingNumber}
             </CardTitle>
+            {shipment.callerRole && (shipment.callerRole === 'Sender' || shipment.callerRole === 'Receiver') && (
+              <Badge variant={shipment.callerRole === 'Receiver' ? 'default' : 'muted'} className="mt-1.5">
+                {shipment.callerRole}
+              </Badge>
+            )}
           </div>
           <Badge variant={getStatusVariant(shipment.status)}>{formatStatus(shipment.status)}</Badge>
         </div>

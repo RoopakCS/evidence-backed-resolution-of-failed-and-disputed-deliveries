@@ -13,6 +13,8 @@ import type {
   ShipmentDetails,
   ShipmentStatusHistory,
   PublicTrackingResponse,
+  PublicSharePreview,
+  ShareLinkResponse,
   ShipmentSummary,
   ShipmentWriteRequest,
   UpdateInstructionRequest,
@@ -201,4 +203,30 @@ export async function updateShipment(
     body: JSON.stringify(payload),
   });
   return parseApiResponse<ShipmentDetails>(response);
+}
+
+export async function getSharePreview(token: string): Promise<PublicSharePreview> {
+  const response = await fetchPublic(`/api/shipments/share/${encodeURIComponent(token.trim())}`);
+  return parseApiResponse<PublicSharePreview>(response);
+}
+
+export async function claimShareLink(token: string): Promise<ShipmentDetails> {
+  const response = await fetchWithAuth(`/api/shipments/share/${encodeURIComponent(token.trim())}/claim`, {
+    method: 'POST',
+  });
+  return parseApiResponse<ShipmentDetails>(response);
+}
+
+export async function regenerateShareLink(shipmentId: string): Promise<ShareLinkResponse> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(shipmentId)}/share-link/regenerate`, {
+    method: 'POST',
+  });
+  return parseApiResponse<ShareLinkResponse>(response);
+}
+
+export async function revokeShareLink(shipmentId: string): Promise<ShareLinkResponse> {
+  const response = await fetchWithAuth(`/api/shipments/${encodeURIComponent(shipmentId)}/share-link`, {
+    method: 'DELETE',
+  });
+  return parseApiResponse<ShareLinkResponse>(response);
 }

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { loadAuthSession, restoreAuthSession, revokeAuthSession, setSessionChangeListener, subscribeToAuthStorage } from './api/authApi';
 import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { PublicTrackingPage } from './pages/PublicTrackingPage';
+import { ShareClaimPage } from './pages/ShareClaimPage';
 import { LandingPage } from './pages/LandingPage';
 import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
 import { ShipmentFormPage } from './pages/ShipmentFormPage';
@@ -26,6 +27,10 @@ function ShipmentReadOnlyRedirect() {
 
 function App() {
   const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const claimToken = searchParams.get('claimToken')?.trim() ?? '';
+  const postAuthPath = claimToken ? `/share/${encodeURIComponent(claimToken)}` : '/profile';
+  const isPublicRoute = pathname === '/track' || pathname === '/' || pathname.startsWith('/share/');
   const [session, setSession] = useState<LoginResponse | null>(null);
   const [authState, setAuthState] = useState<'restoring' | 'ready' | 'error'>('restoring');
   const [restoreError, setRestoreError] = useState('');
@@ -54,8 +59,8 @@ function App() {
     await revokeAuthSession();
   };
 
-  if (authState === 'restoring' && pathname !== '/track' && pathname !== '/') return <WorkspaceLoading />;
-  if (authState === 'error' && pathname !== '/track' && pathname !== '/') return (
+  if (authState === 'restoring' && !isPublicRoute) return <WorkspaceLoading />;
+  if (authState === 'error' && !isPublicRoute) return (
     <main className="grid min-h-svh place-items-center bg-page-background p-docket-lg">
       <Alert className="flex max-w-md flex-col gap-docket-md">
         <p>{restoreError}</p>
@@ -70,7 +75,7 @@ function App() {
         path="/login"
         element={
           session ? (
-            <Navigate to="/profile" replace />
+            <Navigate to={postAuthPath} replace />
           ) : (
             <AuthLayout heroImage={loginHero} login>
               <LoginPage onSuccess={setSession} />
@@ -82,7 +87,7 @@ function App() {
         path="/register"
         element={
           session ? (
-            <Navigate to="/profile" replace />
+            <Navigate to={postAuthPath} replace />
           ) : (
             <AuthLayout heroImage={loginHero} registration>
               <RegisterPage onSuccess={setSession} />
@@ -91,6 +96,7 @@ function App() {
         }
       />
       <Route path="/track" element={<PublicTrackingPage session={session} onSignOut={handleSignOut} />} />
+      <Route path="/share/:token" element={<ShareClaimPage session={session} onSignOut={handleSignOut} />} />
       <Route element={session ? <Outlet /> : <Navigate to="/login" replace />}>
         <Route path="/assistant" element={session && (
           <Suspense fallback={<div className="flex min-h-svh flex-col bg-page-background portal-shell"><PortalHeader session={session} activePage="assistant" onSignOut={handleSignOut} /><main className="flex flex-1 flex-col"><ConversationLoading /></main></div>}>
