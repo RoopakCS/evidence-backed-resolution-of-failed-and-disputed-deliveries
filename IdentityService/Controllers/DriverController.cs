@@ -70,6 +70,17 @@ public class DriverController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("accounts")]
+    [Authorize(Roles = "Administrator")]
+    public async Task<ActionResult<UserResponse>> CreateDriverAccount(
+        [FromBody] CreateUserRequest request, [FromServices] IUserService users)
+    {
+        if (request.Role != Role.Driver || request.DriverProfile is null)
+            return BadRequest(new { error = "Driver accounts require the Driver role and complete driver profile details." });
+        var user = await users.CreateUserAsync(request);
+        return CreatedAtAction(nameof(GetDriverByUserId), new { driverUserId = user.Id }, user);
+    }
+
     [HttpGet("{driverUserId:guid}")]
     [Authorize(Roles = "Administrator")]
     public async Task<ActionResult<DriverProfileResponse>> GetDriverByUserId(Guid driverUserId)

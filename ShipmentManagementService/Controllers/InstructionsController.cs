@@ -58,6 +58,16 @@ public class InstructionsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("audio-upload-url")]
+    [Authorize(Roles = "Customer,SupportAgent,Administrator")]
+    public async Task<ActionResult<CreateInstructionAudioUploadUrlResponse>> CreateAudioUploadUrl(
+        Guid shipmentId, [FromBody] CreateInstructionAudioUploadUrlRequest request, CancellationToken ct)
+    {
+        var result = await _instructions.CreateAudioUploadUrlAsync(shipmentId, request,
+            User.GetRequiredUserId(), User.GetRequiredRole(), ct);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
     [HttpPost("photo-upload-url")]
     [Authorize(Roles = "Customer,SupportAgent,Administrator")]
     public async Task<ActionResult<CreateInstructionPhotoUploadUrlResponse>> CreatePhotoUploadUrl(

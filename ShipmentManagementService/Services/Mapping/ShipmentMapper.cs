@@ -92,6 +92,8 @@ internal static class ShipmentMapper
         Door = i.Door,
         Text = i.InstructionText,
         PhotoUrl = i.PhotoUrl,
+        AudioUrl = i.AudioUrl,
+        VideoUrl = i.VideoUrl,
         Status = i.Status,
         CreatedAt = i.CreatedAt,
         UpdatedAt = i.UpdatedAt

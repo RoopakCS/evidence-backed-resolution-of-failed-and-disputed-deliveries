@@ -26,7 +26,7 @@ export async function loadDispatch() {
   const [shipments, users, profiles, stages] = await Promise.all([
     allShipments(),
     getAdminJson<UserProfile[]>('/api/users?role=Driver&isActive=true'),
-    getAdminJson<DriverProfile[]>('/api/drivers?verificationStatus=Verified&availabilityStatus=Available'),
+    getAdminJson<DriverProfile[]>('/api/drivers'),
     Promise.all(dispatchStages.map(stage => getAdminJson<DispatchRecord[]>(`/api/dispatch/shipments?stage=${stage}`))),
   ])
   const drivers: AvailableDriver[] = profiles.flatMap(profile => {
@@ -34,7 +34,9 @@ export async function loadDispatch() {
     return user && profile.verificationStatus === 'Verified' && profile.availabilityStatus === 'Available'
       ? [{ ...user, vehicleType: profile.vehicleType, vehicleRegistrationNumber: profile.vehicleRegistrationNumber }] : []
   }).sort((a, b) => a.firstName.localeCompare(b.firstName))
-  return { shipments, drivers, dispatch: stages.flat() }
+  const driverAccounts = users.filter(user => user.isActive && user.role === 'Driver')
+    .map(user => ({ ...user, profile: profiles.find(profile => profile.userId === user.id) }))
+  return { shipments, drivers, driverAccounts, dispatch: stages.flat() }
 }
 
 const initialStatuses = new Set(['Created', 'Pending', 'InTransit', 'OutForDelivery', 'Rescheduled'])

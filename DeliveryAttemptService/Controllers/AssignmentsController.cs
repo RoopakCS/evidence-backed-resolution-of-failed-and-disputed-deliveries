@@ -43,6 +43,18 @@ public class AssignmentsController : ControllerBase
         return StatusCode(201, result);
     }
 
+    [HttpGet("{shipmentId:guid}/instructions")]
+    [Authorize(Roles = "Driver")]
+    public async Task<IActionResult> GetInstructions(Guid shipmentId,
+        [FromServices] DeliveryAttemptDbContext db,
+        [FromServices] Services.Implementations.ShipmentAssignmentSource source, CancellationToken ct)
+    {
+        var driverId = User.GetRequiredUserId();
+        if (!await db.DriverAssignments.AnyAsync(a => a.ShipmentId == shipmentId && a.DriverId == driverId
+            && a.Status == Models.AssignmentStatus.Active, ct)) return Forbid();
+        return Ok(await source.GetInstructionsAsync(shipmentId, ct));
+    }
+
     [HttpGet("history")]
     [Authorize(Roles = "Driver")]
     public async Task<ActionResult<List<DriverAssignmentResponse>>> GetMyHistory([FromServices] DeliveryAttemptDbContext db, CancellationToken ct)

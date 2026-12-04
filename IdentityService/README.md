@@ -27,6 +27,20 @@ The unauthenticated `GET /health` endpoint returns HTTP `200` with `Healthy` whe
 
 ### Bootstrap the first Administrator
 
+Run the bootstrap command once per database. Accounts/password hashes persist across service restarts when MySQL data is retained.
+
+### Administrator-created driver accounts
+
+`POST /api/drivers/accounts` requires an Administrator JWT. Send the existing `CreateUserRequest` fields with `role: "Driver"` and a required `driverProfile` object containing `licenseNumber`, `vehicleType`, and `vehicleRegistrationNumber`. The login and profile are committed together, with Pending verification and Unavailable status. The response contains user details only. Email, phone and licence uniqueness are enforced; passwords remain BCrypt hashes.
+
+Administrators explicitly verify through the existing `PUT /api/drivers/{userId}/verify` endpoint after reviewing details. The driver then chooses Available through `PUT /api/drivers/me/availability`. Self-registration cannot provision privileged roles; driver creation remains admin-only.
+
+The generic admin user-creation endpoint also accepts optional `driverProfile` details for Driver accounts. Existing payloads without this field remain supported. No migration is required. Rebuild/restart IdentityService to enable the new route.
+
+The isolated integration executable is `Tests/DriverAccounts/DriverAccountsTests.csproj`. With `DOCKET_TEST_MYSQL_PASSWORD` set privately, run `dotnet run --project IdentityService/Tests/DriverAccounts/DriverAccountsTests.csproj --configuration DriverAccounts` from the repository root. It migrates and removes a uniquely named test schema on local port 3308; application data is not modified.
+
+### Run the bootstrap command
+
 Self-registration cannot create privileged roles. For a local Development database with no existing Administrator, run:
 
 ```sh

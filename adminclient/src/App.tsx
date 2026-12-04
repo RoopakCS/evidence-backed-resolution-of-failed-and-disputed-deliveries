@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, clearAdminSession, getAdminJson, getAdminSession, loginAdmin, mutateAdminJson, revokeAdminSession, type AdminSession, type DriverAssignment, type ShipmentDetail } from '@/api/admin-api'
 import { canAssign, loadDispatch, newActionKey, type DispatchRecord } from '@/api/dispatch-api'
+import { CreateDriverForm } from '@/components/create-driver-form'
 import './App.css'
 
 const human = (value: string) => value.replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -30,7 +31,7 @@ function Login({ onLogin, notice }: { onLogin: (session: AdminSession) => void; 
 export default function App() {
   const [session, setSession] = useState(getAdminSession)
   const [notice, setNotice] = useState('')
-  const [data, setData] = useState<DispatchData>({ shipments: [], drivers: [], dispatch: [] })
+  const [data, setData] = useState<DispatchData>({ shipments: [], drivers: [], driverAccounts: [], dispatch: [] })
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -129,11 +130,21 @@ export default function App() {
     } catch (error) { fail(error) }
     finally { actionLock.current = false; setBusy(false) }
   }
+  async function verifyDriver(userId: string) {
+    if (actionLock.current || busy || !ready) return
+    actionLock.current = true; setBusy(true); setError(''); setSuccess('')
+    try {
+      await mutateAdminJson('/api/drivers/' + encodeURIComponent(userId) + '/verify', 'PUT', { verificationStatus: 'Verified' })
+      setSuccess('Driver verified. They can now set themselves Available in the Driver app.')
+      await refresh()
+    } catch (error) { fail(error) }
+    finally { actionLock.current = false; setBusy(false) }
+  }
   async function signOut() {
     if (busy) return
     loadVersion.current++
     const warning = await revokeAdminSession()
-    setSession(null); setShipmentId(''); setDriverId(''); setData({ shipments: [], drivers: [], dispatch: [] }); keys.current.clear()
+    setSession(null); setShipmentId(''); setDriverId(''); setData({ shipments: [], drivers: [], driverAccounts: [], dispatch: [] }); keys.current.clear()
     setNotice(warning ?? '')
   }
   if (!session) return <Login notice={notice} onLogin={value => { setNotice(''); setSession(value) }} />
@@ -142,6 +153,17 @@ export default function App() {
     {error && <p role="alert" className="error">{error} <button type="button" disabled={loading || busy} onClick={() => void refresh()}>Retry refresh</button></p>}
     {success && <p role="status" className="success">{success}</p>}
     {loading && <p role="status">Loading shipments and drivers…</p>}
+    <details className="driver-accounts"><summary>Create driver / Manage drivers ({data.driverAccounts.length})</summary>
+      <CreateDriverForm disabled={busy || loading} onBusyChange={value => { setBusy(value); if (value) { setError(''); setSuccess('') } }} onError={fail} onCreated={async user => {
+        setSuccess('Driver account created for ' + user.email + '. Review their details below and verify them. They can then sign in and set themselves Available.')
+        await refresh()
+      }} />
+      <h2>Driver accounts</h2><p>Review licence and vehicle details before marking a driver verified.</p>
+      <div className="table-scroll"><table><thead><tr><th>Driver</th><th>Licence / Vehicle</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {data.driverAccounts.map(account => <tr key={account.id}><td><strong>{account.firstName} {account.lastName}</strong><small>{account.email}</small></td><td>{account.profile ? <>{account.profile.licenseNumber}<small>{account.profile.vehicleType} · {account.profile.vehicleRegistrationNumber}</small></> : 'Profile missing'}</td><td>{account.profile ? <>{account.profile.verificationStatus}<small>{account.profile.availabilityStatus}</small></> : 'Not ready'}</td><td>{account.profile && account.profile.verificationStatus !== 'Verified' ? <button type="button" disabled={busy || !ready} onClick={() => void verifyDriver(account.id)}>Verify reviewed driver</button> : account.profile ? 'Verified' : 'Driver must complete their profile'}</td></tr>)}
+        {!data.driverAccounts.length && <tr><td colSpan={4}>No driver accounts loaded.</td></tr>}
+      </tbody></table></div>
+    </details>
     <div className="dispatch-columns">
       <section aria-labelledby="shipments-heading"><h2 id="shipments-heading">Shipments ({available.length} ready)</h2>
         <label>Find shipment<input type="search" placeholder="Tracking number, recipient or city" value={search} onChange={event => setSearch(event.target.value)} /></label>

@@ -1,7 +1,9 @@
-import { fetchPublic, fetchWithAuth } from './authApi';
-import { parseApiResponse } from './apiResponse';
+import { fetchPublic, fetchWithAuth } from './authApi.ts';
+import { parseApiResponse } from './apiResponse.ts';
+import { createClientId } from '../lib/client-id.ts';
 import type {
   CreateInstructionPhotoUploadUrlResponse,
+  CreateInstructionAudioUploadUrlResponse,
   CreateInstructionRequest,
   DeliveryInstruction,
   InitiateReturnRequest,
@@ -19,7 +21,7 @@ import type {
 function mutationHeaders(): HeadersInit {
   return {
     'Content-Type': 'application/json',
-    'Idempotency-Key': crypto.randomUUID(),
+    'Idempotency-Key': createClientId(),
   };
 }
 
@@ -123,6 +125,27 @@ export async function uploadInstructionPhoto(shipmentId: string, file: File): Pr
   }
 
   return uploadTicket.photoUrl;
+}
+
+export async function uploadInstructionAudio(shipmentId: string, file: File): Promise<string> {
+  const ticketResponse = await fetchWithAuth(
+    `/api/shipments/${encodeURIComponent(shipmentId)}/instructions/audio-upload-url`,
+    {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName: file.name, mediaType: file.type.split(';')[0] }),
+    },
+  );
+  const ticket = await parseApiResponse<CreateInstructionAudioUploadUrlResponse>(ticketResponse);
+  const body = new FormData();
+  for (const [key, value] of Object.entries(ticket.formFields)) body.append(key, value);
+  body.append('file', file);
+  let response: Response;
+  try { response = await fetch(ticket.uploadUrl, { method: ticket.httpMethod || 'POST', body }); }
+  catch { throw new Error('Voice recording could not be uploaded. Check your connection and try saving again. Your recording is still here.'); }
+  if (!response.ok) throw new Error('Voice recording could not be uploaded. Try saving again. Your recording is still here.');
+  // A successful upload with no JSON body still has the URL issued in the ticket.
+  const uploaded: { secure_url?: string } | null = await response.json().catch(() => null);
+  return uploaded?.secure_url || ticket.audioUrl;
 }
 
 export async function getShipmentReschedules(id: string): Promise<RescheduleRequest[]> {

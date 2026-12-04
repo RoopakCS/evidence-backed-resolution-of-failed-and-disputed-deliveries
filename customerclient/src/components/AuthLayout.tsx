@@ -15,21 +15,17 @@ export function AuthLayout({ children, heroImage, login = false, registration = 
   if (login || registration) return (
     <div className="min-h-svh bg-page-background p-docket-sm sm:p-docket-md">
       <a href="#main-content" className="sr-only focus:not-sr-only">Skip to content</a>
-      <div className={`mx-auto grid min-h-[calc(100svh-2rem)] max-w-7xl overflow-hidden rounded-2xl border border-border bg-background ${registration ? 'md:grid-cols-[34fr_66fr]' : 'md:grid-cols-[2fr_3fr]'}`}>
-        <aside className={cn('relative hidden overflow-hidden bg-primary md:block', !registration && 'min-h-[640px]')}>
-          {registration ? <>
-            <div className="relative z-10 flex flex-col gap-docket-md bg-primary p-docket-lg text-primary-foreground">
-              <div className="flex items-center gap-docket-sm font-display text-3xl font-bold"><Package className="size-8" aria-hidden="true" />Docket</div>
-              <h2 className="font-display text-3xl font-bold">Ship. Track.<br />Get proof.</h2>
-              <p className="text-sm leading-relaxed">Create an account to manage your shipments, view delivery proof, and resolve issues quickly.</p>
+      <div className={cn('mx-auto grid min-h-[calc(100svh-2rem)] max-w-7xl overflow-hidden rounded-xl border border-border bg-background', registration ? 'md:grid-cols-[34fr_66fr]' : 'md:grid-cols-[2fr_3fr]')}>
+        <aside className="hidden flex-col justify-between border-r border-border p-docket-xl md:flex lg:p-docket-2xl">
+          <div className="flex flex-col gap-docket-xl">
+            <Link to="/" className="flex items-center gap-docket-sm font-display text-xl font-semibold"><Package className="size-6 text-primary" aria-hidden="true" />Docket</Link>
+            <div className="flex flex-col gap-docket-md">
+              <h2 className="font-display text-3xl leading-tight font-medium">Every delivery<br />has a story</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">Your instructions, delivery updates, and proof. Together in one case.</p>
             </div>
-            {/* Only the lower illustration region: the source has login copy baked in. */}
-            <div className="absolute inset-x-0 bottom-0 aspect-[1024/880] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_32px)]">
-              <img src={heroImage} alt="" className="absolute inset-x-0 bottom-0 h-auto w-full max-w-none" />
-            </div>
-          </> :
-          <img src={heroImage} alt="Docket. Track. Resolve. Get proof. Keep an eye on your shipments, see delivery proof, and resolve issues quickly — all in one place." className="absolute inset-0 size-full object-cover object-top" />
-          }
+          </div>
+          <img src={heroImage} alt="" className="my-docket-xl h-auto w-full object-contain" />
+          <p className="border-l-2 border-primary pl-docket-md text-sm text-muted-foreground">Track what happened.<br />Resolve it with evidence.</p>
         </aside>
         <div className="flex min-w-0 flex-col">
           <div className={cn('flex items-center justify-between gap-docket-sm', registration ? 'px-docket-md py-docket-sm' : 'p-docket-md lg:p-docket-lg')}>

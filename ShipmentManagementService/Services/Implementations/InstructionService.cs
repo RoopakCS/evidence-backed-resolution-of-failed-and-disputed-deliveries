@@ -100,6 +100,8 @@ public class InstructionService : IInstructionService
             Door = request.Door?.Trim(),
             InstructionText = request.InstructionText?.Trim(),
             PhotoUrl = request.PhotoUrl?.Trim(),
+            AudioUrl = request.AudioUrl?.Trim(),
+            VideoUrl = request.VideoUrl?.Trim(),
             Status = InstructionStatus.Pending,
             CreatedAt = now,
             UpdatedAt = now
@@ -162,6 +164,8 @@ public class InstructionService : IInstructionService
         if (request.Door is not null) instruction.Door = request.Door.Trim();
         if (request.InstructionText is not null) instruction.InstructionText = request.InstructionText.Trim();
         if (request.PhotoUrl is not null) instruction.PhotoUrl = request.PhotoUrl.Trim();
+        if (request.AudioUrl is not null) instruction.AudioUrl = request.AudioUrl.Trim();
+        if (request.VideoUrl is not null) instruction.VideoUrl = request.VideoUrl.Trim();
 
         var now = DateTime.UtcNow;
         instruction.Status = InstructionStatus.Pending;
@@ -210,6 +214,23 @@ public class InstructionService : IInstructionService
         Guid actorUserId,
         string actorRole,
         CancellationToken ct = default)
+        => await CreateMediaUploadUrlAsync(shipmentId, request, actorUserId, actorRole, false, ct);
+
+    public async Task<CreateInstructionAudioUploadUrlResponse> CreateAudioUploadUrlAsync(
+        Guid shipmentId, CreateInstructionAudioUploadUrlRequest request, Guid actorUserId, string actorRole,
+        CancellationToken ct = default)
+    {
+        var ticket = await CreateMediaUploadUrlAsync(shipmentId, request, actorUserId, actorRole, true, ct);
+        return new CreateInstructionAudioUploadUrlResponse
+        {
+            UploadUrl = ticket.UploadUrl, HttpMethod = ticket.HttpMethod, FormFields = ticket.FormFields,
+            ExpiresAt = ticket.ExpiresAt, AudioUrl = ticket.PhotoUrl
+        };
+    }
+
+    private async Task<CreateInstructionPhotoUploadUrlResponse> CreateMediaUploadUrlAsync(
+        Guid shipmentId, CreateInstructionPhotoUploadUrlRequest request, Guid actorUserId, string actorRole,
+        bool audio, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(_photoStorage.CloudName)
             || string.IsNullOrWhiteSpace(_photoStorage.ApiKey)
@@ -217,7 +238,7 @@ public class InstructionService : IInstructionService
         {
             throw new ServiceException(
                 StatusCodes.Status503ServiceUnavailable,
-                "Instruction photo storage is not configured.");
+                "Instruction media storage is not configured.");
         }
 
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
@@ -227,14 +248,18 @@ public class InstructionService : IInstructionService
 
         if (ShipmentService.IsTerminalOrLocked(shipment.Status))
             throw new ServiceException(StatusCodes.Status409Conflict,
-                $"Cannot upload instruction photos when shipment is '{shipment.Status}'.");
+                $"Cannot upload instruction media when shipment is '{shipment.Status}'.");
 
-        var mediaType = request.MediaType.Trim();
-        if (!AllowedImageMediaTypes.Contains(mediaType))
+        var mediaType = request.MediaType.Split(';')[0].Trim().ToLowerInvariant();
+        var audioFormat = mediaType switch
+        {
+            "audio/webm" => "webm", "audio/mp4" => "m4a", "audio/ogg" => "ogg", _ => null
+        };
+        if (audio ? audioFormat is null : !AllowedImageMediaTypes.Contains(mediaType))
         {
             throw new ServiceException(
                 StatusCodes.Status400BadRequest,
-                $"MediaType '{mediaType}' is not allowed. Only image media types are permitted.");
+                audio ? "Record audio as WebM, MP4, or Ogg." : "Only image media types are permitted.");
         }
 
         var rawFileName = Path.GetFileName(request.FileName.Trim());
@@ -258,7 +283,7 @@ public class InstructionService : IInstructionService
             ["timestamp"] = timestamp
         };
 
-        var allowedFormat = Path.GetExtension(rawFileName).TrimStart('.').ToLowerInvariant();
+        var allowedFormat = audio ? audioFormat! : Path.GetExtension(rawFileName).TrimStart('.').ToLowerInvariant();
         if (allowedFormat.Length > 0 && allowedFormat.All(char.IsAsciiLetterOrDigit))
             signedParams["allowed_formats"] = allowedFormat;
 
@@ -266,9 +291,11 @@ public class InstructionService : IInstructionService
         var signature = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(payloadToSign)));
 
         var cloudName = Uri.EscapeDataString(_photoStorage.CloudName);
-        var uploadUrl = $"https://api.cloudinary.com/v1_1/{cloudName}/image/upload";
+        // Cloudinary stores audio under its video resource type.
+        var resourceType = audio ? "video" : "image";
+        var uploadUrl = $"https://api.cloudinary.com/v1_1/{cloudName}/{resourceType}/upload";
         var formatSuffix = string.IsNullOrEmpty(allowedFormat) ? string.Empty : $".{allowedFormat}";
-        var photoUrl = $"https://res.cloudinary.com/{cloudName}/image/upload/{objectKey}{formatSuffix}";
+        var photoUrl = $"https://res.cloudinary.com/{cloudName}/{resourceType}/upload/{objectKey}{formatSuffix}";
 
         return new CreateInstructionPhotoUploadUrlResponse
         {

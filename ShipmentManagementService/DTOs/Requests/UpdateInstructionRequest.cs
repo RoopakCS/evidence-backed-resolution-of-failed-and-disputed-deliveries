@@ -25,4 +25,12 @@ public class UpdateInstructionRequest
     [Url(ErrorMessage = "Photo URL must be a valid URL.")]
     [StringLength(2048, ErrorMessage = "Photo URL cannot exceed 2048 characters.")]
     public string? PhotoUrl { get; set; }
+
+    [Url]
+    [StringLength(2048)]
+    public string? AudioUrl { get; set; }
+
+    [Url]
+    [StringLength(2048)]
+    public string? VideoUrl { get; set; }
 }

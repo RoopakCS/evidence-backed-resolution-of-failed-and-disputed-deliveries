@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, UserRound } from 'lucide-react';
 import { Alert } from './ui/alert';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -28,9 +28,9 @@ interface PortalHeaderProps {
 }
 
 const navigationItems = [
-  { page: 'shipments', label: 'My Shipments', to: '/shipments', icon: Package },
-  { page: 'track', label: 'Track Shipment', to: '/track', icon: Search },
-  { page: 'assistant', label: 'AI Assistant', to: '/assistant', icon: Sparkles },
+  { page: 'shipments', label: 'My shipments', to: '/shipments', icon: Package },
+  { page: 'track', label: 'Track a shipment', to: '/track', icon: Search },
+  { page: 'assistant', label: 'Delivery assistant', to: '/assistant', icon: MessageSquare },
 ] as const;
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
@@ -44,7 +44,7 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
       )}
     >
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">D</span>
-      {!collapsed && <span className="font-display text-xl font-bold tracking-tight">Docket</span>}
+      {!collapsed && <span className="font-display text-xl font-semibold">Docket</span>}
     </Link>
   );
 }
@@ -271,7 +271,7 @@ export function PortalHeader({ session, activePage, onSignOut, mobileActions }: 
       <nav
         aria-label="Portal navigation"
         className={cn(
-          'mt-docket-2xl flex flex-col gap-docket-sm',
+          'mt-docket-xl flex flex-col gap-docket-xs',
           collapsed ? 'items-center px-docket-sm' : 'px-docket-md',
         )}
       >
@@ -323,7 +323,7 @@ export function PortalHeader({ session, activePage, onSignOut, mobileActions }: 
       <aside
         aria-label="Customer portal"
         className={cn(
-          'fixed inset-y-0 left-0 z-20 hidden flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:flex',
+          'fixed inset-y-0 left-0 z-20 hidden flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background lg:flex',
           desktopCollapsed ? 'w-[76px]' : 'w-[280px]',
         )}
       >

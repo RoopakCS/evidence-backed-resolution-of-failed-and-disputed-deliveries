@@ -61,27 +61,27 @@ export function DriverLogin({ notice, onLogin }: DriverLoginProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-8 sm:px-6">
+    <main className="flex min-h-svh items-center justify-center bg-page-background px-docket-md py-docket-xl sm:px-docket-lg">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center justify-center gap-3">
+        <div className="mb-docket-lg flex items-center gap-3">
           <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <PackageCheck aria-hidden="true" />
           </div>
-          <span className="font-heading text-xl font-bold tracking-tight text-foreground">
-            docket
+          <span className="font-heading text-xl font-semibold text-foreground">
+            Docket
           </span>
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted-foreground">
-            DRIVER
+          <span className="text-sm text-muted-foreground">
+            Driver
           </span>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl" role="heading" aria-level={1}>
-              Sign in to your route
+              Driver sign in
             </CardTitle>
             <CardDescription>
-              Use your Docket driver account to view assigned deliveries.
+              Sign in to view your assigned deliveries
             </CardDescription>
           </CardHeader>
           <CardContent>

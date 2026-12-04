@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Check, LoaderCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { AuthApiError } from '../api/authApi';
-import { createShipment, getShipment, updateShipment } from '../api/shipmentApi';
+import { createShipment } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import {
@@ -24,26 +24,14 @@ import {
 import { Input } from '../components/ui/input';
 import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
-import { isShipmentEditable, type ShipmentWriteRequest } from '../types/shipment';
+import { type ShipmentWriteRequest } from '../types/shipment';
+import { cn } from '../lib/utils';
+import { firstShipmentErrorStep, shipmentSteps, validateShipmentForm, type ShipmentFormErrors, type ShipmentFormValues } from '../lib/shipment-form';
 
 interface ShipmentFormPageProps {
   session: LoginResponse;
   onSignOut: () => Promise<void>;
 }
-
-interface ShipmentFormValues {
-  recipientName: string;
-  recipientPhone: string;
-  addressLine1: string;
-  addressLine2: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-  expectedDeliveryDate: string;
-}
-
-type ShipmentFormErrors = Partial<Record<keyof ShipmentFormValues, string>>;
 
 const shipmentFieldLabels: Record<keyof ShipmentFormValues, string> = {
   recipientName: 'Recipient name',
@@ -71,63 +59,6 @@ function emptyFormValues(): ShipmentFormValues {
   };
 }
 
-function toLocalDateTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-}
-
-function validate(values: ShipmentFormValues): ShipmentFormErrors {
-  const errors: ShipmentFormErrors = {};
-  const requiredFields: Array<keyof ShipmentFormValues> = [
-    'recipientName',
-    'recipientPhone',
-    'addressLine1',
-    'city',
-    'state',
-    'postalCode',
-    'country',
-    'expectedDeliveryDate',
-  ];
-
-  for (const field of requiredFields) {
-    if (!values[field].trim()) {
-      errors[field] = 'This field is required.';
-    }
-  }
-
-  const limits: Partial<Record<keyof ShipmentFormValues, number>> = {
-    recipientName: 150,
-    recipientPhone: 20,
-    addressLine1: 200,
-    addressLine2: 200,
-    city: 100,
-    state: 100,
-    postalCode: 20,
-    country: 100,
-  };
-
-  for (const [field, limit] of Object.entries(limits) as Array<
-    [keyof ShipmentFormValues, number]
-  >) {
-    if (values[field].trim().length > limit) {
-      errors[field] = `Must be ${limit} characters or fewer.`;
-    }
-  }
-
-  if (
-    values.expectedDeliveryDate &&
-    Number.isNaN(new Date(values.expectedDeliveryDate).getTime())
-  ) {
-    errors.expectedDeliveryDate = 'Enter a valid delivery date and time.';
-  }
-
-  return errors;
-}
-
 function apiErrorMessage(error: unknown): string {
   return error instanceof AuthApiError
     ? error.message
@@ -135,62 +66,30 @@ function apiErrorMessage(error: unknown): string {
 }
 
 export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) {
-  const { shipmentId } = useParams();
   const navigate = useNavigate();
-  const isEditing = Boolean(shipmentId);
+  const [step, setStep] = useState(0);
+  const pendingFocus = useRef<'step' | 'errors' | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const lastStep = step === shipmentSteps.length - 1;
   const [values, setValues] = useState<ShipmentFormValues>(emptyFormValues);
   const [fieldErrors, setFieldErrors] = useState<ShipmentFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
   const [requirements, setRequirements] = useState({ requireRecipientSignature: false, requireRecipientIdVerification: false, allowAlternateRecipient: false });
-  const [focusFieldErrors, setFocusFieldErrors] = useState(false);
   const fieldErrorSummaryRef = useRef<HTMLDivElement>(null);
 
   const fieldErrorEntries = (
     Object.entries(fieldErrors) as Array<[keyof ShipmentFormValues, string | undefined]>
-  ).filter(([, error]) => Boolean(error));
+  ).filter(([field, error]) => Boolean(error) && shipmentSteps[step].fields.includes(field));
 
   useEffect(() => {
-    if (!shipmentId) return;
-
-    let active = true;
-    (async () => {
-      try {
-        const shipment = await getShipment(shipmentId);
-        if (!active) return;
-        if (!isShipmentEditable(shipment.status)) {
-          setFormError(`This shipment can’t be edited while it is ${shipment.status}.`);
-          return;
-        }
-
-        setValues({
-          // Delivery requirements remain immutable after customer creation.
-          recipientName: shipment.recipientName,
-          recipientPhone: shipment.recipientPhone,
-          addressLine1: shipment.addressLine1,
-          addressLine2: shipment.addressLine2 ?? '',
-          city: shipment.city,
-          state: shipment.state,
-          postalCode: shipment.postalCode,
-          country: shipment.country,
-          expectedDeliveryDate: toLocalDateTime(shipment.expectedDeliveryDate),
-        });
-        setRequirements({ requireRecipientSignature: shipment.requireRecipientSignature, requireRecipientIdVerification: shipment.requireRecipientIdVerification, allowAlternateRecipient: shipment.allowAlternateRecipient });
-      } catch (error) {
-        if (active) setFormError(apiErrorMessage(error));
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [shipmentId]);
-
-  useEffect(() => {
-    if (!focusFieldErrors) return;
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (target === 'step') {
+      stepHeadingRef.current?.focus();
+      return;
+    }
+    if (target !== 'errors') return;
 
     if (fieldErrorEntries.length > 1) {
       fieldErrorSummaryRef.current?.focus();
@@ -198,8 +97,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
       document.getElementById(`shipment-${fieldErrorEntries[0][0]}`)?.focus();
     }
 
-    setFocusFieldErrors(false);
-  }, [fieldErrorEntries, focusFieldErrors]);
+  });
 
   const handleChange = (field: keyof ShipmentFormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -209,16 +107,23 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSaving) return;
     setFormError(null);
 
-    const errors = validate(values);
+    const errors = validateShipmentForm(values, lastStep ? undefined : shipmentSteps[step].fields);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setFocusFieldErrors(true);
+      if (lastStep) setStep(firstShipmentErrorStep(errors));
+      pendingFocus.current = 'errors';
       return;
     }
 
-    setFocusFieldErrors(false);
+    pendingFocus.current = null;
+    if (!lastStep) {
+      setStep(current => current + 1);
+      pendingFocus.current = 'step';
+      return;
+    }
     setIsSaving(true);
     try {
       const payload: ShipmentWriteRequest = {
@@ -233,17 +138,13 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
         expectedDeliveryDate: new Date(values.expectedDeliveryDate).toISOString(),
       };
 
-      if (shipmentId) {
-        await updateShipment(shipmentId, payload);
-      } else {
-        await createShipment({ ...payload, ...requirements });
-      }
-
+      await createShipment({ ...payload, ...requirements });
       navigate('/shipments');
     } catch (error) {
       if (error instanceof AuthApiError && error.fieldErrors) {
-        setFieldErrors((current) => ({ ...current, ...error.fieldErrors }));
-        setFocusFieldErrors(Object.values(error.fieldErrors).some(Boolean));
+        setFieldErrors(error.fieldErrors);
+        setStep(firstShipmentErrorStep(error.fieldErrors));
+        if (Object.values(error.fieldErrors).some(Boolean)) pendingFocus.current = 'errors';
       }
       setFormError(apiErrorMessage(error));
     } finally {
@@ -277,7 +178,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
           maxLength={options.maxLength}
           autoComplete={options.autoComplete}
           required={field !== 'addressLine2'}
-          disabled={isLoading || isSaving}
+          disabled={isSaving}
           aria-invalid={Boolean(error)}
           aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
         />
@@ -310,24 +211,32 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
           </Link>
         </Button>
 
-        <div className="mb-7">
-          <p className="mb-2 text-sm font-semibold text-docket-accent">SHIPMENT DETAILS</p>
-          <h1 className="font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
-            {isEditing ? 'Edit shipment' : 'Create shipment'}
+        <div className="mb-docket-xl">
+          <p className="mb-docket-sm text-sm text-muted-foreground">Shipment details</p>
+          <h1 className="font-display text-3xl font-medium">
+            Create shipment
           </h1>
           <p className="mt-2 text-muted-foreground">
-            {isEditing
-              ? 'Update the recipient and delivery details for this shipment.'
-              : 'Enter the recipient and delivery details to create a shipment.'}
+            Add the details one step at a time
           </p>
         </div>
 
+        <ol aria-label="Shipment creation progress" className="mb-docket-lg grid grid-cols-4 gap-docket-sm">
+          {shipmentSteps.map((item, index) => <li key={item.title} aria-current={index === step ? 'step' : undefined}
+            className={cn('border-t-2 pt-docket-sm', index <= step ? 'border-primary' : 'border-border')}>
+            <span className={cn('flex items-center gap-docket-xs text-xs', index === step ? 'font-medium text-primary' : 'text-muted-foreground')}>
+              {index < step ? <Check className="size-3 shrink-0" aria-hidden="true" /> : <span>{index + 1}</span>}
+              <span className="hidden sm:inline">{item.title}</span>
+              <span className="sr-only sm:hidden">{item.title}{index < step ? ', completed' : ''}</span>
+            </span>
+          </li>)}
+        </ol>
+
         <Card>
           <CardHeader>
-            <CardTitle>Recipient and delivery address</CardTitle>
-            <CardDescription>
-              The customer account is attached automatically when you create a shipment.
-            </CardDescription>
+            <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">Step {step + 1} of {shipmentSteps.length}</p>
+            <CardTitle ref={stepHeadingRef} tabIndex={-1} className="focus:outline-none">{shipmentSteps[step].title}</CardTitle>
+            <CardDescription>{shipmentSteps[step].description}</CardDescription>
           </CardHeader>
           <CardContent>
             {formError && (
@@ -359,105 +268,76 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
               </div>
             )}
 
-            {isLoading ? (
-              <p className="py-8 text-center text-sm text-muted-foreground" role="status">
-                Loading shipment details…
-              </p>
-            ) : formError && isEditing && !values.recipientName ? (
-              <div className="flex justify-end">
-                <Button asChild variant="outline">
-                  <Link to="/shipments">Back to my shipments</Link>
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} noValidate>
-                <FieldGroup>
-                  <FieldSet>
-                    <FieldLegend>Recipient requirements</FieldLegend>
-                    <p className="text-sm text-muted-foreground">Choose independently at shipment creation. These requirements stay with the parcel when a different driver is assigned.</p>
+            <form onSubmit={handleSubmit} noValidate>
+              <FieldGroup>
+                {step === 0 && <FieldSet>
+                  <FieldLegend className="sr-only">Recipient</FieldLegend>
+                  <FieldGroup>
+                    {renderField('recipientName', { maxLength: 150, autoComplete: 'name' })}
+                    {renderField('recipientPhone', { type: 'tel', maxLength: 20, autoComplete: 'tel' })}
+                  </FieldGroup>
+                </FieldSet>}
+
+                {step === 1 && <FieldSet>
+                  <FieldLegend className="sr-only">Delivery address</FieldLegend>
+                  <FieldGroup className="grid gap-docket-md sm:grid-cols-2">
+                    <div className="sm:col-span-2">{renderField('addressLine1', { maxLength: 200, autoComplete: 'address-line1' })}</div>
+                    <div className="sm:col-span-2">{renderField('addressLine2', { maxLength: 200, autoComplete: 'address-line2' })}</div>
+                    {renderField('city', { maxLength: 100, autoComplete: 'address-level2' })}
+                    {renderField('state', { maxLength: 100, autoComplete: 'address-level1' })}
+                    {renderField('postalCode', { maxLength: 20, autoComplete: 'postal-code' })}
+                    {renderField('country', { maxLength: 100, autoComplete: 'country-name' })}
+                  </FieldGroup>
+                </FieldSet>}
+
+                {step === 2 && <FieldSet>
+                  <FieldLegend className="sr-only">Delivery time</FieldLegend>
+                  {renderField('expectedDeliveryDate', {
+                    type: 'datetime-local',
+                    description: 'Enter the time in your local time zone.',
+                  })}
+                </FieldSet>}
+
+                {step === 3 && <FieldSet>
+                  <FieldLegend className="sr-only">Recipient requirements</FieldLegend>
+                  <dl className="grid gap-docket-sm border-b border-border pb-docket-md text-sm">
+                    <div><dt className="text-muted-foreground">Recipient</dt><dd className="font-medium wrap-anywhere">{values.recipientName} · {values.recipientPhone}</dd></div>
+                    <div><dt className="text-muted-foreground">Destination</dt><dd className="wrap-anywhere">{[values.addressLine1, values.addressLine2, values.city, values.state, values.postalCode, values.country].filter(Boolean).join(', ')}</dd></div>
+                  </dl>
+                  <FieldDescription>These requirements stay with the parcel and cannot be changed after creation.</FieldDescription>
+                  <FieldGroup className="gap-docket-sm">
                     {([
                       ['requireRecipientSignature', 'Require recipient signature'],
                       ['requireRecipientIdVerification', 'Require recipient ID verification'],
-                      ['allowAlternateRecipient', 'Allow an alternate recipient (not available for ID-restricted handover)'],
-                    ] as const).map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-docket-md text-sm">
-                      <input type="checkbox" className="size-5 accent-primary" checked={requirements[key]} disabled={isEditing || isSaving}
-                        onChange={event => setRequirements(current => ({ ...current, [key]: event.target.checked }))} />{label}
-                    </label>)}
-                    {isEditing && <p className="text-sm text-muted-foreground">These customer-selected requirements cannot be changed after creation.</p>}
-                  </FieldSet>
-                  <FieldSet>
-                    <FieldLegend>Recipient</FieldLegend>
-                    <FieldGroup className="grid gap-5 sm:grid-cols-2">
-                      {renderField('recipientName', {
-                        maxLength: 150,
-                        autoComplete: 'name',
-                      })}
-                      {renderField('recipientPhone', {
-                        type: 'tel',
-                        maxLength: 20,
-                        autoComplete: 'tel',
-                      })}
-                    </FieldGroup>
-                  </FieldSet>
-
-                  <FieldSet>
-                    <FieldLegend>Delivery address</FieldLegend>
-                    <FieldGroup className="grid gap-5 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        {renderField('addressLine1', {
-                          maxLength: 200,
-                          autoComplete: 'address-line1',
-                        })}
-                      </div>
-                      <div className="sm:col-span-2">
-                        {renderField('addressLine2', {
-                          maxLength: 200,
-                          autoComplete: 'address-line2',
-                        })}
-                      </div>
-                      {renderField('city', { maxLength: 100, autoComplete: 'address-level2' })}
-                      {renderField('state', {
-                        maxLength: 100,
-                        autoComplete: 'address-level1',
-                      })}
-                      {renderField('postalCode', {
-                        maxLength: 20,
-                        autoComplete: 'postal-code',
-                      })}
-                      {renderField('country', {
-                        maxLength: 100,
-                        autoComplete: 'country-name',
-                      })}
-                    </FieldGroup>
-                  </FieldSet>
-
-                  <FieldGroup>
-                    {renderField('expectedDeliveryDate', {
-                      type: 'datetime-local',
-                      description: 'Enter the time in your local time zone.',
-                    })}
+                      ['allowAlternateRecipient', 'Allow an alternate recipient'],
+                    ] as const).map(([key, label]) => <Field key={key}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-docket-md py-3 text-sm">
+                        <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={requirements[key]} disabled={isSaving}
+                          onChange={event => setRequirements(current => ({ ...current, [key]: event.target.checked }))} />
+                        {label}
+                      </label>
+                      {key === 'allowAlternateRecipient' && <FieldDescription>Not available for handovers that require ID verification</FieldDescription>}
+                    </Field>)}
                   </FieldGroup>
-                </FieldGroup>
+                </FieldSet>}
+              </FieldGroup>
 
-                <div className="mt-8 flex flex-col-reverse justify-end gap-3 border-t border-border pt-5 sm:flex-row">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => navigate('/shipments')}
-                    disabled={isSaving}
-                  >
-                    Cancel
-                  </Button>
+              <div className="mt-docket-lg flex flex-col gap-docket-sm border-t border-border pt-docket-md sm:flex-row sm:items-center sm:justify-between">
+                <Button type="button" variant="ghost" className="order-last sm:order-first" onClick={() => navigate('/shipments')} disabled={isSaving}>Cancel</Button>
+                <div className={cn('grid w-full gap-docket-sm sm:flex sm:w-auto', step > 0 ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {step > 0 && <Button type="button" variant="outline" disabled={isSaving} onClick={() => {
+                    setStep(current => current - 1);
+                    setFieldErrors({});
+                    setFormError(null);
+                    pendingFocus.current = 'step';
+                  }}><ArrowLeft data-icon="inline-start" aria-hidden="true" />Back</Button>}
                   <Button type="submit" disabled={isSaving}>
-                    {isSaving
-                      ? 'Saving shipment…'
-                      : isEditing
-                        ? 'Save changes'
-                        : 'Create shipment'}
+                    {isSaving ? <><LoaderCircle data-icon="inline-start" className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Creating…</> :
+                      lastStep ? 'Create shipment' : <>Continue<ArrowRight data-icon="inline-end" aria-hidden="true" /></>}
                   </Button>
                 </div>
-              </form>
-            )}
+              </div>
+            </form>
           </CardContent>
         </Card>
       </main>

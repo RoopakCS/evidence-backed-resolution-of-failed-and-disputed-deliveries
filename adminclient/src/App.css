@@ -29,4 +29,6 @@
 .dispatch-app summary { cursor: pointer; font-weight: 700; min-height: 44px; }
 .dispatch-app .hub-row { padding-block: var(--space-sm); border-top: 1px solid var(--border); }
 .dispatch-app.login { max-width: 420px; margin-top: var(--space-2xl); }
+.driver-accounts { margin-block: var(--space-lg); }
+.dispatch-app .driver-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-md); margin-bottom: var(--space-md); }
 @media (max-width: 760px) { .dispatch-columns { grid-template-columns: 1fr; } .dispatch-app { padding: var(--space-md); } .dispatch-app header .actions span { width: 100%; overflow-wrap: anywhere; } }

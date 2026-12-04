@@ -1,5 +1,5 @@
 import { ImageGallery } from './ImageGallery';
-import { Sparkles } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Avatar, AvatarFallback } from '../ui/avatar';
@@ -11,7 +11,7 @@ import type { ChatMessage } from '../../types/chat';
 export function DocketAvatar() {
   return (
     <Avatar className="size-8" aria-hidden="true">
-      <AvatarFallback className="[&_svg]:size-4"><Sparkles /></AvatarFallback>
+      <AvatarFallback className="[&_svg]:size-4"><MessageSquare /></AvatarFallback>
     </Avatar>
   );
 }

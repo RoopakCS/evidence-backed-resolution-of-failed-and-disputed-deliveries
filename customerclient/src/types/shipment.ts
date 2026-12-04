@@ -90,6 +90,7 @@ export interface DeliveryInstruction {
   door: string | null;
   text: string | null;
   photoUrl: string | null;
+  audioUrl?: string | null;
   status: InstructionStatus;
   createdAt: string;
   updatedAt: string;
@@ -103,6 +104,7 @@ export interface CreateInstructionRequest {
   door: string;
   instructionText: string;
   photoUrl?: string | null;
+  audioUrl?: string | null;
 }
 
 export interface CreateInstructionPhotoUploadUrlResponse {
@@ -111,6 +113,14 @@ export interface CreateInstructionPhotoUploadUrlResponse {
   formFields: Record<string, string>;
   expiresAt: string;
   photoUrl: string;
+}
+
+export interface CreateInstructionAudioUploadUrlResponse {
+  uploadUrl: string;
+  httpMethod: string;
+  formFields: Record<string, string>;
+  expiresAt: string;
+  audioUrl: string;
 }
 
 export type UpdateInstructionRequest = CreateInstructionRequest;

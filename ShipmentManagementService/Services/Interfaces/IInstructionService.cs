@@ -9,4 +9,5 @@ public interface IInstructionService
     Task<InstructionResponse> CreateAsync(Guid shipmentId, CreateInstructionRequest request, Guid actorUserId, string actorRole, string? idempotencyKey = null, CancellationToken ct = default);
     Task<InstructionResponse> UpdateAsync(Guid shipmentId, Guid instructionId, UpdateInstructionRequest request, Guid actorUserId, string actorRole, string? idempotencyKey = null, CancellationToken ct = default);
     Task<CreateInstructionPhotoUploadUrlResponse> CreatePhotoUploadUrlAsync(Guid shipmentId, CreateInstructionPhotoUploadUrlRequest request, Guid actorUserId, string actorRole, CancellationToken ct = default);
+    Task<CreateInstructionAudioUploadUrlResponse> CreateAudioUploadUrlAsync(Guid shipmentId, CreateInstructionAudioUploadUrlRequest request, Guid actorUserId, string actorRole, CancellationToken ct = default);
 }

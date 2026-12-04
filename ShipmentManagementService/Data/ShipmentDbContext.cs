@@ -60,6 +60,8 @@ public class ShipmentDbContext : DbContext
             entity.Property(i => i.Door).HasMaxLength(30);
             entity.Property(i => i.InstructionText).HasMaxLength(500);
             entity.Property(i => i.PhotoUrl).HasMaxLength(2048);
+            entity.Property(i => i.AudioUrl).HasMaxLength(2048);
+            entity.Property(i => i.VideoUrl).HasMaxLength(2048);
             entity.Property(i => i.Status).HasConversion<string>().HasMaxLength(30);
 
             entity.HasOne(i => i.Shipment)

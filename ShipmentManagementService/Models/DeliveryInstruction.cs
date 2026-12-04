@@ -22,6 +22,10 @@ public class DeliveryInstruction
 
     public string? PhotoUrl { get; set; }
 
+    public string? AudioUrl { get; set; }
+
+    public string? VideoUrl { get; set; }
+
     public InstructionStatus Status { get; set; } = InstructionStatus.Pending;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

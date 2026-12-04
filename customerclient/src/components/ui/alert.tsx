@@ -5,7 +5,7 @@ export function Alert({
   className,
   variant = 'default',
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { variant?: 'default' | 'destructive' | 'success' }) {
+}: React.ComponentProps<'div'> & { variant?: 'default' | 'destructive' | 'success' }) {
   const variantClasses = {
     default: 'border-border bg-muted text-foreground',
     destructive: 'border-[var(--docket-danger-border)] bg-[var(--docket-danger-bg)] text-destructive',

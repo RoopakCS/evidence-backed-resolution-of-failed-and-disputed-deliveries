@@ -1,3 +1,5 @@
+import { localDateKey } from '@/lib/date'
+
 const identityBaseUrl = getBaseUrl(
   import.meta.env.VITE_IDENTITY_API_BASE_URL,
   '/identity',
@@ -30,6 +32,9 @@ export interface DriverInstruction {
   id: string
   instructionType: string
   instructionText: string
+  photoUrl?: string | null
+  audioUrl?: string | null
+  videoUrl?: string | null
   status: string
 }
 
@@ -364,8 +369,8 @@ export async function getDriverAssignments(
   signal?: AbortSignal,
   includeAllDates = false,
 ): Promise<DriverAssignment[]> {
-  const utcDate = new Date().toISOString().slice(0, 10)
-  const path = includeAllDates ? '/api/driver/assignments?includeAllDates=true' : `/api/driver/assignments?date=${encodeURIComponent(`${utcDate}T00:00:00Z`)}`
+  const localDate = localDateKey()
+  const path = includeAllDates ? '/api/driver/assignments?includeAllDates=true' : `/api/driver/assignments?date=${encodeURIComponent(`${localDate}T00:00:00Z`)}`
   const response = await authenticatedDeliveryRequest(path, { signal })
 
   if (!response.ok) {
@@ -385,6 +390,9 @@ export async function getDriverAssignments(
 
   return assignments
 }
+
+export const getDriverInstructions = (shipmentId: string, signal?: AbortSignal) =>
+  serviceJson<DriverInstruction[]>(`/api/driver/assignments/${encodeURIComponent(shipmentId)}/instructions`, { signal })
 
 export async function getDriverAttempts(
   shipmentId: string,
