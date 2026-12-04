@@ -40,11 +40,25 @@ public class ShipmentRepository : IShipmentRepository
         return await query.FirstOrDefaultAsync(s => s.TrackingNumber == trackingNumber, ct);
     }
 
+    public async Task<Shipment?> GetByShareTokenAsync(string shareToken, bool includeDetails = false, CancellationToken ct = default)
+    {
+        IQueryable<Shipment> query = _db.Shipments;
+
+        if (includeDetails)
+        {
+            query = query
+                .Include(s => s.Instructions.OrderByDescending(i => i.CreatedAt))
+                .Include(s => s.StatusHistory.OrderByDescending(h => h.OccurredAt));
+        }
+
+        return await query.FirstOrDefaultAsync(s => s.ShareToken == shareToken, ct);
+    }
+
     public async Task<List<Shipment>> GetByCustomerIdAsync(Guid customerId, int page, int pageSize, CancellationToken ct = default)
     {
         return await _db.Shipments
             .AsNoTracking()
-            .Where(s => s.CustomerId == customerId)
+            .Where(s => s.CustomerId == customerId || s.ReceiverId == customerId)
             .OrderByDescending(s => s.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -78,6 +92,11 @@ public class ShipmentRepository : IShipmentRepository
     public Task<bool> TrackingNumberExistsAsync(string trackingNumber, CancellationToken ct = default)
     {
         return _db.Shipments.AnyAsync(s => s.TrackingNumber == trackingNumber, ct);
+    }
+
+    public Task<bool> ShareTokenExistsAsync(string shareToken, CancellationToken ct = default)
+    {
+        return _db.Shipments.AnyAsync(s => s.ShareToken == shareToken, ct);
     }
 
     public async Task AddAsync(Shipment shipment, CancellationToken ct = default)

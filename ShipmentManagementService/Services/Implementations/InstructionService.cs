@@ -83,7 +83,7 @@ public class InstructionService : IInstructionService
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureWriteAccess(shipment, actorUserId, actorRole);
+        ShipmentService.EnsureParticipantWriteAccess(shipment, actorUserId, actorRole);
 
         if (ShipmentService.IsTerminalOrLocked(shipment.Status))
             throw new ServiceException(StatusCodes.Status409Conflict,
@@ -144,7 +144,7 @@ public class InstructionService : IInstructionService
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureWriteAccess(shipment, actorUserId, actorRole);
+        ShipmentService.EnsureParticipantWriteAccess(shipment, actorUserId, actorRole);
 
         if (ShipmentService.IsTerminalOrLocked(shipment.Status))
             throw new ServiceException(StatusCodes.Status409Conflict,
@@ -244,7 +244,7 @@ public class InstructionService : IInstructionService
         var shipment = await _db.Shipments.FirstOrDefaultAsync(s => s.Id == shipmentId, ct)
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
-        ShipmentService.EnsureWriteAccess(shipment, actorUserId, actorRole);
+        ShipmentService.EnsureParticipantWriteAccess(shipment, actorUserId, actorRole);
 
         if (ShipmentService.IsTerminalOrLocked(shipment.Status))
             throw new ServiceException(StatusCodes.Status409Conflict,

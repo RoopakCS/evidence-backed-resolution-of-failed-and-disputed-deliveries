@@ -10,6 +10,12 @@ public class ShipmentSummaryResponse
 
     public Guid CustomerId { get; set; }
 
+    public Guid? ReceiverId { get; set; }
+
+    public bool IsReceiverClaimed { get; set; }
+
+    public string CallerRole { get; set; } = string.Empty;
+
     public string RecipientName { get; set; } = string.Empty;
 
     public string City { get; set; } = string.Empty;

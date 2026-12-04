@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, LockKeyhole } from 'lucide-react';
 import { AuthApiError, loginCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
@@ -43,6 +43,8 @@ function validateLoginForm(values: LoginFormValues): LoginFormErrors {
 }
 
 export function LoginPage({ onSuccess }: LoginPageProps) {
+  const [searchParams] = useSearchParams();
+  const claimToken = searchParams.get('claimToken')?.trim() ?? '';
   const [values, setValues] = useState<LoginFormValues>(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<LoginFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -194,7 +196,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
 
       <CardFooter className="flex-col gap-docket-lg px-0 pb-0 text-sm">
         <div className="flex w-full items-center gap-docket-md"><Separator className="flex-1" /><span className="shrink-0 text-muted-foreground">New to Docket?</span><Separator className="flex-1" /></div>
-        <Button asChild variant="outline" className="w-full"><Link to="/register">Create a customer account</Link></Button>
+        <Button asChild variant="outline" className="w-full"><Link to={claimToken ? `/register?claimToken=${encodeURIComponent(claimToken)}` : '/register'}>Create a customer account</Link></Button>
       </CardFooter>
     </Card>
   );

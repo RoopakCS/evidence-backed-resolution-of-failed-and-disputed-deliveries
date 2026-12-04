@@ -5,38 +5,59 @@ namespace ShipmentManagementService.Services.Mapping;
 
 internal static class ShipmentMapper
 {
-    public static ShipmentResponse ToResponse(Shipment s, bool includeInstructions = false) => new()
+    public static ShipmentResponse ToResponse(
+        Shipment s,
+        bool includeInstructions = false,
+        Guid? actorUserId = null,
+        string? actorRole = null)
     {
-        Id = s.Id,
-        RequireRecipientSignature = s.RequireRecipientSignature,
-        RequireRecipientIdVerification = s.RequireRecipientIdVerification,
-        AllowAlternateRecipient = s.AllowAlternateRecipient,
-        TrackingNumber = s.TrackingNumber,
-        CustomerId = s.CustomerId,
-        RecipientName = s.RecipientName,
-        RecipientPhone = s.RecipientPhone,
-        AddressLine1 = s.AddressLine1,
-        AddressLine2 = s.AddressLine2,
-        City = s.City,
-        State = s.State,
-        PostalCode = s.PostalCode,
-        Country = s.Country,
-        Latitude = s.Latitude,
-        Longitude = s.Longitude,
-        Status = s.Status,
-        ExpectedDeliveryDate = s.ExpectedDeliveryDate,
-        CreatedAt = s.CreatedAt,
-        UpdatedAt = s.UpdatedAt,
-        Instructions = includeInstructions
-            ? s.Instructions.Select(ToResponse).ToList()
-            : new List<InstructionResponse>()
-    };
+        var callerRole = ResolveCallerRole(s, actorUserId, actorRole);
+        var canViewShareToken = callerRole is "Sender" or "Staff";
 
-    public static ShipmentSummaryResponse ToSummaryResponse(Shipment s) => new()
+        return new()
+        {
+            Id = s.Id,
+            RequireRecipientSignature = s.RequireRecipientSignature,
+            RequireRecipientIdVerification = s.RequireRecipientIdVerification,
+            AllowAlternateRecipient = s.AllowAlternateRecipient,
+            TrackingNumber = s.TrackingNumber,
+            CustomerId = s.CustomerId,
+            ReceiverId = s.ReceiverId,
+            IsReceiverClaimed = s.ReceiverId.HasValue,
+            ReceiverClaimedAt = s.ReceiverClaimedAt,
+            ShareToken = canViewShareToken ? s.ShareToken : null,
+            CallerRole = callerRole,
+            RecipientName = s.RecipientName,
+            RecipientPhone = s.RecipientPhone,
+            AddressLine1 = s.AddressLine1,
+            AddressLine2 = s.AddressLine2,
+            City = s.City,
+            State = s.State,
+            PostalCode = s.PostalCode,
+            Country = s.Country,
+            Latitude = s.Latitude,
+            Longitude = s.Longitude,
+            Status = s.Status,
+            ExpectedDeliveryDate = s.ExpectedDeliveryDate,
+            CreatedAt = s.CreatedAt,
+            UpdatedAt = s.UpdatedAt,
+            Instructions = includeInstructions
+                ? s.Instructions.Select(ToResponse).ToList()
+                : new List<InstructionResponse>()
+        };
+    }
+
+    public static ShipmentSummaryResponse ToSummaryResponse(
+        Shipment s,
+        Guid? actorUserId = null,
+        string? actorRole = null) => new()
     {
         Id = s.Id,
         TrackingNumber = s.TrackingNumber,
         CustomerId = s.CustomerId,
+        ReceiverId = s.ReceiverId,
+        IsReceiverClaimed = s.ReceiverId.HasValue,
+        CallerRole = ResolveCallerRole(s, actorUserId, actorRole),
         RecipientName = s.RecipientName,
         City = s.City,
         State = s.State,
@@ -46,6 +67,60 @@ internal static class ShipmentMapper
         ExpectedDeliveryDate = s.ExpectedDeliveryDate,
         CreatedAt = s.CreatedAt
     };
+
+    public static PublicSharePreviewResponse ToPublicSharePreviewResponse(Shipment s)
+    {
+        var history = s.StatusHistory
+            .OrderByDescending(h => h.OccurredAt)
+            .ToList();
+
+        var statusUpdatedAt = history.FirstOrDefault()?.OccurredAt ?? s.UpdatedAt;
+        var statusAge = DateTime.UtcNow - statusUpdatedAt;
+        if (statusAge < TimeSpan.Zero)
+            statusAge = TimeSpan.Zero;
+
+        return new PublicSharePreviewResponse
+        {
+            TrackingNumber = s.TrackingNumber,
+            Status = s.Status,
+            StatusUpdatedAt = statusUpdatedAt,
+            StatusAge = statusAge,
+            ExpectedDeliveryDate = s.ExpectedDeliveryDate,
+            City = s.City,
+            State = s.State,
+            Country = s.Country,
+            IsClaimed = s.ReceiverId.HasValue,
+            History = history.Select(ToResponse).ToList()
+        };
+    }
+
+    public static ShareLinkResponse ToShareLinkResponse(Shipment s) => new()
+    {
+        ShipmentId = s.Id,
+        ShareToken = s.ShareToken,
+        ShareTokenCreatedAt = s.ShareTokenCreatedAt,
+        IsReceiverClaimed = s.ReceiverId.HasValue
+    };
+
+    private static string ResolveCallerRole(Shipment s, Guid? actorUserId, string? actorRole)
+    {
+        if (string.Equals(actorRole, "SupportAgent", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(actorRole, "Administrator", StringComparison.OrdinalIgnoreCase))
+            return "Staff";
+
+        if (string.Equals(actorRole, "Driver", StringComparison.OrdinalIgnoreCase))
+            return "Driver";
+
+        if (actorUserId.HasValue)
+        {
+            if (s.CustomerId == actorUserId.Value)
+                return "Sender";
+            if (s.ReceiverId == actorUserId.Value)
+                return "Receiver";
+        }
+
+        return "Customer";
+    }
 
     public static PublicTrackingResponse ToPublicTrackingResponse(Shipment s)
     {

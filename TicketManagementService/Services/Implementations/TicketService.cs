@@ -122,20 +122,22 @@ public class TicketService : ITicketService
         var customerId = actorId;
         if (string.Equals(actorRole, TicketRoles.Customer, StringComparison.OrdinalIgnoreCase))
         {
-            var resolvedCustomerId = await _shipmentClient.GetCustomerIdByShipmentAsync(
+            var participants = await _shipmentClient.GetShipmentParticipantsAsync(
                 request.ShipmentId,
                 cancellationToken);
 
-            if (!resolvedCustomerId.HasValue)
+            if (participants is null)
             {
                 throw ServiceException.NotFound($"Shipment {request.ShipmentId} was not found.");
             }
 
-            if (resolvedCustomerId.Value != actorId)
+            if (participants.CustomerId != actorId && participants.ReceiverId != actorId)
             {
                 throw ServiceException.Forbidden(
                     "You do not have permission to create a ticket for this shipment.");
             }
+
+            customerId = participants.CustomerId;
         }
         else
         {
@@ -262,20 +264,22 @@ public class TicketService : ITicketService
         var customerId = actorId;
         if (string.Equals(actorRole, TicketRoles.Customer, StringComparison.OrdinalIgnoreCase))
         {
-            var resolvedCustomerId = await _shipmentClient.GetCustomerIdByShipmentAsync(
+            var participants = await _shipmentClient.GetShipmentParticipantsAsync(
                 request.ShipmentId,
                 cancellationToken);
 
-            if (!resolvedCustomerId.HasValue)
+            if (participants is null)
             {
                 throw ServiceException.NotFound($"Shipment {request.ShipmentId} was not found.");
             }
 
-            if (resolvedCustomerId.Value != actorId)
+            if (participants.CustomerId != actorId && participants.ReceiverId != actorId)
             {
                 throw ServiceException.Forbidden(
                     "You do not have permission to escalate a ticket for this shipment.");
             }
+
+            customerId = participants.CustomerId;
         }
         else
         {
@@ -380,13 +384,16 @@ public class TicketService : ITicketService
             throw ServiceException.Forbidden("Drivers do not have access to browse tickets.");
         }
 
-        Guid? restrictedCustomerId = string.Equals(actorRole, TicketRoles.Customer, StringComparison.OrdinalIgnoreCase)
-            ? actorId
+        var isCustomer = string.Equals(actorRole, TicketRoles.Customer, StringComparison.OrdinalIgnoreCase);
+        Guid? restrictedCustomerId = isCustomer ? actorId : null;
+        IReadOnlyCollection<Guid>? accessibleShipmentIds = isCustomer
+            ? await _shipmentClient.GetAccessibleShipmentIdsAsync(actorId, cancellationToken)
             : null;
 
         var (items, totalCount) = await _ticketRepository.GetPagedAsync(
             query,
             restrictedCustomerId,
+            accessibleShipmentIds,
             cancellationToken);
 
         return new PagedResponse<TicketListItemResponse>
@@ -407,7 +414,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetDetailByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         var evidenceRefs = await _ticketRepository.GetEvidenceReferencesAsync(ticketId, cancellationToken);
 
@@ -467,7 +474,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         var events = await _ticketRepository.GetEventsAsync(ticketId, cancellationToken);
         return events.Select(MapToEventResponse).ToList();
@@ -520,7 +527,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         await ApplyStatusTransitionAsync(
             ticket,
@@ -692,7 +699,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         var assignments = await _ticketRepository.GetAssignmentsAsync(ticketId, cancellationToken);
         return assignments.Select(a => new TicketAssignmentResponse
@@ -717,7 +724,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         var now = DateTime.UtcNow;
         ticket.UpdatedAt = now;
@@ -750,7 +757,7 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
-        EnsureTicketReadAccess(ticket, actorId, actorRole);
+        await EnsureTicketReadAccessAsync(ticket, actorId, actorRole, cancellationToken);
 
         var alreadyLinked = await _ticketRepository.EvidenceReferenceExistsAsync(
             ticketId,
@@ -945,12 +952,16 @@ public class TicketService : ITicketService
         _ => TicketSeverity.Low
     };
 
-    private static void EnsureTicketReadAccess(Ticket ticket, Guid actorId, string actorRole)
+    private async Task EnsureTicketReadAccessAsync(Ticket ticket, Guid actorId, string actorRole, CancellationToken cancellationToken)
     {
         if (string.Equals(actorRole, TicketRoles.Customer, StringComparison.OrdinalIgnoreCase) &&
             ticket.CustomerId != actorId)
         {
-            throw ServiceException.Forbidden("You do not have permission to access this ticket.");
+            var participants = await _shipmentClient.GetShipmentParticipantsAsync(ticket.ShipmentId, cancellationToken);
+            if (participants?.ReceiverId != actorId)
+            {
+                throw ServiceException.Forbidden("You do not have permission to access this ticket.");
+            }
         }
 
         if (string.Equals(actorRole, TicketRoles.Driver, StringComparison.OrdinalIgnoreCase) &&

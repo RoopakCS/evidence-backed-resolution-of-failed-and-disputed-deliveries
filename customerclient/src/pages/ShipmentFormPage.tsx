@@ -138,8 +138,8 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
         expectedDeliveryDate: new Date(values.expectedDeliveryDate).toISOString(),
       };
 
-      await createShipment({ ...payload, ...requirements });
-      navigate('/shipments');
+      const created = await createShipment({ ...payload, ...requirements });
+      navigate(`/shipments/${encodeURIComponent(created.id)}?created=1`);
     } catch (error) {
       if (error instanceof AuthApiError && error.fieldErrors) {
         setFieldErrors(error.fieldErrors);

@@ -17,6 +17,18 @@ public class Shipment
     /// </summary>
     public Guid CustomerId { get; set; }
 
+    /// <summary>
+    /// Identity ID of the confirmed receiver who claimed this shipment via its share link.
+    /// Not a cross-database foreign key.
+    /// </summary>
+    public Guid? ReceiverId { get; set; }
+
+    public string? ShareToken { get; set; }
+
+    public DateTime? ShareTokenCreatedAt { get; set; }
+
+    public DateTime? ReceiverClaimedAt { get; set; }
+
     public string RecipientName { get; set; } = string.Empty;
 
     public string RecipientPhone { get; set; } = string.Empty;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, CalendarDays, Camera, Check, ChevronDown, CircleCheck, CircleX, Copy, FileText, Image, ImagePlus, MapPin, Package, Phone, Plus, ShieldCheck, Signature, Truck, UserRound, X, type LucideIcon } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, Camera, Check, ChevronDown, CircleCheck, CircleX, Copy, FileText, Image, ImagePlus, MapPin, Package, Phone, Plus, RefreshCw, Share2, ShieldCheck, Signature, Trash2, Truck, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getAttemptEvidence, getShipmentAttempts } from '../api/deliveryAttemptApi';
 import { getAvailableEvidence } from '../lib/evidence';
 import { ImageGallery } from '../components/chat/ImageGallery';
@@ -11,6 +11,8 @@ import {
   createShipmentInstruction,
   getShipment,
   getShipmentInstructions,
+  regenerateShareLink,
+  revokeShareLink,
   uploadInstructionPhoto,
   uploadInstructionAudio,
 } from '../api/shipmentApi';
@@ -257,7 +259,19 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
   const [isLoading, setIsLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [savingAction, setSavingAction] = useState<ActionName | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const justCreated = searchParams.get('created') === '1';
+  const justClaimed = searchParams.get('claimed') === '1';
+  const [actionSuccess, setActionSuccess] = useState<string | null>(
+    justClaimed
+      ? 'You are now confirmed as the receiver for this shipment. You can add delivery instructions, view delivery attempts, or ask the AI assistant about it.'
+      : justCreated
+        ? 'Shipment created! Copy the share link below and send it to your receiver.'
+        : null,
+  );
+  const [shareCopyState, setShareCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
 
   const [instructionFormOpen, setInstructionFormOpen] = useState(false);
   const [instructionDraft, setInstructionDraft] = useState<InstructionDraft>(emptyInstructionDraft);
@@ -438,6 +452,57 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
       setCopyState('copied');
     } catch {
       setCopyState('failed');
+    }
+  };
+
+  const shareUrl = shipment?.shareToken
+    ? `${window.location.origin}/share/${encodeURIComponent(shipment.shareToken)}`
+    : '';
+
+  const copyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopyState('copied');
+      setTimeout(() => setShareCopyState('idle'), 2500);
+    } catch {
+      setShareCopyState('failed');
+    }
+  };
+
+  const handleRegenerateShareLink = async () => {
+    if (!shipment || shareBusy) return;
+    setShareBusy(true);
+    setShareError(null);
+    setShareCopyState('idle');
+    try {
+      const updated = await regenerateShareLink(shipment.id);
+      setShipment((current) =>
+        current ? { ...current, shareToken: updated.shareToken, isReceiverClaimed: updated.isReceiverClaimed } : current,
+      );
+      setActionSuccess('Share link regenerated. Any previous link is no longer valid.');
+    } catch (error) {
+      setShareError(apiErrorMessage(error, 'Unable to regenerate share link.'));
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleRevokeShareLink = async () => {
+    if (!shipment || shareBusy) return;
+    setShareBusy(true);
+    setShareError(null);
+    setShareCopyState('idle');
+    try {
+      const updated = await revokeShareLink(shipment.id);
+      setShipment((current) =>
+        current ? { ...current, shareToken: updated.shareToken, isReceiverClaimed: updated.isReceiverClaimed } : current,
+      );
+      setActionSuccess('Share link revoked.');
+    } catch (error) {
+      setShareError(apiErrorMessage(error, 'Unable to revoke share link.'));
+    } finally {
+      setShareBusy(false);
     }
   };
 
@@ -635,10 +700,17 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
                 <span className="sr-only" role="status">{copyState === 'copied' ? 'Tracking number copied' : ''}</span>
                 {copyState === 'failed' && <p className="mt-docket-xs text-sm text-destructive" role="alert">Could not copy. Select the tracking number to copy it.</p>}
               </div>
-              <Badge variant={statusBadgeVariant(shipment.status)} className="shrink-0 md:mt-docket-sm">
-                {shipment.status === 'Delivered' && <Check className="size-4" aria-hidden="true" />}
-                {formatStatus(shipment.status)}
-              </Badge>
+              <div className="flex shrink-0 flex-wrap items-center gap-2 md:mt-docket-sm">
+                {shipment.callerRole && (shipment.callerRole === 'Sender' || shipment.callerRole === 'Receiver') && (
+                  <Badge variant={shipment.callerRole === 'Receiver' ? 'default' : 'muted'}>
+                    {shipment.callerRole}
+                  </Badge>
+                )}
+                <Badge variant={statusBadgeVariant(shipment.status)}>
+                  {shipment.status === 'Delivered' && <Check className="size-4" aria-hidden="true" />}
+                  {formatStatus(shipment.status)}
+                </Badge>
+              </div>
             </header>
 
             <Card>
@@ -654,6 +726,98 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
                 </dl>
               </CardContent>
             </Card>
+
+            {shipment.callerRole === 'Sender' && (
+              <ShipmentSection
+                title="Share with receiver"
+                icon={Share2}
+                keepOpen={justCreated}
+                action={
+                  shipment.isReceiverClaimed ? (
+                    <Badge variant="success">Receiver confirmed</Badge>
+                  ) : (
+                    <Badge variant="muted">Waiting for receiver</Badge>
+                  )
+                }
+              >
+                <div className="flex flex-col gap-docket-md">
+                  <p className="text-sm text-muted-foreground">
+                    {shipment.isReceiverClaimed
+                      ? `Confirmed by receiver${shipment.receiverClaimedAt ? ` on ${formatDateTime(shipment.receiverClaimedAt)}` : ''}. The receiver can add delivery instructions, view attempts, open tickets, and chat with the AI assistant.`
+                      : 'Send this link to the receiver so they can register or sign in, confirm receipt access, add delivery instructions, and ask the AI assistant about this shipment.'}
+                  </p>
+                  {shareError && (
+                    <Alert variant="destructive" role="alert">
+                      {shareError}
+                    </Alert>
+                  )}
+                  {shipment.shareToken ? (
+                    <div className="flex flex-col gap-docket-sm sm:flex-row sm:items-center">
+                      <Input
+                        readOnly
+                        aria-label="Shareable receiver link"
+                        value={shareUrl}
+                        className="font-mono text-xs sm:flex-1"
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" onClick={() => void copyShareUrl()} disabled={shareBusy}>
+                          {shareCopyState === 'copied' ? (
+                            <>
+                              <Check data-icon="inline-start" aria-hidden="true" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy data-icon="inline-start" aria-hidden="true" />
+                              Copy link
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleRegenerateShareLink()}
+                          disabled={shareBusy}
+                        >
+                          <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                          Regenerate
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleRevokeShareLink()}
+                          disabled={shareBusy}
+                        >
+                          <Trash2 data-icon="inline-start" aria-hidden="true" />
+                          Revoke
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-docket-sm">
+                      <p className="text-sm text-muted-foreground">
+                        The share link has been revoked. Generate a new link if you still need to invite a receiver.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void handleRegenerateShareLink()}
+                        disabled={shareBusy}
+                      >
+                        <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                        Generate link
+                      </Button>
+                    </div>
+                  )}
+                  {shareCopyState === 'failed' && (
+                    <p className="text-sm text-destructive" role="alert">
+                      Could not copy automatically. Select the link above and copy it manually.
+                    </p>
+                  )}
+                </div>
+              </ShipmentSection>
+            )}
 
             <ShipmentSection title="Delivery summary" icon={Package}>
               <div className="grid gap-3 text-sm md:grid-cols-2 md:gap-x-docket-lg md:gap-y-docket-md">

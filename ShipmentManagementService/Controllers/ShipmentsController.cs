@@ -31,6 +31,58 @@ public class ShipmentsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Public share-link preview (returns non-PII status, destination city, and claim state).
+    /// </summary>
+    [HttpGet("share/{token}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<PublicSharePreviewResponse>> GetSharePreview(
+        string token,
+        CancellationToken ct)
+    {
+        var result = await _shipments.GetSharePreviewByTokenAsync(token, ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Claims a shipment as the confirmed receiver using a shareable invite token.
+    /// </summary>
+    [HttpPost("share/{token}/claim")]
+    [Authorize(Roles = "Customer")]
+    public async Task<ActionResult<ShipmentResponse>> ClaimByShareToken(
+        string token,
+        CancellationToken ct)
+    {
+        var userId = User.GetRequiredUserId();
+        var role = User.GetRequiredRole();
+        var result = await _shipments.ClaimByShareTokenAsync(token, userId, role, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/share-link/regenerate")]
+    [Authorize(Roles = "Customer,SupportAgent,Administrator")]
+    public async Task<ActionResult<ShareLinkResponse>> RegenerateShareLink(
+        Guid id,
+        CancellationToken ct)
+    {
+        var userId = User.GetRequiredUserId();
+        var role = User.GetRequiredRole();
+        var result = await _shipments.RegenerateShareTokenAsync(id, userId, role, ct);
+        return Ok(result);
+    }
+
+    [HttpDelete("{id:guid}/share-link")]
+    [Authorize(Roles = "Customer,SupportAgent,Administrator")]
+    public async Task<ActionResult<ShareLinkResponse>> RevokeShareLink(
+        Guid id,
+        CancellationToken ct)
+    {
+        var userId = User.GetRequiredUserId();
+        var role = User.GetRequiredRole();
+        var result = await _shipments.RevokeShareTokenAsync(id, userId, role, ct);
+        return Ok(result);
+    }
+
     [HttpGet]
     public async Task<ActionResult<List<ShipmentSummaryResponse>>> List(
         [FromQuery] int page = 1,

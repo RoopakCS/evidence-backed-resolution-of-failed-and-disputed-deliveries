@@ -72,11 +72,14 @@ public class ShipmentService : IShipmentService
 
         var now = DateTime.UtcNow;
         var trackingNumber = await GenerateUniqueTrackingNumberAsync(ct);
+        var shareToken = await GenerateUniqueShareTokenAsync(ct);
 
         var shipment = new Shipment
         {
             TrackingNumber = trackingNumber,
             CustomerId = customerId,
+            ShareToken = shareToken,
+            ShareTokenCreatedAt = now,
             RequireRecipientSignature = request.RequireRecipientSignature,
             RequireRecipientIdVerification = request.RequireRecipientIdVerification,
             AllowAlternateRecipient = request.AllowAlternateRecipient,
@@ -130,7 +133,7 @@ public class ShipmentService : IShipmentService
 
         await _shipments.AddAsync(shipment, ct);
 
-        var response = ShipmentMapper.ToResponse(shipment, includeInstructions: true);
+        var response = ShipmentMapper.ToResponse(shipment, includeInstructions: true, actorUserId, actorRole);
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
         {
             _idempotency.StageRecord(
@@ -158,7 +161,7 @@ public class ShipmentService : IShipmentService
 
         await EnsureReadAccessAsync(shipment, actorUserId, actorRole, _driverAssignments, ct);
 
-        return ShipmentMapper.ToResponse(shipment, includeInstructions: true);
+        return ShipmentMapper.ToResponse(shipment, includeInstructions: true, actorUserId, actorRole);
     }
 
     public async Task<List<ShipmentSummaryResponse>> ListAsync(
@@ -186,7 +189,7 @@ public class ShipmentService : IShipmentService
             items = await _shipments.GetByCustomerIdAsync(actorUserId, normalizedPage, normalizedSize, ct);
         }
 
-        return items.Select(ShipmentMapper.ToSummaryResponse).ToList();
+        return items.Select(s => ShipmentMapper.ToSummaryResponse(s, actorUserId, actorRole)).ToList();
     }
 
     public async Task<PublicTrackingResponse> TrackByNumberAsync(string trackingNumber, CancellationToken ct = default)
@@ -199,6 +202,93 @@ public class ShipmentService : IShipmentService
             ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
 
         return ShipmentMapper.ToPublicTrackingResponse(shipment);
+    }
+
+    public async Task<PublicSharePreviewResponse> GetSharePreviewByTokenAsync(string shareToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(shareToken))
+            throw new ServiceException(StatusCodes.Status400BadRequest, "Share token is required.");
+
+        var normalized = shareToken.Trim();
+        var shipment = await _shipments.GetByShareTokenAsync(normalized, includeDetails: true, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "This share link is invalid or has been revoked.");
+
+        return ShipmentMapper.ToPublicSharePreviewResponse(shipment);
+    }
+
+    public async Task<ShipmentResponse> ClaimByShareTokenAsync(
+        string shareToken,
+        Guid actorUserId,
+        string actorRole,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(shareToken))
+            throw new ServiceException(StatusCodes.Status400BadRequest, "Share token is required.");
+
+        if (!string.Equals(actorRole, "Customer", StringComparison.OrdinalIgnoreCase))
+            throw new ServiceException(StatusCodes.Status403Forbidden, "Only customer accounts can claim a shipment as receiver.");
+
+        var normalized = shareToken.Trim();
+        var shipment = await _shipments.GetByShareTokenAsync(normalized, includeDetails: true, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "This share link is invalid or has been revoked.");
+
+        if (shipment.CustomerId == actorUserId)
+            throw new ServiceException(StatusCodes.Status409Conflict, "You are the sender of this shipment and already have access.");
+
+        if (shipment.ReceiverId.HasValue && shipment.ReceiverId.Value != actorUserId)
+            throw new ServiceException(StatusCodes.Status409Conflict, "This shipment has already been claimed by a receiver.");
+
+        if (!shipment.ReceiverId.HasValue)
+        {
+            var now = DateTime.UtcNow;
+            shipment.ReceiverId = actorUserId;
+            shipment.ReceiverClaimedAt = now;
+            shipment.UpdatedAt = now;
+            await _shipments.SaveChangesAsync(ct);
+        }
+
+        return ShipmentMapper.ToResponse(shipment, includeInstructions: true, actorUserId, actorRole);
+    }
+
+    public async Task<ShareLinkResponse> RegenerateShareTokenAsync(
+        Guid id,
+        Guid actorUserId,
+        string actorRole,
+        CancellationToken ct = default)
+    {
+        var shipment = await _shipments.GetByIdAsync(id, includeDetails: false, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
+
+        EnsureWriteAccess(shipment, actorUserId, actorRole);
+
+        var now = DateTime.UtcNow;
+        shipment.ShareToken = await GenerateUniqueShareTokenAsync(ct);
+        shipment.ShareTokenCreatedAt = now;
+        shipment.UpdatedAt = now;
+
+        await _shipments.SaveChangesAsync(ct);
+
+        return ShipmentMapper.ToShareLinkResponse(shipment);
+    }
+
+    public async Task<ShareLinkResponse> RevokeShareTokenAsync(
+        Guid id,
+        Guid actorUserId,
+        string actorRole,
+        CancellationToken ct = default)
+    {
+        var shipment = await _shipments.GetByIdAsync(id, includeDetails: false, ct)
+            ?? throw new ServiceException(StatusCodes.Status404NotFound, "Shipment not found.");
+
+        EnsureWriteAccess(shipment, actorUserId, actorRole);
+
+        shipment.ShareToken = null;
+        shipment.ShareTokenCreatedAt = null;
+        shipment.UpdatedAt = DateTime.UtcNow;
+
+        await _shipments.SaveChangesAsync(ct);
+
+        return ShipmentMapper.ToShareLinkResponse(shipment);
     }
 
     public async Task<ShipmentResponse> UpdateAsync(
@@ -234,7 +324,7 @@ public class ShipmentService : IShipmentService
 
         await _shipments.SaveChangesAsync(ct);
 
-        return ShipmentMapper.ToResponse(shipment, includeInstructions: true);
+        return ShipmentMapper.ToResponse(shipment, includeInstructions: true, actorUserId, actorRole);
     }
 
     public async Task<ShipmentStatusHistoryResponse> RecordTrackingUpdateAsync(
@@ -401,7 +491,7 @@ public class ShipmentService : IShipmentService
             return;
         }
 
-        if (shipment.CustomerId != actorUserId)
+        if (shipment.CustomerId != actorUserId && shipment.ReceiverId != actorUserId)
             throw new ServiceException(StatusCodes.Status403Forbidden, "You do not have access to this shipment.");
     }
 
@@ -412,6 +502,15 @@ public class ShipmentService : IShipmentService
 
         if (shipment.CustomerId != actorUserId)
             throw new ServiceException(StatusCodes.Status403Forbidden, "You do not have permission to modify this shipment.");
+    }
+
+    internal static void EnsureParticipantWriteAccess(Shipment shipment, Guid actorUserId, string actorRole)
+    {
+        if (IsStaff(actorRole))
+            return;
+
+        if (shipment.CustomerId != actorUserId && shipment.ReceiverId != actorUserId)
+            throw new ServiceException(StatusCodes.Status403Forbidden, "You do not have permission to modify instructions for this shipment.");
     }
 
     internal static bool IsTerminalOrLocked(ShipmentStatus status) =>
@@ -440,5 +539,19 @@ public class ShipmentService : IShipmentService
         }
 
         return $"DKT-{Guid.NewGuid():N}"[..16].ToUpperInvariant();
+    }
+
+    private async Task<string> GenerateUniqueShareTokenAsync(CancellationToken ct)
+    {
+        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_";
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var candidate = RandomNumberGenerator.GetString(chars, 22);
+            if (!await _shipments.ShareTokenExistsAsync(candidate, ct))
+                return candidate;
+        }
+
+        return Guid.NewGuid().ToString("N");
     }
 }

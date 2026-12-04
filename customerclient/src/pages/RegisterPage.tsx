@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, Phone, UserRound, LockKeyhole } from 'lucide-react';
 import { AuthApiError, registerCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
@@ -90,6 +90,8 @@ function validateForm(values: FormValues): FormErrors {
 }
 
 export function RegisterPage({ onSuccess }: RegisterPageProps) {
+  const [searchParams] = useSearchParams();
+  const claimToken = searchParams.get('claimToken')?.trim() ?? '';
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -228,7 +230,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
         </form>
       </CardContent>
       <CardFooter className="flex-wrap justify-center gap-docket-xs px-0 pt-0 pb-0 text-sm">
-        <span className="text-muted-foreground">Already have an account?</span><Link to="/login" className="inline-flex min-h-11 items-center rounded-sm px-docket-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sign in</Link>
+        <span className="text-muted-foreground">Already have an account?</span><Link to={claimToken ? `/login?claimToken=${encodeURIComponent(claimToken)}` : '/login'} className="inline-flex min-h-11 items-center rounded-sm px-docket-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sign in</Link>
       </CardFooter>
     </Card>
   );

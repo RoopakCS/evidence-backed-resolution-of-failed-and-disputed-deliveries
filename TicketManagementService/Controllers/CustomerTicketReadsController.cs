@@ -3,6 +3,7 @@ using Docket.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TicketManagementService.Clients.Interfaces;
 using TicketManagementService.Data;
 using TicketManagementService.Models;
 using TicketManagementService.Models.Enums;
@@ -10,7 +11,7 @@ using TicketManagementService.Models.Enums;
 namespace TicketManagementService.Controllers;
 
 [ApiController, Route("api/v1/my-tickets"), Authorize(Roles = "Customer")]
-public sealed class CustomerTicketReadsController(TicketDbContext db) : ControllerBase
+public sealed class CustomerTicketReadsController(TicketDbContext db, IShipmentServiceClient shipmentClient) : ControllerBase
 {
     private static readonly TicketEventType[] VisibleEvents = [TicketEventType.Created, TicketEventType.StatusChanged,
         TicketEventType.Escalated, TicketEventType.ResolutionRecorded, TicketEventType.Closed, TicketEventType.Reopened];
@@ -21,7 +22,9 @@ public sealed class CustomerTicketReadsController(TicketDbContext db) : Controll
     {
         if (page is < 1 or > 10000 || pageSize is < 1 or > 50 || ticketNumber?.Length > 100) return BadRequest();
         if (!Guid.TryParse(User.GetUserId(), out var owner)) return Unauthorized();
-        var query = db.Tickets.AsNoTracking().Include(t => t.Events.Where(e => e.EventType == TicketEventType.Created)).Where(t => t.CustomerId == owner);
+        var accessibleShipmentIds = await shipmentClient.GetAccessibleShipmentIdsAsync(owner, ct);
+        var query = db.Tickets.AsNoTracking().Include(t => t.Events.Where(e => e.EventType == TicketEventType.Created))
+            .Where(t => t.CustomerId == owner || accessibleShipmentIds.Contains(t.ShipmentId));
         if (shipmentId.HasValue) query = query.Where(t => t.ShipmentId == shipmentId.Value);
         if (!string.IsNullOrWhiteSpace(ticketNumber)) query = query.Where(t => t.TicketNumber == ticketNumber.Trim());
         var totalCount = await query.CountAsync(ct);
@@ -36,7 +39,9 @@ public sealed class CustomerTicketReadsController(TicketDbContext db) : Controll
     {
         if (ticketNumber.Length > 100) return BadRequest();
         if (!Guid.TryParse(User.GetUserId(), out var owner)) return Unauthorized();
-        var ticket = await db.Tickets.AsNoTracking().Include(t => t.Events.Where(e => e.EventType == TicketEventType.Created)).SingleOrDefaultAsync(t => t.CustomerId == owner && t.TicketNumber == ticketNumber, ct);
+        var accessibleShipmentIds = await shipmentClient.GetAccessibleShipmentIdsAsync(owner, ct);
+        var ticket = await db.Tickets.AsNoTracking().Include(t => t.Events.Where(e => e.EventType == TicketEventType.Created))
+            .SingleOrDefaultAsync(t => (t.CustomerId == owner || accessibleShipmentIds.Contains(t.ShipmentId)) && t.TicketNumber == ticketNumber, ct);
         if (ticket is null) return NotFound();
         var query = db.TicketEvents.AsNoTracking().Where(e => e.TicketId == ticket.Id && Enumerable.Contains(VisibleEvents, e.EventType));
         var total = await query.CountAsync(ct);

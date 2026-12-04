@@ -145,7 +145,7 @@ public sealed class ShipmentOwnershipVerifier : IShipmentOwnershipVerifier
                     "Unable to verify shipment ownership at this time.");
             }
 
-            if (shipment is null || shipment.Id != shipmentId || shipment.CustomerId != customerId)
+            if (shipment is null || shipment.Id != shipmentId || (shipment.CustomerId != customerId && shipment.ReceiverId != customerId))
             {
                 _logger.LogWarning(
                     "Ownership mismatch from {ServiceName}: requested shipment {ShipmentId} for customer {CustomerId}",
@@ -215,5 +215,6 @@ public sealed class ShipmentOwnershipVerifier : IShipmentOwnershipVerifier
     {
         public Guid Id { get; set; }
         public Guid CustomerId { get; set; }
+        public Guid? ReceiverId { get; set; }
     }
 }

@@ -27,6 +27,7 @@ public interface ITicketRepository
     Task<(IReadOnlyList<Ticket> Items, int TotalCount)> GetPagedAsync(
         TicketQueryParameters query,
         Guid? restrictedCustomerId = null,
+        IReadOnlyCollection<Guid>? accessibleShipmentIds = null,
         CancellationToken cancellationToken = default);
 
     Task<int> GetVersionAsync(Guid ticketId, CancellationToken cancellationToken = default);
