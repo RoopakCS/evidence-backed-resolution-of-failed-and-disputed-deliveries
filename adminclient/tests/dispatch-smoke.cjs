@@ -26,7 +26,8 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
       }
       assert.equal(request.headers().authorization, 'Bearer test-access')
       let response = []
-      if (url.pathname === '/api/shipments') {
+      if (url.pathname === '/api/v1/tickets') response = { items: [], totalPages: 0 }
+      else if (url.pathname === '/api/shipments') {
         pages.push(url.searchParams.get('page'))
         response = url.searchParams.get('page') === '1' ? Array.from({ length: 100 }, (_, i) => ({ ...shipment, id: 'old-' + i, trackingNumber: 'OLD-' + i, status: 'Delivered' })) : [shipment, hubShipment, activeShipment]
       } else if (url.pathname.startsWith('/api/shipments/')) response = [shipment, hubShipment, activeShipment].find(s => url.pathname.endsWith(s.id))
@@ -101,13 +102,12 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
     await form.getByLabel('Last name').fill('Driver')
     await form.getByLabel('Driver email').fill('new@example.test')
     await form.getByLabel('Phone number').fill('+15555550199')
-    await form.getByLabel('Initial password').fill('test-only-123')
     await form.getByLabel('Licence number').fill('NEW-LICENCE')
     await form.getByLabel('Vehicle type').fill('Van')
     await form.getByLabel('Vehicle registration').fill('NEW-REG')
     await form.getByRole('button', { name: 'Create driver account' }).click()
     await page.getByText(/Driver account created for new@example.test/).waitFor()
-    assert.equal(await form.getByLabel('Initial password').inputValue(), '', 'password cleared after creation')
+    assert(!('password' in posts.find(p => p.path === '/api/drivers/accounts').body), 'driver provisioning does not send a permanent password')
     const accountRow = page.getByRole('row').filter({ hasText: 'new@example.test' })
     await accountRow.getByRole('button', { name: 'Verify reviewed driver' }).waitFor()
     assert.match(await accountRow.innerText(), /Pending/)
@@ -117,6 +117,6 @@ const base = process.env.DOCKET_TEST_URL || 'http://127.0.0.1:55777'
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'creation form fits phone viewport')
     assert.deepEqual(errors, [])
     await page.screenshot({ path: require('node:path').join(require('node:os').tmpdir(), 'docket-simple-dispatch.png'), fullPage: true })
-    console.log('PASS dispatch workflow, driver creation, password clearing, explicit verification, availability preservation and mobile layout')
+    console.log('PASS dispatch workflow, driver creation, activation invitation, explicit verification, availability preservation and mobile layout')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

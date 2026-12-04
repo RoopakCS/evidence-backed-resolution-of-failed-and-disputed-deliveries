@@ -4,6 +4,8 @@ namespace TicketManagementService.DTOs.Responses;
 
 public class TicketResponse
 {
+    public bool BlocksDelivery { get; set; }
+    public DeliveryResolutionAction? NextAction { get; set; }
     public Guid TicketId { get; set; }
 
     public string TicketNumber { get; set; } = string.Empty;

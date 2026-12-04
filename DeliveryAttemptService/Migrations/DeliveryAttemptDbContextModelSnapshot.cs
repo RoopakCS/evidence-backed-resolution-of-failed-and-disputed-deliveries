@@ -495,6 +495,18 @@ namespace DeliveryAttemptService.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("LockedBy")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime>("OccurredAt")
                         .HasColumnType("datetime(6)");
 
@@ -504,6 +516,9 @@ namespace DeliveryAttemptService.Migrations
 
                     b.Property<DateTime?>("ProcessedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -516,6 +531,9 @@ namespace DeliveryAttemptService.Migrations
                 {
                     b.Property<Guid>("ShipmentId")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("BlockingAttemptId")
                         .HasColumnType("char(36)");
 
                     b.Property<Guid>("LatestAssignmentId")

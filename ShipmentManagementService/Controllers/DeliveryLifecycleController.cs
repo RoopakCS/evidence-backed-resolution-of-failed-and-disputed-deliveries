@@ -53,6 +53,13 @@ public class DeliveryLifecycleController(ShipmentDbContext db) : ControllerBase
             shipment.DispatchStage = message.Stage;
             if (shipment.Status is not (ShipmentStatus.Cancelled or ShipmentStatus.ReturnInitiated or ShipmentStatus.Returned))
             {
+                if (status == ShipmentStatus.OutForDelivery)
+                {
+                    var evt = new ShipmentOutForDelivery { EventId = Guid.NewGuid(), OccurredAt = message.OccurredAt,
+                        ShipmentId = shipment.Id, CustomerId = shipment.CustomerId, TrackingNumber = shipment.TrackingNumber };
+                    db.OutboxMessages.Add(new OutboxMessage { EventType = nameof(ShipmentOutForDelivery),
+                        Payload = JsonSerializer.Serialize(evt), OccurredAt = evt.OccurredAt });
+                }
                 shipment.Status = status;
                 shipment.UpdatedAt = DateTime.UtcNow;
             }

@@ -8,15 +8,17 @@ namespace TicketManagementService.Clients.Implementations;
 
 public class ShipmentServiceClient : IShipmentServiceClient
 {
+    private readonly IConfiguration _config;
     private readonly HttpClient _httpClient;
     private readonly ServiceUrlsSettings _urls;
     private readonly ILogger<ShipmentServiceClient> _logger;
 
     public ShipmentServiceClient(
-        HttpClient httpClient,
+        IConfiguration config, HttpClient httpClient,
         IOptions<ServiceUrlsSettings> urls,
         ILogger<ShipmentServiceClient> logger)
     {
+        _config = config;
         _httpClient = httpClient;
         _urls = urls.Value;
         _logger = logger;
@@ -30,8 +32,10 @@ public class ShipmentServiceClient : IShipmentServiceClient
             return null;
         }
 
-        var requestUri = $"{_urls.ShipmentManagementService.TrimEnd('/')}/api/v1/shipments/{shipmentId}";
-        using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
+        var requestUri = $"{_urls.ShipmentManagementService.TrimEnd('/')}/api/internal/notification-recipients/{shipmentId}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Docket.Security.ServiceJwt.Create(_config, "ticket-management-service", "TicketService"));
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

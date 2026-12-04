@@ -9,6 +9,8 @@ namespace TicketManagementService.Models;
 /// </summary>
 public class Ticket
 {
+    public bool BlocksDelivery { get; set; }
+    public DeliveryResolutionAction? NextAction { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>

@@ -6,6 +6,7 @@ export interface DispatchRecord {
   trackingNumber: string
   recipientName: string
   stage: 'Assigned' | 'Reassigned' | 'AwaitingReturn' | 'ReturnedToHub' | 'AwaitingReassignment' | 'Delivered'
+  deliveryHeld?: boolean
   revision: number
 }
 export interface AvailableDriver extends UserProfile {
@@ -41,6 +42,7 @@ export async function loadDispatch() {
 
 const initialStatuses = new Set(['Created', 'Pending', 'InTransit', 'OutForDelivery', 'Rescheduled'])
 export function canAssign(shipment: Shipment, dispatch?: DispatchRecord) {
+  if (dispatch?.deliveryHeld) return false
   return dispatch ? dispatch.stage === 'AwaitingReassignment' : initialStatuses.has(shipment.status)
 }
 

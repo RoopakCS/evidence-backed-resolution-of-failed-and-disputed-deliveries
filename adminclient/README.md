@@ -15,7 +15,7 @@ If no drivers appear, the driver should open **Driver app → Profile → Set av
 
 ## Create driver accounts
 
-Expand **Create driver / Manage drivers**, enter the driver's name, email, phone, initial password, licence and vehicle details, then submit. The admin-only `POST /api/drivers/accounts` creates an active Driver login and its pending, unavailable profile atomically. Passwords are hashed with BCrypt by IdentityService, never returned or saved to browser storage, and the form clears after success.
+Expand **Create driver / Manage drivers**, enter the driver's name, email, phone, licence and vehicle details, then submit. The admin-only `POST /api/drivers/accounts` creates an inactive Driver login and its pending, unavailable profile atomically. IdentityService stages an activation email with a single-use link. The driver chooses their own password in the Driver app; the account becomes active after activation. No administrator-supplied password is sent. The form clears after success.
 
 Review the licence/vehicle details in the driver table and click **Verify reviewed driver**. The driver can then log in and mark themselves Available. Verification alone does not change availability. Duplicate email, phone or licence values are rejected.
 

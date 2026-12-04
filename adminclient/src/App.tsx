@@ -1,3 +1,4 @@
+import { TicketWorkspace } from '@/components/ticket-workspace'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, clearAdminSession, getAdminJson, getAdminSession, loginAdmin, mutateAdminJson, revokeAdminSession, type AdminSession, type DriverAssignment, type ShipmentDetail } from '@/api/admin-api'
 import { canAssign, loadDispatch, newActionKey, type DispatchRecord } from '@/api/dispatch-api'
@@ -59,7 +60,7 @@ export default function App() {
     } else setError(message(error))
   }, [])
   const refresh = useCallback(async () => {
-    if (!session) return
+    if (!session || session.user.role === 'SupportAgent') return
     const version = ++loadVersion.current
     setLoading(true); setReady(false); setError('')
     try {
@@ -148,14 +149,16 @@ export default function App() {
     setNotice(warning ?? '')
   }
   if (!session) return <Login notice={notice} onLogin={value => { setNotice(''); setSession(value) }} />
+  if (session.user.role === 'SupportAgent') return <main className="dispatch-app"><header><h1>Docket Support</h1><button onClick={() => void signOut()}>Sign out</button></header><TicketWorkspace /></main>
   return <main className="dispatch-app">
+    <TicketWorkspace />
     <header><div><h1>Docket Dispatch</h1><p>Assign shipments to available drivers.</p></div><div className="actions"><span>{session.user.email}</span><button type="button" disabled={loading || busy} onClick={() => void refresh()}>Refresh</button><button type="button" disabled={busy} onClick={() => void signOut()}>Sign out</button></div></header>
     {error && <p role="alert" className="error">{error} <button type="button" disabled={loading || busy} onClick={() => void refresh()}>Retry refresh</button></p>}
     {success && <p role="status" className="success">{success}</p>}
     {loading && <p role="status">Loading shipments and drivers…</p>}
     <details className="driver-accounts"><summary>Create driver / Manage drivers ({data.driverAccounts.length})</summary>
       <CreateDriverForm disabled={busy || loading} onBusyChange={value => { setBusy(value); if (value) { setError(''); setSuccess('') } }} onError={fail} onCreated={async user => {
-        setSuccess('Driver account created for ' + user.email + '. Review their details below and verify them. They can then sign in and set themselves Available.')
+        setSuccess('Driver account created for ' + user.email + '. An activation email has been queued. The driver must use the email link to set their password before signing in. Review and verify their details before they can set themselves Available.')
         await refresh()
       }} />
       <h2>Driver accounts</h2><p>Review licence and vehicle details before marking a driver verified.</p>
@@ -171,7 +174,7 @@ export default function App() {
         <div className="table-scroll"><table><thead><tr><th>Shipment</th><th>Status</th><th>Action</th></tr></thead><tbody>
           {visible.map(shipment => { const record = dispatchByShipment.get(shipment.id); const eligible = canAssign(shipment, record); return <tr key={shipment.id} aria-selected={shipment.id === shipmentId}>
             <td><strong>{shipment.trackingNumber}</strong><small>{shipment.recipientName} · {shipment.city}</small></td>
-            <td>{human(record?.stage ?? shipment.status)}</td>
+            <td>{human(record?.stage ?? shipment.status)}{record?.deliveryHeld && <small>Delivery held for ticket resolution</small>}</td>
             <td><button type="button" disabled={!ready || busy || !eligible} onClick={() => { setShipmentId(shipment.id); setSuccess(''); setError('') }}>{shipment.id === shipmentId ? 'Selected' : eligible ? 'Select' : 'Unavailable'}</button></td>
           </tr> })}
           {!visible.length && <tr><td colSpan={3}>{loading ? 'Loading…' : !ready ? 'Refresh to load shipments.' : onlyReady ? 'No shipments are ready to assign.' : 'No matching shipments.'}</td></tr>}

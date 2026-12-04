@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DeliveryAttemptService.Services.Implementations;
 
 public class AssignmentService(IAssignmentRepository assignments, IDriverVerificationClient verification,
-    DeliveryAttemptDbContext db, IIdempotencyService idempotency, ShipmentAssignmentSource source) : IAssignmentService
+    DeliveryAttemptDbContext db, IIdempotencyService idempotency, ShipmentAssignmentSource source, TicketClearanceClient clearance) : IAssignmentService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public async Task<List<DriverAssignmentResponse>> GetAssignmentsForDriverAsync(Guid driverId, DateTime? dateUtc,
@@ -47,6 +47,8 @@ public class AssignmentService(IAssignmentRepository assignments, IDriverVerific
             if (previous?.Status != AssignmentStatus.Closed)
                 throw new ServiceException(409, "The previous assignment has not closed.");
         }
+        if (dispatch?.BlockingAttemptId is Guid blockingAttempt)
+            await clearance.EnsureRetryAllowedAsync(request.ShipmentId, blockingAttempt, ct);
         await verification.EnsureDriverVerifiedAndActiveAsync(request.DriverId, ct);
         var snapshot = await source.GetAsync(request, ct, dispatch is not null);
         var now = DateTime.UtcNow;

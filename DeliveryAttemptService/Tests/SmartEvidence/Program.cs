@@ -52,7 +52,7 @@ DriverAssignment Assignment(bool signature = false, bool identity = false) => ne
     RequireRecipientSignature = signature, RequireRecipientIdVerification = identity, RecipientName = "Test recipient"
 };
 JsonElement Element(object value) => JsonSerializer.SerializeToElement(value, AttemptPreparationService.Json);
-AttemptService Attempts(DeliveryAttemptDbContext db) => new(new DeliveryAttemptRepository(db), new AssignmentRepository(db), new IdempotencyService(db), new Owner(), db);
+AttemptService Attempts(DeliveryAttemptDbContext db) => new(new DeliveryAttemptRepository(db), new AssignmentRepository(db), new IdempotencyService(db), new Owner(), db, new TicketClearanceClient(new HttpClient(), new ConfigurationBuilder().Build()));
 var storage = Options.Create(new EvidenceStorageSettings { CloudName = "test-cloud", ApiKey = "test-key", ApiSecret = "test-secret", Folder = "test" });
 var cloud = new StorageHandler();
 using var http = new HttpClient(cloud);
@@ -81,7 +81,7 @@ try {
     var context = new HttpContextAccessor { HttpContext = new DefaultHttpContext() }; context.HttpContext.Request.Headers.Authorization = "Bearer test-admin";
     var sourceHandler = new ShipmentHandler(() => both);
     var source = new ShipmentAssignmentSource(new HttpClient(sourceHandler), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> { ["ShipmentService:BaseUrl"] = "https://shipment.test" }).Build(), context);
-    var assignments = new AssignmentService(new AssignmentRepository(db), new DriverVerified(), db, new IdempotencyService(db), source);
+    var assignments = new AssignmentService(new AssignmentRepository(db), new DriverVerified(), db, new IdempotencyService(db), source, new TicketClearanceClient(new HttpClient(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
     var firstAssignment = await assignments.UpsertAssignmentAsync(new CreateDriverAssignmentRequest { ShipmentId = both.Id, DriverId = driver, IdempotencyKey = Guid.NewGuid().ToString() }, admin);
     Check(firstAssignment.RequireRecipientSignature && firstAssignment.RequireRecipientIdVerification && firstAssignment.AllowAlternateRecipient, "assignment copies canonical customer requirements through service boundary");
 

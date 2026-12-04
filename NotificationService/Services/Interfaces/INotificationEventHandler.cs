@@ -4,6 +4,7 @@ namespace NotificationService.Services.Interfaces;
 
 public interface INotificationEventHandler
 {
+    Task HandleShipmentOutForDeliveryAsync(ShipmentOutForDelivery evt, CancellationToken cancellationToken = default);
     Task HandleShipmentInstructionUpdatedAsync(
         ShipmentInstructionUpdated evt,
         CancellationToken cancellationToken = default);

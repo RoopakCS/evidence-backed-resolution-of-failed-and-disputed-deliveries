@@ -1,3 +1,4 @@
+import { DriverAccount } from '@/components/driver-account'
 import { useCallback, useEffect, useState } from 'react'
 import {
   clearDriverSession,
@@ -93,6 +94,8 @@ function App() {
     setLoadError(null)
     setRefreshVersion((version) => version + 1)
   }
+
+  if (window.location.pathname === '/account') return <DriverAccount />
 
   if (!session) {
     return <DriverLogin notice={loginNotice} onLogin={handleLogin} />

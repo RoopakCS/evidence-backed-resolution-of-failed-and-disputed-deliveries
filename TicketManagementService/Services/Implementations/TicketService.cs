@@ -80,17 +80,20 @@ public class TicketService : ITicketService
             }
         };
 
+    private readonly TicketReturnClient _returns;
     private readonly ITicketRepository _ticketRepository;
     private readonly IShipmentServiceClient _shipmentClient;
     private readonly IDeliveryAttemptServiceClient _attemptClient;
     private readonly ILogger<TicketService> _logger;
 
     public TicketService(
+        TicketReturnClient returns,
         ITicketRepository ticketRepository,
         IShipmentServiceClient shipmentClient,
         IDeliveryAttemptServiceClient attemptClient,
         ILogger<TicketService> logger)
     {
+        _returns = returns;
         _ticketRepository = ticketRepository;
         _shipmentClient = shipmentClient;
         _attemptClient = attemptClient;
@@ -441,6 +444,7 @@ public class TicketService : ITicketService
             MatchingRuleId = ticket.MatchingRuleId,
             AssignedAgentId = ticket.AssignedAgentId,
             Resolution = ticket.Resolution,
+            BlocksDelivery = ticket.BlocksDelivery, NextAction = ticket.NextAction,
             CreatedAt = ticket.CreatedAt,
             UpdatedAt = ticket.UpdatedAt,
             ResolvedAt = ticket.ResolvedAt,
@@ -479,6 +483,12 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken)
             ?? throw ServiceException.NotFound($"Ticket {ticketId} was not found.");
 
+        if (ticket.BlocksDelivery && request.TargetStatus == TicketStatus.Resolved)
+        {
+            if (!request.NextAction.HasValue || !Enum.IsDefined(request.NextAction.Value))
+                throw ServiceException.BadRequest("Choose RetryDelivery or ReturnParcel for a blocking ticket.");
+            ticket.NextAction = request.NextAction;
+        }
         await ApplyStatusTransitionAsync(
             ticket,
             request.TargetStatus,
@@ -489,6 +499,8 @@ public class TicketService : ITicketService
             actorRole,
             cancellationToken);
 
+        if (ticket.BlocksDelivery && ticket.Status == TicketStatus.Resolved && ticket.NextAction == DeliveryResolutionAction.ReturnParcel)
+            await _returns.InitiateAsync(ticket, actorId, request.Resolution!, cancellationToken);
         await SaveWithTicketNumberRetryAsync(ticket, cancellationToken);
 
         _logger.LogInformation(
@@ -813,6 +825,10 @@ public class TicketService : ITicketService
         string actorRole,
         CancellationToken cancellationToken)
     {
+        if (ticket.BlocksDelivery && targetStatus == TicketStatus.Closed && ticket.Status != TicketStatus.Resolved)
+            throw ServiceException.BadRequest("Resolve the blocking ticket with a next action before closing it.");
+        if (ticket.BlocksDelivery && targetStatus == TicketStatus.Resolved && ticket.NextAction is null)
+            throw ServiceException.BadRequest("A blocking ticket requires a next action.");
         var previousStatus = ticket.Status;
         if (previousStatus == targetStatus)
         {
@@ -847,6 +863,7 @@ public class TicketService : ITicketService
         else if (targetStatus == TicketStatus.Reopened)
         {
             ticket.ClosedAt = null;
+            ticket.NextAction = null;
         }
 
         _ticketRepository.IncrementVersion(ticket, expectedVersion);
@@ -960,6 +977,7 @@ public class TicketService : ITicketService
         MatchingRuleId = ticket.MatchingRuleId,
         AssignedAgentId = ticket.AssignedAgentId,
         Resolution = ticket.Resolution,
+        BlocksDelivery = ticket.BlocksDelivery, NextAction = ticket.NextAction,
         CreatedAt = ticket.CreatedAt,
         UpdatedAt = ticket.UpdatedAt,
         ResolvedAt = ticket.ResolvedAt,
@@ -968,6 +986,7 @@ public class TicketService : ITicketService
 
     private static TicketListItemResponse MapToListItemResponse(Ticket ticket) => new()
     {
+        TicketId = ticket.Id, BlocksDelivery = ticket.BlocksDelivery, NextAction = ticket.NextAction,
         TicketNumber = ticket.TicketNumber,
         ShipmentId = ticket.ShipmentId,
         TicketType = ticket.TicketType,

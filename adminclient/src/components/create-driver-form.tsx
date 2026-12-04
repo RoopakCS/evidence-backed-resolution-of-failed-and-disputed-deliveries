@@ -18,7 +18,7 @@ export function CreateDriverForm({ disabled, onBusyChange, onCreated, onError }:
     try {
       const user = await mutateAdminJson<UserProfile>('/api/drivers/accounts', 'POST', {
         firstName: text('firstName'), lastName: text('lastName'), email: text('email'), phoneNumber: text('phoneNumber'),
-        password: String(fields.get('password') ?? ''), role: 'Driver',
+        role: 'Driver',
         driverProfile: { licenseNumber: text('licenseNumber'), vehicleType: text('vehicleType'), vehicleRegistrationNumber: text('vehicleRegistrationNumber') },
       })
       form.reset()
@@ -33,12 +33,11 @@ export function CreateDriverForm({ disabled, onBusyChange, onCreated, onError }:
       <label>Last name<input name="lastName" maxLength={100} required autoComplete="family-name" /></label>
       <label>Driver email<input name="email" type="email" maxLength={255} required autoComplete="off" /></label>
       <label>Phone number<input name="phoneNumber" type="tel" maxLength={20} required autoComplete="off" /></label>
-      <label>Initial password<input name="password" type="password" minLength={8} maxLength={100} required autoComplete="new-password" /><small>8–100 characters. Share it directly with the driver.</small></label>
       <label>Licence number<input name="licenseNumber" maxLength={50} required /></label>
       <label>Vehicle type<input name="vehicleType" maxLength={50} required placeholder="Van, bike…" /></label>
       <label>Vehicle registration<input name="vehicleRegistrationNumber" maxLength={50} required /></label>
       <button type="submit" className="primary">Create driver account</button>
     </fieldset>
-    <small>New accounts are active, pending verification and unavailable. Drivers control their availability in the Driver app. If a request is interrupted, refresh the driver list before retrying.</small>
+    <small>New accounts receive an activation email to choose their own password. They remain inactive until activated, pending verification and unavailable. Drivers control their availability in the Driver app. If a request is interrupted, refresh the driver list before retrying.</small>
   </form>
 }

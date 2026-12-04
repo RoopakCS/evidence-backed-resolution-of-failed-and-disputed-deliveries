@@ -1,3 +1,8 @@
+using Docket.Messaging;
+using NotificationService.BackgroundServices;
+using NotificationService.Handlers.Driver;
+using NotificationService.Messaging.Consumers;
+using NotificationService.Messaging.Serialization;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Docket.Security.Extensions;
@@ -5,7 +10,6 @@ using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
-using MySqlConnector;
 using NotificationService.Clients;
 using NotificationService.Clients.Implementations;
 using NotificationService.Clients.Interfaces;
@@ -17,7 +21,8 @@ using NotificationService.Repositories.Interfaces;
 using NotificationService.Services.Implementations;
 using NotificationService.Services.Interfaces;
 
-Env.Load();
+Env.NoClobber().Load();
+if (File.Exists(Path.Combine("..", "docker-compose.yml"))) Env.NoClobber().Load(Path.Combine("..", ".env"));
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,20 +90,7 @@ builder.Services.Configure<ServiceUrlsSettings>(
     builder.Configuration.GetSection(ServiceUrlsSettings.SectionName));
 
 // ── Database ─────────────────────────────────────────────────────────────────
-var dbSettings = builder.Configuration
-    .GetSection(DatabaseSettings.SectionName)
-    .Get<DatabaseSettings>();
-
-var connectionString = dbSettings is not null && !string.IsNullOrWhiteSpace(dbSettings.Host)
-    ? new MySqlConnectionStringBuilder
-    {
-        Server = dbSettings.Host,
-        Port = (uint)(dbSettings.Port > 0 ? dbSettings.Port : 3306),
-        Database = dbSettings.Name,
-        UserID = dbSettings.Username,
-        Password = dbSettings.Password
-    }.ConnectionString
-    : "Server=localhost;Port=3312;Database=docket_notification;User=root;Password=;";
+var connectionString = DatabaseSettings.CreateConnectionString(builder.Configuration);
 
 builder.Services.AddDbContext<NotificationDbContext>(options =>
     options.UseMySql(
@@ -117,16 +109,34 @@ builder.Services.AddScoped<INotificationEventHandler, NotificationEventHandler>(
 
 // ── Downstream Service Clients ───────────────────────────────────────────────
 builder.Services.AddTransient<TransientHttpRetryHandler>();
+builder.Services.AddTransient<ServiceAuthenticationHandler>();
 builder.Services.AddHttpClient<IShipmentServiceClient, ShipmentServiceClient>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
-}).AddHttpMessageHandler<TransientHttpRetryHandler>();
+}).AddHttpMessageHandler<ServiceAuthenticationHandler>().AddHttpMessageHandler<TransientHttpRetryHandler>();
 
 builder.Services.AddHttpClient<IIdentityServiceClient, IdentityServiceClient>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
-}).AddHttpMessageHandler<TransientHttpRetryHandler>();
+}).AddHttpMessageHandler<ServiceAuthenticationHandler>().AddHttpMessageHandler<TransientHttpRetryHandler>();
 
+builder.Services.AddDocketMessaging(builder.Configuration);
+builder.Services.Configure<AdminNotificationSettings>(builder.Configuration.GetSection("AdminNotifications"));
+builder.Services.AddScoped<NotificationIntentService>();
+builder.Services.AddScoped<DriverAccountHandler>();
+builder.Services.AddScoped<NotificationEventDispatcher>();
+builder.Services.AddHostedService<NotificationEventConsumer>();
+builder.Services.AddHostedService<EmailDeliveryWorker>();
+builder.Services.PostConfigure<EmailSettings>(s => {
+    s.SmtpHost = builder.Configuration["SMTP_HOST"] ?? s.SmtpHost;
+    s.SmtpPort = int.TryParse(builder.Configuration["SMTP_PORT"], out var port) ? port : s.SmtpPort;
+    s.Username = builder.Configuration["SMTP_USERNAME"] ?? s.Username;
+    s.Password = builder.Configuration["SMTP_PASSWORD"] ?? s.Password;
+    s.FromEmail = builder.Configuration["SMTP_FROM_EMAIL"] ?? s.FromEmail;
+    s.FromName = builder.Configuration["SMTP_FROM_NAME"] ?? s.FromName;
+    s.EnableSsl = bool.TryParse(builder.Configuration["SMTP_ENABLE_SSL"], out var ssl) ? ssl : s.EnableSsl;
+    s.DeliveryEnabled = bool.TryParse(builder.Configuration["EMAIL_DELIVERY_ENABLED"], out var enabled) ? enabled : s.DeliveryEnabled;
+});
 var app = builder.Build();
 
 // ── Middleware Pipeline ──────────────────────────────────────────────────────

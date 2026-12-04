@@ -8,6 +8,15 @@ namespace NotificationService.Models;
 /// </summary>
 public class NotificationDelivery
 {
+    public string Subject { get; set; } = "";
+    public string HtmlBody { get; set; } = "";
+    public string PlainTextBody { get; set; } = "";
+    public string? ToEmail { get; set; }
+    public DateTime? NextAttemptAt { get; set; }
+    public DateTime? LockedUntil { get; set; }
+    public string? LockedBy { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public bool Essential { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>

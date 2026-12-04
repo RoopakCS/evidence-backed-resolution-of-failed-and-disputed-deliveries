@@ -34,7 +34,7 @@ public class IdentityServiceClient : IIdentityServiceClient
             return null;
         }
 
-        var requestUri = $"{_urls.IdentityService.TrimEnd('/')}/api/users/{userId}";
+        var requestUri = $"{_urls.IdentityService.TrimEnd('/')}/api/internal/notification-contacts/{userId}";
         using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
 
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

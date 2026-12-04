@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+using Docket.Messaging;
 using System.Text.Json.Serialization;
 using Docket.Security.Extensions;
 using DotNetEnv;
@@ -12,7 +15,8 @@ using IdentityService.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
-Env.Load();
+Env.NoClobber().Load();
+if (File.Exists(Path.Combine("..", "docker-compose.yml"))) Env.NoClobber().Load(Path.Combine("..", ".env"));
 
 const string bootstrapAdminArgument = "--bootstrap-admin";
 var bootstrapAdmin = args.Contains(
@@ -121,6 +125,14 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IDriverService, DriverService>();
 
+builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<IdentityDbContext, IdentityService.Models.OutboxMessage>();
+builder.Services.AddScoped<DriverAccountService>();
+builder.Services.AddRateLimiter(options => {
+    options.RejectionStatusCode = 429;
+    options.AddPolicy("driver-account", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions {
+            PermitLimit = 10, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+});
 var app = builder.Build();
 
 if (bootstrapAdmin)
@@ -142,6 +154,7 @@ app.UseHttpsRedirection();
 
 app.UseCors("ClientApps");
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

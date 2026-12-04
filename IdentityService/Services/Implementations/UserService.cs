@@ -13,15 +13,18 @@ namespace IdentityService.Services.Implementations;
 
 public class UserService : IUserService
 {
+    private readonly DriverAccountService _accounts;
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IDriverProfileRepository _driverProfiles;
 
     public UserService(
+        DriverAccountService accounts,
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IDriverProfileRepository driverProfiles)
     {
+        _accounts = accounts;
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _driverProfiles = driverProfiles;
@@ -109,10 +112,10 @@ public class UserService : IUserService
             LastName = request.LastName.Trim(),
             Email = normalizedEmail,
             PhoneNumber = normalizedPhone,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Role == Role.Driver ? Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) : request.Password),
             Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
             Role = request.Role,
-            IsActive = true,
+            IsActive = request.Role != Role.Driver,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -137,6 +140,7 @@ public class UserService : IUserService
                 CreatedAt = now, UpdatedAt = now
             };
         }
+        if (request.Role == Role.Driver) _accounts.StageActivation(user);
         // Saving the navigation graph commits the login and profile in one transaction.
         try { await _userRepository.AddAsync(user); }
         catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: 1062 })
@@ -164,6 +168,7 @@ public class UserService : IUserService
                 StatusCodes.Status404NotFound,
                 "User not found.");
 
+        if (isActive) await _accounts.EnsureCanEnableAsync(user);
         if (user.IsActive != isActive)
         {
             user.IsActive = isActive;

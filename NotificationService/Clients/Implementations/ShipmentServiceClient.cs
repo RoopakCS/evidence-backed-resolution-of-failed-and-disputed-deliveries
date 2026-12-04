@@ -34,7 +34,7 @@ public class ShipmentServiceClient : IShipmentServiceClient
             return null;
         }
 
-        var requestUri = $"{_urls.ShipmentManagementService.TrimEnd('/')}/api/v1/shipments/{shipmentId}";
+        var requestUri = $"{_urls.ShipmentManagementService.TrimEnd('/')}/api/internal/notification-recipients/{shipmentId}";
         using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)

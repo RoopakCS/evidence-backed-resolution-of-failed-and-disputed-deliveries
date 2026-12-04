@@ -22,4 +22,5 @@
     <ProjectReference Include="..\Docket.Security\Docket.Security.csproj" />
   </ItemGroup>
 
+  <ItemGroup><ProjectReference Include="../Docket.Messaging/Docket.Messaging.csproj" /></ItemGroup>
 </Project>

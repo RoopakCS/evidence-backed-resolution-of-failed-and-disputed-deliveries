@@ -45,13 +45,13 @@ try {
     await Schema(true);
     await using (var db = new IdentityDbContext(options)) await db.Database.MigrateAsync();
     var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
-    builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?> { ["Jwt:SecretKey"] = settings.SecretKey, ["Jwt:Issuer"] = settings.Issuer, ["Jwt:Audience"] = settings.Audience });
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?> { ["DRIVER_ACCOUNT_URL"] = "https://driver.example/account", ["Jwt:SecretKey"] = settings.SecretKey, ["Jwt:Issuer"] = settings.Issuer, ["Jwt:Audience"] = settings.Audience });
     builder.Services.AddDocketSecurity(builder.Configuration);
     builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
     builder.Services.AddControllers().AddApplicationPart(typeof(UserController).Assembly).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddDbContext<IdentityDbContext>(options => options.UseMySql(Connection(database), new MySqlServerVersion(new Version(8,4,0))));
     builder.Services.AddScoped<IUserRepository,UserRepository>(); builder.Services.AddScoped<IDriverProfileRepository,DriverProfileRepository>(); builder.Services.AddScoped<IRefreshTokenRepository,RefreshTokenRepository>();
-    builder.Services.AddScoped<IUserService,UserService>(); builder.Services.AddScoped<IDriverService,DriverService>(); builder.Services.AddScoped<ITokenService,TokenService>(); builder.Services.AddScoped<IAuthService,AuthService>();
+    builder.Services.AddScoped<DriverAccountService>(); builder.Services.AddScoped<IUserService,UserService>(); builder.Services.AddScoped<IDriverService,DriverService>(); builder.Services.AddScoped<ITokenService,TokenService>(); builder.Services.AddScoped<IAuthService,AuthService>();
     app = builder.Build(); app.UseMiddleware<ExceptionHandlingMiddleware>(); app.UseAuthentication(); app.UseAuthorization(); app.MapControllers(); await app.StartAsync();
     using var admin = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
     using var anonymous = new HttpClient { BaseAddress = admin.BaseAddress };
@@ -75,15 +75,22 @@ try {
     var user = JsonSerializer.Deserialize<UserResponse>(responseText, json)!;
     await using (var db = new IdentityDbContext(options)) {
         var saved = await db.Users.Include(u => u.DriverProfile).SingleAsync(u => u.Id == user.Id);
-        Check(saved.Role == Role.Driver && saved.IsActive && saved.DriverProfile?.VerificationStatus == DriverVerificationStatus.Pending && saved.DriverProfile.AvailabilityStatus == DriverAvailabilityStatus.Unavailable, "account and driver details persist together with safe defaults");
-        Check(saved.PasswordHash != initialPassword && BCrypt.Net.BCrypt.Verify(initialPassword, saved.PasswordHash), "password is stored only as a BCrypt hash");
+        Check(saved.Role == Role.Driver && !saved.IsActive && saved.DriverProfile?.VerificationStatus == DriverVerificationStatus.Pending && saved.DriverProfile.AvailabilityStatus == DriverAvailabilityStatus.Unavailable, "account and driver details persist together with safe defaults");
+        Check(saved.PasswordHash != initialPassword && !BCrypt.Net.BCrypt.Verify(initialPassword, saved.PasswordHash), "administrator-supplied password is not accepted for invited drivers");
     }
     using (var duplicate = await admin.PostAsJsonAsync("/api/drivers/accounts", Request(), json)) Check(duplicate.StatusCode == HttpStatusCode.Conflict, "duplicate create does not create a second driver");
     var duplicateLicense = Request("second"); duplicateLicense.DriverProfile!.LicenseNumber = "LIC-ONE";
     using (var response = await admin.PostAsJsonAsync("/api/drivers/accounts", duplicateLicense, json)) Check(response.StatusCode == HttpStatusCode.Conflict, "duplicate license is rejected before creating a login");
     await using (var db = new IdentityDbContext(options)) Check(await db.Users.CountAsync() == 1 && await db.DriverProfiles.CountAsync() == 1, "failed duplicate requests leave no partial accounts");
+    using (var pendingLogin = await anonymous.PostAsJsonAsync("/api/auth/login", new LoginRequest { EmailOrPhone = user.Email, Password = initialPassword }, json)) Check(!pendingLogin.IsSuccessStatusCode, "invited driver cannot use an initial password");
+    await using (var scope = app.Services.CreateAsyncScope()) {
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var invitation = System.Text.Json.JsonSerializer.Deserialize<Contracts.DriverCreated>((await db.OutboxMessages.SingleAsync()).Payload)!;
+        var raw = invitation.ActionUrl!.Split("token=")[1];
+        await scope.ServiceProvider.GetRequiredService<DriverAccountService>().CompleteAsync(raw, "activate", initialPassword, default);
+    }
     using var login = await anonymous.PostAsJsonAsync("/api/auth/login", new LoginRequest { EmailOrPhone = user.Email, Password = initialPassword }, json);
-    Check(login.IsSuccessStatusCode, "new driver can sign in using their initial password");
+    Check(login.IsSuccessStatusCode, "activated driver can sign in using their chosen password");
     var session = await login.Content.ReadFromJsonAsync<LoginResponse>(json);
     driver.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.AccessToken);
     using (var availability = await driver.PutAsJsonAsync("/api/drivers/me/availability", new { availabilityStatus = "Available" }, json)) Check(availability.StatusCode == HttpStatusCode.Forbidden, "driver cannot become available before verification");

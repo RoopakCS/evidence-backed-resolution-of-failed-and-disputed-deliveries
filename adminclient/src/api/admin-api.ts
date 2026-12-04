@@ -206,7 +206,7 @@ function isAdminSession(value: unknown): value is AdminSession {
     session.accessToken &&
     session.refreshToken &&
     session.user?.id &&
-    session.user.role?.toLowerCase() === 'administrator',
+    ['administrator', 'supportagent'].includes(session.user.role?.toLowerCase()),
   )
 }
 
@@ -241,6 +241,7 @@ async function fetchBackend(path: string, init?: RequestInit): Promise<Response>
       path.startsWith('/api/users') ||
       path.startsWith('/api/drivers')
       ? 'IdentityService'
+      : path.startsWith('/api/v1/tickets') ? 'TicketManagementService'
       : path.startsWith('/api/shipments')
         ? 'ShipmentManagementService'
         : 'DeliveryAttemptService'
@@ -327,7 +328,7 @@ export async function loginAdmin(
 
   const session: unknown = await response.json()
   if (!isAdminSession(session)) {
-    throw new ApiError('This account does not have Administrator access.', 403)
+    throw new ApiError('This account does not have Administrator or Support Agent access.', 403)
   }
 
   saveAdminSession(session)

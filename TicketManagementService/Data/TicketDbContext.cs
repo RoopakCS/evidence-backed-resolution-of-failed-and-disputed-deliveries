@@ -13,6 +13,7 @@ public class TicketDbContext : DbContext
     {
     }
 
+    public DbSet<FailureEvaluationReceipt> FailureEvaluationReceipts => Set<FailureEvaluationReceipt>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
 
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
@@ -23,9 +24,49 @@ public class TicketDbContext : DbContext
 
     public DbSet<TicketEvidenceReference> TicketEvidenceReferences => Set<TicketEvidenceReference>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in ChangeTracker.Entries<Ticket>().ToArray())
+        {
+            var ticket = entry.Entity;
+            object? evt = entry.State == EntityState.Added
+                ? new Contracts.TicketCreated { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow,
+                    TicketId = ticket.Id, ShipmentId = ticket.ShipmentId, BlocksDelivery = ticket.BlocksDelivery, Source = ticket.Source.ToString(), Severity = ticket.Severity.ToString() }
+                : entry.State == EntityState.Modified && entry.Property(t => t.Status).IsModified
+                    ? new Contracts.TicketStatusUpdated { EventId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow,
+                        TicketId = ticket.Id, ShipmentId = ticket.ShipmentId, BlocksDelivery = ticket.BlocksDelivery, NextAction = ticket.NextAction?.ToString(), NewStatus = ticket.Status.ToString() } : null;
+            if (evt is null) continue;
+            // A failed save may be retried on this same context; retain its staged event.
+            if (OutboxMessages.Local.Any(m => m.EventType == evt.GetType().Name && m.Payload.Contains(ticket.Id.ToString()) && Entry(m).State == EntityState.Added)) continue;
+            var payload = System.Text.Json.JsonSerializer.Serialize(evt);
+            using var json = System.Text.Json.JsonDocument.Parse(payload);
+            OutboxMessages.Add(new OutboxMessage { EventId = json.RootElement.GetProperty("EventId").GetGuid(), EventType = evt.GetType().Name, Payload = payload });
+        }
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<FailureEvaluationReceipt>(e => { e.HasKey(r => r.AttemptId); e.HasIndex(r => r.EventId).IsUnique(); });
+        modelBuilder.Entity<Ticket>().Property(t => t.NextAction).HasConversion<string>().HasMaxLength(30);
+        modelBuilder.Entity<ExceptionRule>().HasData(new ExceptionRule {
+            Id = Guid.Parse("c8e802f3-04b4-4c94-985e-0bca95ed3101"), Name = "Delivery issue requires resolution",
+            Description = "Hold delivery for address, access, refusal and other failures until a next action is recorded.",
+            RuleType = "BlockingDeliveryFailure", Configuration = "{\"MatchFailureReasons\":[\"AddressIssue\",\"AccessBlocked\",\"RecipientRefused\",\"Other\"]}",
+            Severity = TicketSeverity.High, Active = true, CreatedAt = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc),
+            UpdatedAt = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc)
+        });
+        modelBuilder.Entity<ProcessedEvent>(e => { e.ToTable("ProcessedEvents"); e.HasKey(m => m.Id); e.Property(m => m.EventType).HasMaxLength(100); e.HasIndex(m => m.EventId).IsUnique(); });
+        modelBuilder.Entity<OutboxMessage>(e => {
+            e.HasKey(m => m.Id); e.HasIndex(m => m.EventId).IsUnique();
+            e.Property(m => m.EventType).HasMaxLength(100); e.Property(m => m.LastError).HasMaxLength(2000);
+            e.Property(m => m.LockedBy).HasMaxLength(100);
+            e.HasIndex(m => m.ProcessedAt);
+            e.HasIndex(m => new { m.ProcessedAt, m.FailedAt, m.LockedUntil }).HasDatabaseName("IX_OutboxMessages_Claimable");
+        });
 
         // ── Ticket ──────────────────────────────────────────────────────────
         modelBuilder.Entity<Ticket>(entity =>

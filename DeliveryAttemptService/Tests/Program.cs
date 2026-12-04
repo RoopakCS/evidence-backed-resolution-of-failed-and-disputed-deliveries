@@ -115,7 +115,7 @@ repo.Decisions.AddRange([
     new InstructionDecision { ShipmentId = assignedShipment, DriverId = currentDriver }
 ]);
 var assignments = new Assignments(assignedShipment, currentDriver);
-var attempts = new AttemptService(repo, assignments, null!, ownership, null!);
+var attempts = new AttemptService(repo, assignments, null!, ownership, null!, null!);
 var decisions = new InstructionDecisionService(repo, assignments, null!, ownership);
 Check((await attempts.GetAttemptsByShipmentAsync(assignedShipment, currentDriver, "Driver")).Single().AttemptId == ownAttempt.Id, "reassigned driver receives only their own attempts");
 Check((await decisions.GetDecisionsByShipmentAsync(assignedShipment, currentDriver, "Driver")).Single().DriverId == currentDriver, "reassigned driver receives only their own instruction decisions");
