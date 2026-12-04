@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { createClientId } from '@/lib/client-id'
 import { CameraCapture, PhotoPreview } from './camera-capture'
 import { SignatureCapture } from './signature-capture'
+import { DeliveryInstructions } from './delivery-instructions'
 import { SlideConfirm } from './slide-confirm'
 import { prepareDraft, saveDraft, submitDraft, type AttemptDraft, type CapturedPhoto } from '@/lib/attempt-draft'
 
@@ -156,7 +157,7 @@ export function DeliveryWorkflow({ assignment, userId, restored, onBack, onCompl
   return <main className="driver-page workflow">
     <header className="screen-heading"><Button variant="ghost" size="icon" onClick={back} disabled={busy} aria-label="Go back"><ArrowLeft /></Button><h1>{title}</h1></header>
     <p className="workflow-reference">{assignment.trackingNumber}</p>
-    {step === 'instructions' && <><h2>Follow these instructions</h2>{assignment.instructions.length ? <ol className="instruction-list">{assignment.instructions.map((item, index) => <li key={item.id}><span className="number">{index + 1}</span><div><strong>{human(item.instructionType)}</strong><p>{item.instructionText}</p></div></li>)}</ol> : <p>No special instructions.</p>}
+    {step === 'instructions' && <><h2>Follow these instructions</h2><DeliveryInstructions instructions={assignment.instructions} />
       <div className="soft-panel"><p>{assignment.requireRecipientSignature ? 'Recipient signature required. ' : ''}{assignment.requireRecipientIdVerification ? 'Named recipient ID verification required.' : ''}{!assignment.requireRecipientSignature && !assignment.requireRecipientIdVerification ? 'No signature or ID verification required.' : ''}</p></div>
       <div className="bottom-actions"><Button onClick={() => { setCanFollow(true); setStep('outcome') }}>Continue{assignment.instructions.length ? ' — I can follow these' : ''}</Button>{assignment.instructions.length > 0 && <Button variant="outline" onClick={() => { setCanFollow(false); setStep('rejection') }}>I cannot follow these instructions</Button>}</div></>}
     {step === 'rejection' && <><label className="form-label">Why can’t you follow the instructions?<textarea maxLength={450} value={explanation} onChange={event => setExplanation(event.target.value)} /></label><p className="muted">Record the obstacle, then choose the outcome separately.</p><Button disabled={!explanation.trim()} onClick={() => setStep('outcome')}>Continue</Button></>}

@@ -198,6 +198,10 @@ Content-Type: application/json
 
 Allowed instruction types are `DeliveryLocation`, `ContactPreference`, `DeliveryTime`, `SpecialHandling`, and `Other`.
 
+Instructions also accept optional `audioUrl` and `videoUrl` fields alongside `photoUrl` (valid URLs, up to 2048 characters each). An instruction can contain text, a drop-off place, or media alone. These URLs are included in instruction responses and new driver assignment snapshots. Existing active assignments can fetch the current instruction list through the driver-authorized `GET /api/driver/assignments/{shipmentId}/instructions` endpoint in DeliveryAttemptService. The customer capture/upload UI is unchanged; audio and video URLs must already be supplied through the API.
+
+Apply the `20261204060457_InstructionAudioVideo` migration before deploying this change. The migration adds nullable audio and video URL columns and does not change existing photos or text. The driver displays saved assignment instructions if the refresh fails; media playback still requires an available media URL and connection.
+
 Update an instruction:
 
 ```http

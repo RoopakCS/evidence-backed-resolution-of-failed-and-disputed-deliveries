@@ -26,13 +26,22 @@ public class CreateInstructionRequest : IValidatableObject
     [StringLength(2048, ErrorMessage = "Photo URL cannot exceed 2048 characters.")]
     public string? PhotoUrl { get; set; }
 
+    [Url]
+    [StringLength(2048)]
+    public string? AudioUrl { get; set; }
+
+    [Url]
+    [StringLength(2048)]
+    public string? VideoUrl { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (string.IsNullOrWhiteSpace(DropOffPlace) && string.IsNullOrWhiteSpace(InstructionText))
+        if (string.IsNullOrWhiteSpace(DropOffPlace) && string.IsNullOrWhiteSpace(InstructionText)
+            && string.IsNullOrWhiteSpace(PhotoUrl) && string.IsNullOrWhiteSpace(AudioUrl) && string.IsNullOrWhiteSpace(VideoUrl))
         {
             yield return new ValidationResult(
-                "Either DropOffPlace or InstructionText must be provided.",
-                new[] { nameof(DropOffPlace), nameof(InstructionText) });
+                "Provide instruction text, a drop-off place, or photo, audio, or video media.",
+                new[] { nameof(DropOffPlace), nameof(InstructionText), nameof(PhotoUrl), nameof(AudioUrl), nameof(VideoUrl) });
         }
     }
 }

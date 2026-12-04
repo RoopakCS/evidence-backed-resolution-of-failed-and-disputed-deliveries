@@ -22,6 +22,10 @@ public class InstructionResponse
 
     public string? PhotoUrl { get; set; }
 
+    public string? AudioUrl { get; set; }
+
+    public string? VideoUrl { get; set; }
+
     public InstructionStatus Status { get; set; }
 
     public DateTime CreatedAt { get; set; }

@@ -119,6 +119,8 @@ public class ShipmentService : IShipmentService
                     Door = instr.Door?.Trim(),
                     InstructionText = instr.InstructionText?.Trim(),
                     PhotoUrl = instr.PhotoUrl?.Trim(),
+                    AudioUrl = instr.AudioUrl?.Trim(),
+                    VideoUrl = instr.VideoUrl?.Trim(),
                     Status = InstructionStatus.Pending,
                     CreatedAt = now,
                     UpdatedAt = now

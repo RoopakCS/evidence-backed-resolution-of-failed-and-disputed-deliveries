@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getDriverAssignments,
+  getDriverInstructions,
   loginDriver,
   recordDriverAttempt,
   recordInstructionDecision,
@@ -69,6 +70,14 @@ afterEach(() => {
 describe('driver workflow contracts', () => {
   beforeEach(() => {
     window.sessionStorage.setItem('docket_driver_session', JSON.stringify(createDriverSession()))
+  })
+
+  it('refreshes current instructions with media and the driver authorization', async () => {
+    const instructions = [{ id: 'instruction', instructionType: 'Other', instructionText: '', status: 'Pending', photoUrl: 'https://media.example/photo.jpg', audioUrl: 'https://media.example/audio.webm', videoUrl: 'https://media.example/video.mp4' }]
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(instructions)))
+    expect(await getDriverInstructions('shipment-id')).toEqual(instructions)
+    expect(fetchMock.mock.calls[0][0]).toBe('/delivery/api/driver/assignments/shipment-id/instructions')
+    expect(new Headers(fetchMock.mock.calls[0][1]!.headers).get('Authorization')).toBe('Bearer access-token')
   })
 
   it('sends the failure note, capture metadata and original idempotency key', async () => {

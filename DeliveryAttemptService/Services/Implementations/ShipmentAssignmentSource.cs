@@ -8,6 +8,27 @@ namespace DeliveryAttemptService.Services.Implementations;
 
 public class ShipmentAssignmentSource(HttpClient http, IConfiguration configuration, IHttpContextAccessor context)
 {
+    public async Task<List<DriverInstructionSummaryDto>> GetInstructionsAsync(Guid shipmentId, CancellationToken ct)
+    {
+        var baseUrl = configuration["ShipmentService:BaseUrl"]?.TrimEnd('/');
+        if (!Uri.TryCreate($"{baseUrl}/api/shipments/{shipmentId:D}/instructions", UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            throw new ServiceException(503, "Shipment service is not configured.");
+        using var message = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (!AuthenticationHeaderValue.TryParse(context.HttpContext?.Request.Headers.Authorization, out var bearer))
+            throw new ServiceException(401, "Driver authorization is required.");
+        message.Headers.Authorization = bearer;
+        using var response = await SendAsync(message, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new ServiceException(503, "Unable to refresh delivery instructions.");
+        var instructions = await response.Content.ReadFromJsonAsync<List<SourceInstruction>>(ct)
+            ?? throw new ServiceException(502, "Shipment service returned no instructions.");
+        return instructions.Select(i => new DriverInstructionSummaryDto
+        {
+            Id = i.Id, InstructionType = i.Type, InstructionText = i.Text ?? i.DropOffPlace ?? string.Empty,
+            Status = i.Status, PhotoUrl = i.PhotoUrl, AudioUrl = i.AudioUrl, VideoUrl = i.VideoUrl
+        }).ToList();
+    }
+
     public virtual async Task<ShipmentSnapshot> GetAsync(CreateDriverAssignmentRequest request, CancellationToken ct, bool reassignment = false)
     {
         var baseUrl = configuration["ShipmentService:BaseUrl"]?.TrimEnd('/');
@@ -31,7 +52,8 @@ public class ShipmentAssignmentSource(HttpClient http, IConfiguration configurat
         shipment.ScheduledDate = request.ScheduledDate;
         shipment.IdempotencyKey = request.IdempotencyKey;
         shipment.Instructions = shipment.SourceInstructions.Select(i => new DriverInstructionSummaryDto
-        { Id = i.Id, InstructionType = i.Type, InstructionText = i.Text ?? i.DropOffPlace ?? string.Empty, Status = i.Status }).ToList();
+        { Id = i.Id, InstructionType = i.Type, InstructionText = i.Text ?? i.DropOffPlace ?? string.Empty, Status = i.Status,
+            PhotoUrl = i.PhotoUrl, AudioUrl = i.AudioUrl, VideoUrl = i.VideoUrl }).ToList();
         return shipment;
     }
 
@@ -60,6 +82,9 @@ public class ShipmentAssignmentSource(HttpClient http, IConfiguration configurat
         public string Type { get; set; } = string.Empty;
         public string? Text { get; set; }
         public string? DropOffPlace { get; set; }
+        public string? PhotoUrl { get; set; }
+        public string? AudioUrl { get; set; }
+        public string? VideoUrl { get; set; }
         public string Status { get; set; } = string.Empty;
     }
 }

@@ -32,6 +32,9 @@ export interface DriverInstruction {
   id: string
   instructionType: string
   instructionText: string
+  photoUrl?: string | null
+  audioUrl?: string | null
+  videoUrl?: string | null
   status: string
 }
 
@@ -387,6 +390,9 @@ export async function getDriverAssignments(
 
   return assignments
 }
+
+export const getDriverInstructions = (shipmentId: string, signal?: AbortSignal) =>
+  serviceJson<DriverInstruction[]>(`/api/driver/assignments/${encodeURIComponent(shipmentId)}/instructions`, { signal })
 
 export async function getDriverAttempts(
   shipmentId: string,

@@ -8,5 +8,11 @@ public class DriverInstructionSummaryDto
 
     public string InstructionText { get; set; } = string.Empty;
 
+    public string? PhotoUrl { get; set; }
+
+    public string? AudioUrl { get; set; }
+
+    public string? VideoUrl { get; set; }
+
     public string Status { get; set; } = string.Empty;
 }

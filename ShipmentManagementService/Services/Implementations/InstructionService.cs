@@ -100,6 +100,8 @@ public class InstructionService : IInstructionService
             Door = request.Door?.Trim(),
             InstructionText = request.InstructionText?.Trim(),
             PhotoUrl = request.PhotoUrl?.Trim(),
+            AudioUrl = request.AudioUrl?.Trim(),
+            VideoUrl = request.VideoUrl?.Trim(),
             Status = InstructionStatus.Pending,
             CreatedAt = now,
             UpdatedAt = now
@@ -162,6 +164,8 @@ public class InstructionService : IInstructionService
         if (request.Door is not null) instruction.Door = request.Door.Trim();
         if (request.InstructionText is not null) instruction.InstructionText = request.InstructionText.Trim();
         if (request.PhotoUrl is not null) instruction.PhotoUrl = request.PhotoUrl.Trim();
+        if (request.AudioUrl is not null) instruction.AudioUrl = request.AudioUrl.Trim();
+        if (request.VideoUrl is not null) instruction.VideoUrl = request.VideoUrl.Trim();
 
         var now = DateTime.UtcNow;
         instruction.Status = InstructionStatus.Pending;
