@@ -151,7 +151,6 @@ export default function App() {
   if (!session) return <Login notice={notice} onLogin={value => { setNotice(''); setSession(value) }} />
   if (session.user.role === 'SupportAgent') return <main className="dispatch-app"><header><h1>Docket Support</h1><button onClick={() => void signOut()}>Sign out</button></header><TicketWorkspace /></main>
   return <main className="dispatch-app">
-    <TicketWorkspace />
     <header><div><h1>Docket Dispatch</h1><p>Assign shipments to available drivers.</p></div><div className="actions"><span>{session.user.email}</span><button type="button" disabled={loading || busy} onClick={() => void refresh()}>Refresh</button><button type="button" disabled={busy} onClick={() => void signOut()}>Sign out</button></div></header>
     {error && <p role="alert" className="error">{error} <button type="button" disabled={loading || busy} onClick={() => void refresh()}>Retry refresh</button></p>}
     {success && <p role="status" className="success">{success}</p>}
@@ -199,5 +198,8 @@ export default function App() {
       {hubReturns.map(record => <div className="hub-row" key={record.shipmentId}><div><strong>{record.trackingNumber}</strong><small>{human(record.stage)}</small></div><button type="button" disabled={!ready || busy} onClick={() => void hubAction(record)}>{record.stage === 'AwaitingReturn' ? 'Confirm parcel received at hub' : 'Release for reassignment'}</button></div>)}
       {!hubReturns.length && <p>No parcels awaiting hub processing.</p>}
     </details>
+    <div className="mt-6">
+      <TicketWorkspace />
+    </div>
   </main>
 }
