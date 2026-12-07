@@ -1,34 +1,32 @@
-/* Deliberate admin simplification: native forms and tables for assignment work.
-   Shared brand values stay in design-system/tokens.css; no new primitive system. */
-.dispatch-app { max-width: 1200px; margin: auto; padding: var(--space-lg); color: var(--foreground); }
-.dispatch-app header, .dispatch-app .actions, .dispatch-app .hub-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; }
-.dispatch-app h1 { font-family: var(--font-brand); font-size: 1.6rem; font-weight: 700; }
-.dispatch-app h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: var(--space-md); }
-.dispatch-app p { margin-block: var(--space-md); }
-.dispatch-app small { display: block; color: var(--muted-foreground); }
-.dispatch-columns { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-lg); margin-block: var(--space-lg); }
-.dispatch-app section, .dispatch-app details { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-lg); background: var(--card); min-width: 0; }
-.dispatch-app label { display: grid; gap: var(--space-xs); margin-bottom: var(--space-md); }
-.dispatch-app input, .dispatch-app select, .dispatch-app button { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-xs) var(--space-sm); font: inherit; background: var(--background); color: var(--foreground); }
-.dispatch-app input, .dispatch-app select { width: 100%; min-width: 0; }
-.dispatch-app button { cursor: pointer; }
-.dispatch-app button:hover { background: var(--secondary); }
-.dispatch-app .primary { background: var(--primary); color: var(--primary-foreground); width: 100%; }
-.dispatch-app .primary:hover { background: var(--primary-hover); }
-.dispatch-app button:disabled, .dispatch-app fieldset:disabled { opacity: .6; cursor: default; }
-.dispatch-app :is(input, select, button, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.dispatch-app .check { display: flex; align-items: center; }
-.dispatch-app .check input { width: auto; min-height: auto; }
-.dispatch-app fieldset { border: 0; margin: 0; padding: 0; }
-.dispatch-app .table-scroll { overflow-x: auto; }
-.dispatch-app table { width: 100%; border-collapse: collapse; text-align: left; }
-.dispatch-app th, .dispatch-app td { padding: var(--space-sm); border-bottom: 1px solid var(--border); vertical-align: top; }
-.dispatch-app tr[aria-selected="true"] { background: var(--secondary); }
-.dispatch-app .error { color: var(--destructive); }
-.dispatch-app .success { color: var(--success); }
-.dispatch-app summary { cursor: pointer; font-weight: 700; min-height: 44px; }
-.dispatch-app .hub-row { padding-block: var(--space-sm); border-top: 1px solid var(--border); }
-.dispatch-app.login { max-width: 420px; margin-top: var(--space-2xl); }
-.driver-accounts { margin-block: var(--space-lg); }
-.dispatch-app .driver-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-md); margin-bottom: var(--space-md); }
-@media (max-width: 760px) { .dispatch-columns { grid-template-columns: 1fr; } .dispatch-app { padding: var(--space-md); } .dispatch-app header .actions span { width: 100%; overflow-wrap: anywhere; } }
+/* Docket admin client layout styles.
+   Shared brand tokens live in design-system/tokens.css; keep components on Tailwind + shadcn utilities. */
+.admin-workflow-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.workflow-form-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-inline: 1rem;
+  padding-bottom: 1rem;
+}
+
+.workflow-form-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.workflow-alert {
+  margin-bottom: var(--space-md);
+}
+
+.workflow-tabs {
+  margin-bottom: var(--space-md);
+}
+
+.workflow-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}

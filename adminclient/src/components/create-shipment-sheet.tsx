@@ -96,7 +96,7 @@ export function CreateShipmentSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="admin-workflow-sheet sm:max-w-2xl">
+      <SheetContent className="flex flex-col sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>Create shipment</SheetTitle>
           <SheetDescription>
@@ -105,15 +105,15 @@ export function CreateShipmentSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form id="create-shipment-form" onSubmit={(event) => void handleSubmit(event)}>
-          <div className="workflow-form-scroll">
+        <form id="create-shipment-form" className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void handleSubmit(event)}>
+          <div className="flex flex-1 flex-col gap-docket-md overflow-y-auto px-4 pb-4">
             {error && (
-              <Alert variant="destructive" className="workflow-alert">
+              <Alert variant="destructive">
                 <AlertTitle>Shipment was not created</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <FieldGroup className="workflow-form-grid">
+            <FieldGroup className="grid gap-docket-md sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="create-customer-id">Customer ID</FieldLabel>
                 <Input

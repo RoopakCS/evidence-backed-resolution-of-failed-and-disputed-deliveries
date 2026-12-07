@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ArrowRight, LoaderCircle, Search } from 'lucide-react'
+import { LoaderCircle, Search } from 'lucide-react'
 import {
   ApiError,
   getPublicJson,
   type PublicTracking,
 } from '@/api/admin-api'
+import { StatusBadge } from '@/components/status-badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
 
 function formatDate(value: string) {
   const date = new Date(value)
@@ -62,83 +63,134 @@ export function PublicTrackingLookup() {
   }
 
   return (
-    <Card className="tracking-lookup-card">
-      <CardHeader>
-        <CardTitle>Public tracking lookup</CardTitle>
-        <CardDescription>
-          Look up the non-personal shipment status exposed by the tracking API.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="tracking-lookup-content">
-        <form onSubmit={(event) => void handleSubmit(event)} className="tracking-lookup-form">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="public-tracking-number">Tracking number</FieldLabel>
-              <Input
-                id="public-tracking-number"
-                value={trackingNumber}
-                onChange={(event) => setTrackingNumber(event.target.value)}
-                autoComplete="off"
-                required
-              />
-            </Field>
-          </FieldGroup>
-          <Button type="submit" disabled={isLoading || !trackingNumber.trim()}>
-            {isLoading
-              ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
-              : <Search data-icon="inline-start" aria-hidden="true" />}
-            {isLoading ? 'Looking up…' : 'Track shipment'}
-          </Button>
-        </form>
+    <div className="flex flex-col gap-docket-lg">
+      <div className="flex flex-col gap-docket-xs">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+          Tracking lookup
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Look up the non-personal shipment status exposed by the public tracking API.
+        </p>
+      </div>
 
-        {error && (
-          <Alert variant="destructive" className="workflow-alert">
-            <AlertTitle>Tracking lookup failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+      <Card className="max-w-3xl rounded-2xl shadow-card">
+        <CardHeader>
+          <CardTitle className="font-heading text-lg font-semibold">
+            Public tracking lookup
+          </CardTitle>
+          <CardDescription>
+            Verify what a customer sees when checking a tracking number.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-docket-md">
+          <form
+            onSubmit={(event) => void handleSubmit(event)}
+            className="flex flex-wrap items-end gap-docket-md"
+          >
+            <FieldGroup className="min-w-60 flex-1">
+              <Field>
+                <FieldLabel htmlFor="public-tracking-number">Tracking number</FieldLabel>
+                <Input
+                  id="public-tracking-number"
+                  value={trackingNumber}
+                  onChange={(event) => setTrackingNumber(event.target.value)}
+                  placeholder="e.g. DKT-2026-0001"
+                  autoComplete="off"
+                  required
+                  className="min-h-11"
+                />
+              </Field>
+            </FieldGroup>
+            <Button
+              type="submit"
+              disabled={isLoading || !trackingNumber.trim()}
+              className="min-h-11"
+            >
+              {isLoading ? (
+                <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <Search data-icon="inline-start" aria-hidden="true" />
+              )}
+              {isLoading ? 'Looking up…' : 'Track shipment'}
+            </Button>
+          </form>
 
-        {tracking && (
-          <div className="public-tracking-result" aria-live="polite">
-            <div className="public-tracking-heading">
-              <div>
-                <span className="eyebrow">TRACKING NUMBER</span>
-                <p className="public-tracking-number">{tracking.trackingNumber}</p>
+          {error && (
+            <Alert variant="destructive">
+              <AlertTitle>Tracking lookup failed</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {tracking && (
+            <div
+              className="flex flex-col gap-docket-md rounded-xl border border-border bg-muted/30 p-docket-md"
+              aria-live="polite"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-docket-sm">
+                <div>
+                  <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    Tracking number
+                  </span>
+                  <p className="font-heading text-lg font-bold text-foreground">
+                    {tracking.trackingNumber}
+                  </p>
+                </div>
+                <StatusBadge status={tracking.status} />
               </div>
-              <Badge variant="outline">{titleCase(tracking.status)}</Badge>
+
+              <dl className="grid gap-docket-md text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Expected delivery</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatDate(tracking.expectedDeliveryDate)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Last updated</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatDate(tracking.statusUpdatedAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Current location</dt>
+                  <dd className="font-medium text-foreground">
+                    {[tracking.city, tracking.state, tracking.country]
+                      .filter(Boolean)
+                      .join(', ') || '—'}
+                  </dd>
+                </div>
+              </dl>
+
+              {tracking.history.length > 0 && (
+                <>
+                  <Separator />
+                  <ol className="flex flex-col gap-docket-sm border-l-2 border-border pl-4 text-sm">
+                    {tracking.history.map((item) => (
+                      <li key={item.id} className="flex flex-col gap-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-docket-sm">
+                          <strong className="font-medium text-foreground">
+                            {titleCase(item.status)}
+                          </strong>
+                          <time
+                            dateTime={item.occurredAt}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {formatDate(item.occurredAt)}
+                          </time>
+                        </div>
+                        {item.note && (
+                          <p className="text-xs text-muted-foreground">{item.note}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </div>
-            <dl className="public-tracking-facts">
-              <div>
-                <dt>Expected delivery</dt>
-                <dd>{formatDate(tracking.expectedDeliveryDate)}</dd>
-              </div>
-              <div>
-                <dt>Last updated</dt>
-                <dd>{formatDate(tracking.statusUpdatedAt)}</dd>
-              </div>
-              <div>
-                <dt>Current location</dt>
-                <dd>{[tracking.city, tracking.state, tracking.country].filter(Boolean).join(', ') || '—'}</dd>
-              </div>
-            </dl>
-            {tracking.history.length > 0 && (
-              <ol className="public-tracking-history">
-                {tracking.history.map((item) => (
-                  <li key={item.id}>
-                    <span className="status-dot" aria-hidden="true" />
-                    <div>
-                      <strong>{titleCase(item.status)}</strong>
-                      {item.note && <p>{item.note}</p>}
-                      <time dateTime={item.occurredAt}>{formatDate(item.occurredAt)}</time>
-                    </div>
-                    <ArrowRight aria-hidden="true" />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   )
 }

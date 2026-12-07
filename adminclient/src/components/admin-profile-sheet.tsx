@@ -153,7 +153,7 @@ export function AdminProfileSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="admin-workflow-sheet sm:max-w-xl">
+        <SheetContent className="flex flex-col sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>Administrator account</SheetTitle>
           <SheetDescription>
@@ -161,36 +161,36 @@ export function AdminProfileSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="workflow-form-scroll">
-          <Tabs defaultValue="profile">
-            <TabsList className="workflow-tabs">
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          <Tabs defaultValue="profile" className="flex flex-col gap-docket-md">
+            <TabsList>
               <TabsTrigger value="profile">My profile</TabsTrigger>
               <TabsTrigger value="drivers">Driver verification</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="profile" className="workflow-tab-content">
+            <TabsContent value="profile" className="flex flex-col gap-docket-md">
               {isLoadingProfile && (
-                <div className="profile-loading" role="status" aria-label="Loading profile">
+                <div className="flex flex-col gap-docket-sm" role="status" aria-label="Loading profile">
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-20 w-full" />
                 </div>
               )}
               {profileError && (
-                <Alert variant="destructive" className="workflow-alert">
+                <Alert variant="destructive">
                   <AlertTitle>Profile request failed</AlertTitle>
                   <AlertDescription>{profileError}</AlertDescription>
                 </Alert>
               )}
               {profileNotice && (
-                <Alert className="workflow-alert">
+                <Alert>
                   <AlertTitle>Profile updated</AlertTitle>
                   <AlertDescription>{profileNotice}</AlertDescription>
                 </Alert>
               )}
               {profile && !isLoadingProfile && (
                 <form onSubmit={(event) => void handleProfileSubmit(event)}>
-                  <FieldGroup>
+                  <FieldGroup className="gap-docket-md">
                     <Field>
                       <FieldLabel htmlFor="admin-first-name">First name</FieldLabel>
                       <Input
@@ -237,13 +237,13 @@ export function AdminProfileSheet({
                         rows={3}
                       />
                     </Field>
-                    <div className="profile-meta">
+                    <div className="flex items-center gap-docket-sm text-xs text-muted-foreground">
                       <Badge variant={profile.isActive ? 'secondary' : 'outline'}>
                         {profile.isActive ? 'Active account' : 'Inactive account'}
                       </Badge>
                       <span>{profile.role}</span>
                     </div>
-                    <Button type="submit" disabled={isSavingProfile}>
+                    <Button type="submit" disabled={isSavingProfile} className="min-h-11">
                       {isSavingProfile
                         ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
                         : <Save data-icon="inline-start" aria-hidden="true" />}
@@ -254,23 +254,22 @@ export function AdminProfileSheet({
               )}
             </TabsContent>
 
-            <TabsContent value="drivers" className="workflow-tab-content">
-              <Alert className="workflow-alert">
+            <TabsContent value="drivers" className="flex flex-col gap-docket-md">
+              <Alert>
                 <ShieldCheck aria-hidden="true" />
                 <AlertTitle>Driver account ID required</AlertTitle>
                 <AlertDescription>
-                  The API does not provide an administrator driver directory. Enter the
-                  driver&apos;s existing user ID to verify or reject that account.
+                  Enter the driver&apos;s existing user ID to verify or reject that account.
                 </AlertDescription>
               </Alert>
               {driverError && (
-                <Alert variant="destructive" className="workflow-alert">
+                <Alert variant="destructive">
                   <AlertTitle>Verification update failed</AlertTitle>
                   <AlertDescription>{driverError}</AlertDescription>
                 </Alert>
               )}
               {driverNotice && (
-                <Alert className="workflow-alert">
+                <Alert>
                   <AlertTitle>Verification status updated</AlertTitle>
                   <AlertDescription>
                     Driver {driverNotice.userId} is now {driverNotice.verificationStatus}.
@@ -278,7 +277,7 @@ export function AdminProfileSheet({
                 </Alert>
               )}
               <form onSubmit={(event) => void handleDriverSubmit(event)}>
-                <FieldGroup>
+                <FieldGroup className="gap-docket-md">
                   <Field>
                     <FieldLabel htmlFor="driver-user-id">Driver user ID</FieldLabel>
                     <Input
@@ -299,7 +298,7 @@ export function AdminProfileSheet({
                       <NativeSelectOption value="Rejected">Rejected</NativeSelectOption>
                     </NativeSelect>
                   </Field>
-                  <Button type="submit" disabled={isSavingDriver}>
+                  <Button type="submit" disabled={isSavingDriver} className="min-h-11">
                     {isSavingDriver
                       ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
                       : <ShieldCheck data-icon="inline-start" aria-hidden="true" />}
