@@ -10,13 +10,13 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 function optionalNumber(value: FormDataEntryValue | null) {
   const text = String(value ?? '').trim()
@@ -95,25 +95,25 @@ export function CreateShipmentSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="admin-workflow-sheet sm:max-w-2xl">
-        <SheetHeader>
-          <SheetTitle>Create shipment</SheetTitle>
-          <SheetDescription>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Create shipment</DialogTitle>
+          <DialogDescription>
             Add a shipment through ShipmentManagementService. Enter the customer&apos;s
             existing IdentityService ID.
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
 
-        <form id="create-shipment-form" onSubmit={(event) => void handleSubmit(event)}>
-          <div className="workflow-form-scroll">
+        <form id="create-shipment-form" className="flex min-h-0 flex-1 flex-col gap-docket-md" onSubmit={(event) => void handleSubmit(event)}>
+          <div className="-mx-1 flex flex-1 flex-col gap-docket-md overflow-y-auto px-1 py-1">
             {error && (
-              <Alert variant="destructive" className="workflow-alert">
+              <Alert variant="destructive">
                 <AlertTitle>Shipment was not created</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <FieldGroup className="workflow-form-grid">
+            <FieldGroup className="grid gap-docket-md sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="create-customer-id">Customer ID</FieldLabel>
                 <Input
@@ -182,16 +182,16 @@ export function CreateShipmentSheet({
               </Field>
             </FieldGroup>
           </div>
-          <SheetFooter>
+          <DialogFooter>
             <Button type="submit" form="create-shipment-form" disabled={isSaving}>
               {isSaving
                 ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
                 : <PackagePlus data-icon="inline-start" aria-hidden="true" />}
               {isSaving ? 'Creating shipment…' : 'Create shipment'}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         </form>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

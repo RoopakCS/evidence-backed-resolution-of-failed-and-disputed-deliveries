@@ -1,6 +1,29 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertCircle, CheckCircle2, RefreshCw, Sliders } from 'lucide-react'
+import { toast } from 'sonner'
+import { RefreshCw, Save, Sliders } from 'lucide-react'
 import { listExceptionRules, updateExceptionRule, type ExceptionRule } from '@/api/ticket-api'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
 
 export function ExceptionRulesPanel() {
   const [rules, setRules] = useState<ExceptionRule[]>([])
@@ -12,10 +35,10 @@ export function ExceptionRulesPanel() {
   useEffect(() => {
     let active = true
     listExceptionRules()
-      .then(data => {
+      .then((data) => {
         if (active) setRules(data)
       })
-      .catch(e => {
+      .catch((e) => {
         if (active) setError(e instanceof Error ? e.message : 'Unable to load exception rules.')
       })
     return () => {
@@ -35,96 +58,131 @@ export function ExceptionRulesPanel() {
     setNotice('')
     try {
       const updated = await updateExceptionRule(ruleId, { thresholdValue, enabled })
-      setRules(prev => prev.map(r => (r.ruleId === ruleId ? updated : r)))
-      setNotice(`Saved rule "${updated.name}".`)
+      setRules((prev) => prev.map((r) => (r.ruleId === ruleId ? updated : r)))
+      toast.success(`Saved rule "${updated.name}".`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to update exception rule.')
+      const msg = e instanceof Error ? e.message : 'Unable to update exception rule.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section aria-labelledby="rules-heading" className="space-y-6 rounded-[16px] border border-border bg-card p-6 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="rules-heading" className="flex items-center gap-2 text-xl font-semibold text-foreground">
-            <Sliders className="h-5 w-5 text-primary" aria-hidden="true" />
-            <span>Exception rules</span>
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tune automated exception detection thresholds for delivery attempts and scan gaps.
+    <div className="flex flex-col gap-docket-lg">
+      <div className="flex flex-wrap items-start justify-between gap-docket-md">
+        <div className="flex flex-col gap-docket-xs">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+            Exception rules
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Tune automated exception detection thresholds for delivery attempts and scan gaps
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           disabled={busy}
-          onClick={() => refresh(v => v + 1)}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-[12px] border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-secondary disabled:opacity-50"
+          onClick={() => refresh((v) => v + 1)}
         >
-          <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
+          {busy ? (
+            <Spinner data-icon="inline-start" aria-hidden="true" />
+          ) : (
+            <RefreshCw data-icon="inline-start" aria-hidden="true" />
+          )}
           <span>Refresh rules</span>
-        </button>
+        </Button>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-[12px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {notice && (
-        <div role="status" className="flex items-center gap-2 rounded-[12px] border border-border bg-secondary px-4 py-3 text-sm text-foreground">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <span>{notice}</span>
-        </div>
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>Unable to update rules</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
-      <div className="grid gap-4">
-        {rules.map(rule => (
-          <form
-            key={rule.ruleId}
-            onSubmit={e => void saveRule(rule.ruleId, e)}
-            className="rounded-[12px] border border-border bg-background p-4"
-          >
-            <fieldset disabled={busy} className="flex flex-wrap items-end justify-between gap-4">
-              <div className="min-w-[220px] flex-1 space-y-1">
-                <div className="font-semibold text-foreground">{rule.name}</div>
-                <p className="text-xs text-muted-foreground">{rule.description}</p>
-              </div>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Threshold ({rule.unit})
-                <input
-                  name="thresholdValue"
-                  type="number"
-                  step="any"
-                  defaultValue={rule.thresholdValue}
-                  required
-                  className="mt-1 min-h-[44px] w-32 rounded-[12px] border border-border bg-card px-3 text-sm text-foreground"
-                />
-              </label>
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-foreground">
-                <input
-                  name="enabled"
-                  type="checkbox"
-                  defaultChecked={rule.enabled}
-                  className="h-4 w-4 rounded border-border accent-primary"
-                />
-                <span>Enabled</span>
-              </label>
-              <button
-                type="submit"
-                className="min-h-[44px] rounded-[12px] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-              >
-                Save rule
-              </button>
-            </fieldset>
-          </form>
-        ))}
-        {!rules.length && (
-          <p className="py-6 text-center text-sm text-muted-foreground">No exception rules found.</p>
-        )}
-      </div>
-    </section>
+      {notice && (
+        <Alert role="status">
+          <AlertTitle>Rule updated</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+
+      {!rules.length ? (
+        <Card>
+          <CardContent className="pt-6">
+            <Empty className="min-h-48 border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Sliders aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>No exception rules found</EmptyTitle>
+                <EmptyDescription>
+                  Configured exception detection rules will appear here once loaded.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-docket-md">
+          {rules.map((rule) => (
+            <Card key={rule.ruleId}>
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-docket-sm pb-3">
+                <div className="flex flex-col gap-docket-xs">
+                  <CardTitle className="font-heading text-base font-semibold">
+                    {rule.name}
+                  </CardTitle>
+                  <CardDescription>{rule.description}</CardDescription>
+                </div>
+                <Badge variant={rule.enabled ? 'secondary' : 'outline'}>
+                  {rule.enabled ? 'Active' : 'Disabled'}
+                </Badge>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={(e) => void saveRule(rule.ruleId, e)}>
+                  <fieldset
+                    disabled={busy}
+                    className="flex flex-wrap items-end justify-between gap-docket-md"
+                  >
+                    <Field className="w-44">
+                      <FieldLabel htmlFor={`threshold-${rule.ruleId}`}>
+                        Threshold ({rule.unit})
+                      </FieldLabel>
+                      <Input
+                        id={`threshold-${rule.ruleId}`}
+                        name="thresholdValue"
+                        type="number"
+                        step="any"
+                        defaultValue={rule.thresholdValue}
+                        required
+                      />
+                    </Field>
+
+                    <Label
+                      htmlFor={`enabled-${rule.ruleId}`}
+                      className="flex h-8 cursor-pointer items-center gap-docket-sm rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground"
+                    >
+                      <Switch
+                        id={`enabled-${rule.ruleId}`}
+                        name="enabled"
+                        defaultChecked={rule.enabled}
+                      />
+                      <span>Enabled</span>
+                    </Label>
+
+                    <Button type="submit" disabled={busy}>
+                      <Save data-icon="inline-start" aria-hidden="true" />
+                      <span>Save rule</span>
+                    </Button>
+                  </fieldset>
+                </form>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

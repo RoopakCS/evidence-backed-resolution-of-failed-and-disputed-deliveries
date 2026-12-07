@@ -2,7 +2,7 @@
 .driver-shell { min-height: 100svh; background: var(--page-background); }
 .brand-bar { max-width: 760px; margin: auto; display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--border); background: var(--background); }
 .brand { display: flex; align-items: center; gap: var(--space-sm); font-family: var(--font-brand); }
-.brand > span { background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius); }
+.brand > span { color: var(--primary); display: grid; place-items: center; }
 .brand strong { font-weight: 600; }
 .brand small { font-family: var(--font-product); font-weight: 400; font-size: .875rem; color: var(--muted-foreground); }
 .brand svg { width: 20px; height: 20px; stroke-width: 1.5; }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from './ui/button';
 import { ArrowLeft, Package } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { DocketLogo } from './DocketLogo';
 
 interface AuthLayoutProps {
   children: ReactNode;
@@ -18,7 +19,7 @@ export function AuthLayout({ children, heroImage, login = false, registration = 
       <div className={cn('mx-auto grid min-h-[calc(100svh-2rem)] max-w-7xl overflow-hidden rounded-xl border border-border bg-background', registration ? 'md:grid-cols-[34fr_66fr]' : 'md:grid-cols-[2fr_3fr]')}>
         <aside className="hidden flex-col justify-between border-r border-border p-docket-xl md:flex lg:p-docket-2xl">
           <div className="flex flex-col gap-docket-xl">
-            <Link to="/" className="flex items-center gap-docket-sm font-display text-xl font-semibold"><Package className="size-6 text-primary" aria-hidden="true" />Docket</Link>
+            <Link to="/" className="flex items-center gap-docket-sm font-display text-xl font-semibold"><DocketLogo className="size-6" />Docket</Link>
             <div className="flex flex-col gap-docket-md">
               <h2 className="font-display text-3xl leading-tight font-medium">Every delivery<br />has a story</h2>
               <p className="text-sm leading-relaxed text-muted-foreground">Your instructions, delivery updates, and proof. Together in one case.</p>

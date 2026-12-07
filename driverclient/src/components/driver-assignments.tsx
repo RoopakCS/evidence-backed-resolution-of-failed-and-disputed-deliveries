@@ -6,6 +6,7 @@ import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Input } from './ui/input'
 import { DeliveryWorkflow } from './delivery-workflow'
+import { DocketLogo } from './docket-logo'
 import { DeliveryInstructions } from './delivery-instructions'
 import { DriverHistory, DriverProfileScreen } from './driver-records'
 import { formatLocalDate, localDateKey } from '@/lib/date'
@@ -65,7 +66,7 @@ export function DriverAssignments({ assignments, session, error, isLoading, onLo
   const completeCount = deliveredToday ?? 0
   const visible = assignments.filter(item => (filter === 'all' || !delivered(item)) && `${item.trackingNumber} ${item.recipientName} ${address(item)}`.toLowerCase().includes(query.toLowerCase()))
   if (workflow && selected) return <DeliveryWorkflow key={selected.assignmentId} assignment={selected} userId={session.user.id} restored={pending?.assignment.assignmentId === selected.assignmentId ? pending : undefined} onBack={() => { setWorkflow(false); setSelected(null); void loadDraft(session.user.id).then(setPending).catch(() => setDraftError('Could not reload saved work. Refresh before starting another attempt.')) }} onAssignmentClosed={onRefresh} onComplete={() => { setPending(undefined) }} />
-  return <div className="driver-shell"><header className="brand-bar"><div className="brand"><span><Package aria-hidden="true" /></span><strong>Docket</strong></div><Button variant="ghost" size="icon" onClick={onRefresh} disabled={isLoading} aria-label="Refresh deliveries"><RefreshCw /></Button></header>
+  return <div className="driver-shell"><header className="brand-bar"><div className="brand"><span><DocketLogo className="size-7" /></span><strong>Docket</strong></div><Button variant="ghost" size="icon" onClick={onRefresh} disabled={isLoading} aria-label="Refresh deliveries"><RefreshCw /></Button></header>
     <main className="driver-page" id="main-content">
       {!online && <div className="offline-banner" role="status"><WifiOff />You're offline. Captured submissions stay on this device until you retry.</div>}
       {draftError && <p className="error-panel" role="alert">{draftError}</p>}
