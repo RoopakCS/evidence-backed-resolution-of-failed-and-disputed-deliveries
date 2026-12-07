@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { PackageCheck, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
+import { DocketLogo } from '@/components/docket-logo'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -50,9 +51,7 @@ export function AdminLogin({
       <Card className="w-full max-w-md border-border">
         <CardHeader className="gap-docket-sm">
           <div className="flex items-center gap-docket-sm">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">
-              <PackageCheck className="size-5" aria-hidden="true" />
-            </div>
+            <DocketLogo className="size-8" />
             <div className="flex flex-col">
               <span className="font-heading text-lg font-semibold leading-none tracking-tight text-foreground">
                 docket

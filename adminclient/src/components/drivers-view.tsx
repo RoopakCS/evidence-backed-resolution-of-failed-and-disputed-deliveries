@@ -20,12 +20,12 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Table,
   TableBody,
@@ -222,15 +222,15 @@ export function DriversView({
         </CardContent>
       </Card>
 
-      <Sheet open={createOpen} onOpenChange={setCreateOpen}>
-        <SheetContent className="flex flex-col sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>Create driver account</SheetTitle>
-            <SheetDescription>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create driver account</DialogTitle>
+            <DialogDescription>
               Create a driver login with licence and vehicle details. Review the account in the list before verifying it.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto px-4 pb-4">
+            </DialogDescription>
+          </DialogHeader>
+          <div className="-mx-1 flex-1 overflow-y-auto px-1 py-1">
             <CreateDriverForm
               disabled={busy || loading}
               onBusyChange={onBusyChange}
@@ -241,8 +241,8 @@ export function DriversView({
               }}
             />
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

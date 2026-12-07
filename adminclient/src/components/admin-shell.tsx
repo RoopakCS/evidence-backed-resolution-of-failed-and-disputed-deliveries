@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LogOut,
-  PackageCheck,
   RefreshCw,
   RotateCcw,
   Search,
@@ -13,6 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { AdminUser } from '@/api/admin-api'
+import { DocketLogo } from '@/components/docket-logo'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   Breadcrumb,
@@ -195,9 +195,7 @@ export function AdminShell({
       <Sidebar collapsible="icon">
         <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
           <div className="flex items-center gap-docket-sm">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <PackageCheck className="size-4" aria-hidden="true" />
-            </div>
+            <DocketLogo className="size-7" />
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
               <span className="truncate font-heading text-sm font-semibold leading-none text-sidebar-foreground">
                 docket

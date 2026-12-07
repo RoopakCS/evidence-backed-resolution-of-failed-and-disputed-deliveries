@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, LoaderCircle, PackageCheck } from 'lucide-react'
+import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { DriverApiError, loginDriver, type DriverSession } from '@/api/driverApi'
+import { DocketLogo } from '@/components/docket-logo'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -64,9 +65,7 @@ export function DriverLogin({ notice, onLogin }: DriverLoginProps) {
     <main className="flex min-h-svh items-center justify-center bg-page-background px-docket-md py-docket-xl sm:px-docket-lg">
       <div className="w-full max-w-md">
         <div className="mb-docket-lg flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <PackageCheck aria-hidden="true" />
-          </div>
+          <DocketLogo className="size-8" />
           <span className="font-heading text-xl font-semibold text-foreground">
             Docket
           </span>

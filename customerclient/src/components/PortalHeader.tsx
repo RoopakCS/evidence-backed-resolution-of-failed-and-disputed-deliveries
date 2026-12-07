@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, UserRound } from 'lucide-react';
 import { Alert } from './ui/alert';
+import { DocketLogo } from './DocketLogo';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -43,7 +44,7 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
         collapsed && 'justify-center',
       )}
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">D</span>
+      <DocketLogo className="size-8" />
       {!collapsed && <span className="font-display text-xl font-semibold">Docket</span>}
     </Link>
   );
