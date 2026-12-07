@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   ApiError,
   clearAdminSession,
@@ -36,12 +37,29 @@ const EMPTY_DISPATCH: DispatchData = {
   dispatch: [],
 }
 
+const VIEW_PATHS: Record<AdminViewId, string> = {
+  overview: '/overview',
+  dispatch: '/dispatch',
+  'hub-returns': '/hub-returns',
+  drivers: '/drivers',
+  tickets: '/tickets',
+  rules: '/rules',
+  tracking: '/tracking',
+}
+
+function viewFromPath(pathname: string): AdminViewId | undefined {
+  const normalized = pathname.replace(/\/+$/, '') || '/'
+  const entry = (Object.entries(VIEW_PATHS) as [AdminViewId, string][]).find(
+    ([, path]) => path === normalized,
+  )
+  return entry?.[0]
+}
+
 export default function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [session, setSession] = useState(getAdminSession)
   const [notice, setNotice] = useState('')
-  const [activeView, setActiveView] = useState<AdminViewId>(() =>
-    getAdminSession()?.user.role === 'SupportAgent' ? 'tickets' : 'overview',
-  )
   const [profileOpen, setProfileOpen] = useState(false)
 
   const [data, setData] = useState<DispatchData>(EMPTY_DISPATCH)
@@ -317,8 +335,9 @@ export default function App() {
         onLogin={(value) => {
           setNotice('')
           setSession(value)
-          setActiveView(
-            value.user.role === 'SupportAgent' ? 'tickets' : 'overview',
+          navigate(
+            value.user.role === 'SupportAgent' ? '/tickets' : '/overview',
+            { replace: true },
           )
         }}
       />
@@ -326,20 +345,25 @@ export default function App() {
   }
 
   const isSupportAgent = session.user.role === 'SupportAgent'
+  const defaultView: AdminViewId = isSupportAgent ? 'tickets' : 'overview'
+  const defaultPath = VIEW_PATHS[defaultView]
+  const routeView = viewFromPath(location.pathname) ?? defaultView
   const effectiveView: AdminViewId =
-    isSupportAgent && activeView !== 'tickets' && activeView !== 'tracking'
+    isSupportAgent && routeView !== 'tickets' && routeView !== 'tracking'
       ? 'tickets'
-      : activeView
+      : routeView
+
+  const navigateToView = (view: AdminViewId) => {
+    setError('')
+    setSuccess('')
+    navigate(VIEW_PATHS[view])
+  }
 
   return (
     <AdminShell
       user={session.user}
       activeView={effectiveView}
-      onSelectView={(view) => {
-        setActiveView(view)
-        setError('')
-        setSuccess('')
-      }}
+      onSelectView={navigateToView}
       onRefresh={() => void refresh()}
       onOpenProfile={() => setProfileOpen(true)}
       onSignOut={() => void signOut()}
@@ -377,101 +401,137 @@ export default function App() {
         </Alert>
       )}
 
-      {effectiveView === 'overview' && (
-        <OperationsOverview
-          shipments={data.shipments}
-          dispatch={data.dispatch}
-          availableCount={available.length}
-          hubReturnsCount={hubReturns.length}
-          availableDriversCount={data.drivers.length}
-          driverAccounts={data.driverAccounts}
-          tickets={tickets}
-          loading={loading}
-          onNavigate={setActiveView}
-        />
-      )}
-
-      {effectiveView === 'dispatch' && (
-        <DispatchWorkspace
-          shipments={data.shipments}
-          available={available}
-          visible={visible}
-          dispatchByShipment={dispatchByShipment}
-          drivers={data.drivers}
-          search={search}
-          onSearchChange={setSearch}
-          onlyReady={onlyReady}
-          onOnlyReadyChange={setOnlyReady}
-          shipmentId={shipmentId}
-          onSelectShipment={(id) => {
-            setShipmentId(id)
-            setSuccess('')
-            setError('')
-          }}
-          selected={selected}
-          detail={detail}
-          detailError={detailError}
-          assignable={assignable}
-          driverId={driverId}
-          onDriverChange={setDriverId}
-          worker={worker}
-          date={date}
-          onDateChange={setDate}
-          ready={ready}
-          loading={loading}
-          busy={busy}
-          onAssign={(event) => void assign(event)}
-          onRefresh={refresh}
-          onUnauthorized={() => {
-            clearAdminSession()
-            setSession(null)
-            setNotice('Your session expired. Sign in again.')
-          }}
-        />
-      )}
-
-      {effectiveView === 'hub-returns' && (
-        <HubReturnsView
-          hubReturns={hubReturns}
-          ready={ready}
-          busy={busy}
-          onHubAction={(record) => void hubAction(record)}
-        />
-      )}
-
-      {effectiveView === 'drivers' && (
-        <DriversView
-          driverAccounts={data.driverAccounts}
-          ready={ready}
-          loading={loading}
-          busy={busy}
-          onBusyChange={(value) => {
-            setBusy(value)
-            if (value) {
-              setError('')
-              setSuccess('')
-            }
-          }}
-          onError={fail}
-          onVerifyDriver={(userId) => void verifyDriver(userId)}
-          onCreated={async (user) => {
-            setSuccess(
-              'Driver account created for ' +
-                user.email +
-                '. An activation email has been queued. The driver must use the email link to set their password before signing in. Review and verify their details before they can set themselves Available.',
+      <Routes>
+        <Route path="/" element={<Navigate to={defaultPath} replace />} />
+        <Route
+          path="/overview"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <OperationsOverview
+                shipments={data.shipments}
+                dispatch={data.dispatch}
+                availableCount={available.length}
+                hubReturnsCount={hubReturns.length}
+                availableDriversCount={data.drivers.length}
+                driverAccounts={data.driverAccounts}
+                tickets={tickets}
+                loading={loading}
+                onNavigate={navigateToView}
+              />
             )
-            await refresh()
-          }}
+          }
         />
-      )}
-
-      {effectiveView === 'tickets' && (
-        <TicketWorkspace onTicketsLoaded={setTickets} />
-      )}
-
-      {effectiveView === 'rules' && <ExceptionRulesPanel />}
-
-      {effectiveView === 'tracking' && <PublicTrackingLookup />}
+        <Route
+          path="/dispatch"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <DispatchWorkspace
+                shipments={data.shipments}
+                available={available}
+                visible={visible}
+                dispatchByShipment={dispatchByShipment}
+                drivers={data.drivers}
+                search={search}
+                onSearchChange={setSearch}
+                onlyReady={onlyReady}
+                onOnlyReadyChange={setOnlyReady}
+                shipmentId={shipmentId}
+                onSelectShipment={(id) => {
+                  setShipmentId(id)
+                  setSuccess('')
+                  setError('')
+                }}
+                selected={selected}
+                detail={detail}
+                detailError={detailError}
+                assignable={assignable}
+                driverId={driverId}
+                onDriverChange={setDriverId}
+                worker={worker}
+                date={date}
+                onDateChange={setDate}
+                ready={ready}
+                loading={loading}
+                busy={busy}
+                onAssign={(event) => void assign(event)}
+                onRefresh={refresh}
+                onUnauthorized={() => {
+                  clearAdminSession()
+                  setSession(null)
+                  setNotice('Your session expired. Sign in again.')
+                }}
+              />
+            )
+          }
+        />
+        <Route
+          path="/hub-returns"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <HubReturnsView
+                hubReturns={hubReturns}
+                ready={ready}
+                busy={busy}
+                onHubAction={(record) => void hubAction(record)}
+              />
+            )
+          }
+        />
+        <Route
+          path="/drivers"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <DriversView
+                driverAccounts={data.driverAccounts}
+                ready={ready}
+                loading={loading}
+                busy={busy}
+                onBusyChange={(value) => {
+                  setBusy(value)
+                  if (value) {
+                    setError('')
+                    setSuccess('')
+                  }
+                }}
+                onError={fail}
+                onVerifyDriver={(userId) => void verifyDriver(userId)}
+                onCreated={async (user) => {
+                  setSuccess(
+                    'Driver account created for ' +
+                      user.email +
+                      '. An activation email has been queued. The driver must use the email link to set their password before signing in. Review and verify their details before they can set themselves Available.',
+                  )
+                  await refresh()
+                }}
+              />
+            )
+          }
+        />
+        <Route
+          path="/tickets"
+          element={<TicketWorkspace onTicketsLoaded={setTickets} />}
+        />
+        <Route
+          path="/rules"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <ExceptionRulesPanel />
+            )
+          }
+        />
+        <Route path="/tracking" element={<PublicTrackingLookup />} />
+        <Route path="*" element={<Navigate to={defaultPath} replace />} />
+      </Routes>
 
       <AdminProfileSheet
         open={profileOpen}
