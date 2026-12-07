@@ -47,24 +47,24 @@ export function AdminLogin({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-page-background p-docket-md">
-      <Card className="w-full max-w-md rounded-2xl border-border shadow-card">
+      <Card className="w-full max-w-md border-border">
         <CardHeader className="gap-docket-sm">
           <div className="flex items-center gap-docket-sm">
             <div className="flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">
               <PackageCheck className="size-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
-              <span className="font-heading text-lg font-bold leading-none tracking-tight text-foreground">
+              <span className="font-heading text-lg font-semibold leading-none tracking-tight text-foreground">
                 docket
               </span>
-              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                Delivery Operations
+              <span className="text-xs font-medium text-muted-foreground">
+                Delivery operations
               </span>
             </div>
           </div>
 
           <div className="flex flex-col gap-docket-xs pt-docket-sm">
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle className="font-heading text-2xl font-semibold tracking-tight">
               Sign in to operations
             </CardTitle>
             <CardDescription>
@@ -99,7 +99,6 @@ export function AdminLogin({
                   value={emailOrPhone}
                   onChange={(event) => setEmailOrPhone(event.target.value)}
                   disabled={isSubmitting}
-                  className="min-h-11"
                 />
                 <FieldDescription>
                   Enter the email address or phone number on your Docket operations account.
@@ -116,11 +115,10 @@ export function AdminLogin({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={isSubmitting}
-                  className="min-h-11"
                 />
               </Field>
 
-              <Button type="submit" disabled={isSubmitting} className="min-h-11 w-full">
+              <Button type="submit" disabled={isSubmitting} className="w-full">
                 {isSubmitting && <Spinner data-icon="inline-start" aria-hidden="true" />}
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
               </Button>

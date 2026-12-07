@@ -65,15 +65,15 @@ export function PublicTrackingLookup() {
   return (
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-col gap-docket-xs">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
           Tracking lookup
         </h1>
         <p className="text-sm text-muted-foreground">
-          Look up the non-personal shipment status exposed by the public tracking API.
+          Look up the non-personal shipment status exposed by the public tracking API
         </p>
       </div>
 
-      <Card className="max-w-3xl rounded-2xl shadow-card">
+      <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle className="font-heading text-lg font-semibold">
             Public tracking lookup
@@ -97,14 +97,12 @@ export function PublicTrackingLookup() {
                   placeholder="e.g. DKT-2026-0001"
                   autoComplete="off"
                   required
-                  className="min-h-11"
                 />
               </Field>
             </FieldGroup>
             <Button
               type="submit"
               disabled={isLoading || !trackingNumber.trim()}
-              className="min-h-11"
             >
               {isLoading ? (
                 <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
@@ -129,10 +127,10 @@ export function PublicTrackingLookup() {
             >
               <div className="flex flex-wrap items-center justify-between gap-docket-sm">
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  <span className="text-xs font-medium text-muted-foreground">
                     Tracking number
                   </span>
-                  <p className="font-heading text-lg font-bold text-foreground">
+                  <p className="font-heading text-lg font-semibold tabular-nums text-foreground">
                     {tracking.trackingNumber}
                   </p>
                 </div>

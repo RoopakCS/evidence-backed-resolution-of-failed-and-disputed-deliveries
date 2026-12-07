@@ -243,7 +243,7 @@ export function AdminProfileSheet({
                       </Badge>
                       <span>{profile.role}</span>
                     </div>
-                    <Button type="submit" disabled={isSavingProfile} className="min-h-11">
+                    <Button type="submit" disabled={isSavingProfile}>
                       {isSavingProfile
                         ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
                         : <Save data-icon="inline-start" aria-hidden="true" />}
@@ -298,7 +298,7 @@ export function AdminProfileSheet({
                       <NativeSelectOption value="Rejected">Rejected</NativeSelectOption>
                     </NativeSelect>
                   </Field>
-                  <Button type="submit" disabled={isSavingDriver} className="min-h-11">
+                  <Button type="submit" disabled={isSavingDriver}>
                     {isSavingDriver
                       ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />
                       : <ShieldCheck data-icon="inline-start" aria-hidden="true" />}

@@ -40,15 +40,15 @@ export function HubReturnsView({
   return (
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-col gap-docket-xs">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="font-heading text-2xl font-semibold tabular-nums tracking-tight text-foreground">
           Hub returns ({hubReturns.length})
         </h1>
         <p className="text-sm text-muted-foreground">
-          Confirm receipt only after the parcel physically arrives at the hub, then release it for dispatch reassignment.
+          Confirm receipt only after the parcel physically arrives at the hub, then release it for dispatch reassignment
         </p>
       </div>
 
-      <Card className="rounded-2xl shadow-card">
+      <Card>
         <CardHeader>
           <CardTitle className="font-heading text-lg font-semibold">
             Return processing queue

@@ -70,13 +70,6 @@ const fleetConfig = {
   },
 } satisfies ChartConfig
 
-const ticketConfig = {
-  count: {
-    label: 'Tickets',
-    color: 'var(--chart-1)',
-  },
-} satisfies ChartConfig
-
 export function OperationsOverview({
   shipments,
   dispatch,
@@ -178,12 +171,12 @@ export function OperationsOverview({
       <div className="flex flex-col gap-docket-lg" role="status" aria-label="Loading operations overview">
         <div className="grid gap-docket-md sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-36 rounded-2xl" />
+            <Skeleton key={idx} className="h-36 rounded-xl" />
           ))}
         </div>
-        <div className="grid gap-docket-md lg:grid-cols-2">
-          <Skeleton className="h-80 rounded-2xl" />
-          <Skeleton className="h-80 rounded-2xl" />
+        <div className="grid gap-docket-md lg:grid-cols-12">
+          <Skeleton className="h-80 rounded-xl lg:col-span-8" />
+          <Skeleton className="h-80 rounded-xl lg:col-span-4" />
         </div>
       </div>
     )
@@ -192,28 +185,28 @@ export function OperationsOverview({
   return (
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-col gap-docket-xs">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
           Operations overview
         </h1>
         <p className="text-sm text-muted-foreground">
-          Live dispatch pipeline, driver readiness, and support triage across your active Docket records.
+          Live dispatch pipeline, driver readiness, and support triage across your active Docket records
         </p>
       </div>
 
       {/* KPI Cards */}
       <section aria-label="Key operational metrics" className="grid gap-docket-md sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="rounded-2xl shadow-card">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-docket-sm pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Ready to assign
             </CardTitle>
-            <Truck className="size-4 text-primary" aria-hidden="true" />
+            <Truck className="size-4 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="font-heading text-3xl font-bold text-foreground">
+            <div className="font-heading text-3xl font-semibold tabular-nums text-foreground">
               {availableCount}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
               {shipments.length} total shipments tracked
             </p>
           </CardContent>
@@ -230,15 +223,15 @@ export function OperationsOverview({
           </CardFooter>
         </Card>
 
-        <Card className="rounded-2xl shadow-card">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-docket-sm pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Hub returns pending
             </CardTitle>
-            <RotateCcw className="size-4 text-warning" aria-hidden="true" />
+            <RotateCcw className="size-4 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="font-heading text-3xl font-bold text-foreground">
+            <div className="font-heading text-3xl font-semibold tabular-nums text-foreground">
               {hubReturnsCount}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -258,18 +251,18 @@ export function OperationsOverview({
           </CardFooter>
         </Card>
 
-        <Card className="rounded-2xl shadow-card">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-docket-sm pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Available drivers
             </CardTitle>
-            <Users className="size-4 text-success" aria-hidden="true" />
+            <Users className="size-4 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="font-heading text-3xl font-bold text-foreground">
+            <div className="font-heading text-3xl font-semibold tabular-nums text-foreground">
               {availableDriversCount}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
               of {driverAccounts.length} active driver accounts
             </p>
           </CardContent>
@@ -286,18 +279,18 @@ export function OperationsOverview({
           </CardFooter>
         </Card>
 
-        <Card className="rounded-2xl shadow-card">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-docket-sm pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Active tickets
             </CardTitle>
-            <LifeBuoy className="size-4 text-destructive" aria-hidden="true" />
+            <LifeBuoy className="size-4 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="font-heading text-3xl font-bold text-foreground">
+            <div className="font-heading text-3xl font-semibold tabular-nums text-foreground">
               {ticketStats.activeCount}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
               {ticketStats.highPriority} high or critical priority
             </p>
           </CardContent>
@@ -317,13 +310,13 @@ export function OperationsOverview({
 
       {/* Charts */}
       <section aria-label="Operational charts" className="grid gap-docket-md lg:grid-cols-12">
-        <Card className="rounded-2xl shadow-card lg:col-span-7">
+        <Card className="lg:col-span-8">
           <CardHeader>
             <CardTitle className="font-heading text-base font-semibold">
               Shipment &amp; dispatch pipeline
             </CardTitle>
             <CardDescription>
-              Distribution of shipments across assignment, active delivery, hub return, and completion stages.
+              Distribution of shipments across assignment, active delivery, hub return, and completion stages
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -353,13 +346,13 @@ export function OperationsOverview({
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-card lg:col-span-5">
+        <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle className="font-heading text-base font-semibold">
               Driver fleet readiness
             </CardTitle>
             <CardDescription>
-              Verification and live availability across active driver accounts.
+              Verification and live availability across active driver accounts
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -403,7 +396,7 @@ export function OperationsOverview({
                               <tspan
                                 x={viewBox.cx}
                                 y={viewBox.cy}
-                                className="fill-foreground font-heading text-2xl font-bold"
+                                className="fill-foreground font-heading text-2xl font-semibold tabular-nums"
                               >
                                 {driverAccounts.length}
                               </tspan>
@@ -428,52 +421,66 @@ export function OperationsOverview({
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-card lg:col-span-12">
-          <CardHeader>
-            <CardTitle className="font-heading text-base font-semibold">
-              Support ticket triage
-            </CardTitle>
-            <CardDescription>
-              Current ticket workload by resolution stage from the latest loaded ticket page.
-            </CardDescription>
+        <Card className="lg:col-span-12">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-docket-sm">
+            <div>
+              <CardTitle className="font-heading text-base font-semibold">
+                Support ticket triage
+              </CardTitle>
+              <CardDescription>
+                Current ticket workload by resolution stage from the latest loaded ticket page
+              </CardDescription>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="px-0 text-primary"
+              onClick={() => onNavigate('tickets')}
+            >
+              <span>Open tickets</span>
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Button>
           </CardHeader>
           <CardContent>
             {tickets.length === 0 ? (
-              <Empty className="min-h-48 border">
+              <Empty className="min-h-40 border">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <LifeBuoy aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyTitle>No tickets in queue</EmptyTitle>
                   <EmptyDescription>
-                    Exception tickets and customer escalations will appear here automatically.
+                    Exception tickets and customer escalations appear here automatically
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
-              <ChartContainer config={ticketConfig} className="h-52 w-full">
-                <BarChart
-                  data={ticketStats.chart}
-                  layout="vertical"
-                  margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
-                >
-                  <CartesianGrid horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                  <YAxis
-                    dataKey="status"
-                    type="category"
-                    tickLine={false}
-                    axisLine={false}
-                    width={110}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="count" radius={[0, 8, 8, 0]}>
-                    {ticketStats.chart.map((item) => (
-                      <Cell key={item.status} fill={item.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
+              <div className="grid gap-docket-md sm:grid-cols-2 lg:grid-cols-4">
+                {ticketStats.chart.map((item) => {
+                  const pct = tickets.length > 0 ? Math.round((item.count / tickets.length) * 100) : 0
+                  return (
+                    <div key={item.status} className="flex flex-col gap-2">
+                      <div className="flex items-baseline justify-between gap-docket-sm">
+                        <span className="text-sm font-medium text-foreground">
+                          {item.status}
+                        </span>
+                        <span className="text-sm font-semibold tabular-nums text-foreground">
+                          {item.count}{' '}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            ({pct}%)
+                          </span>
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${pct}%`, backgroundColor: item.fill }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </CardContent>
         </Card>

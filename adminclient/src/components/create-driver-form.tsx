@@ -67,7 +67,6 @@ export function CreateDriverForm({
               maxLength={100}
               required
               autoComplete="given-name"
-              className="min-h-11"
             />
           </Field>
           <Field>
@@ -78,7 +77,6 @@ export function CreateDriverForm({
               maxLength={100}
               required
               autoComplete="family-name"
-              className="min-h-11"
             />
           </Field>
           <Field>
@@ -90,7 +88,6 @@ export function CreateDriverForm({
               maxLength={255}
               required
               autoComplete="off"
-              className="min-h-11"
             />
           </Field>
           <Field>
@@ -102,7 +99,6 @@ export function CreateDriverForm({
               maxLength={20}
               required
               autoComplete="off"
-              className="min-h-11"
             />
           </Field>
           <Field>
@@ -112,7 +108,6 @@ export function CreateDriverForm({
               name="licenseNumber"
               maxLength={50}
               required
-              className="min-h-11"
             />
           </Field>
           <Field>
@@ -123,7 +118,6 @@ export function CreateDriverForm({
               maxLength={50}
               required
               placeholder="Van, bike…"
-              className="min-h-11"
             />
           </Field>
           <Field className="sm:col-span-2">
@@ -133,7 +127,6 @@ export function CreateDriverForm({
               name="vehicleRegistrationNumber"
               maxLength={50}
               required
-              className="min-h-11"
             />
           </Field>
         </FieldGroup>
@@ -142,7 +135,7 @@ export function CreateDriverForm({
           New accounts receive an activation email to choose their own password. They remain inactive until activated, pending verification and unavailable.
         </FieldDescription>
 
-        <Button type="submit" disabled={disabled} className="min-h-11 w-full sm:w-fit">
+        <Button type="submit" disabled={disabled} className="w-full sm:w-fit">
           {disabled ? (
             <Spinner data-icon="inline-start" aria-hidden="true" />
           ) : (

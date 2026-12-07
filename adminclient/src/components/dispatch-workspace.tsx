@@ -115,17 +115,16 @@ export function DispatchWorkspace({
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-wrap items-start justify-between gap-docket-md">
         <div className="flex flex-col gap-docket-xs">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
             Dispatch &amp; shipments
           </h1>
           <p className="text-sm text-muted-foreground">
-            Select an eligible shipment, review customer requirements, and assign an available verified driver.
+            Select an eligible shipment, review customer requirements, and assign an available verified driver
           </p>
         </div>
         <Button
           type="button"
           onClick={() => setCreateOpen(true)}
-          className="min-h-11"
         >
           <PackagePlus data-icon="inline-start" aria-hidden="true" />
           <span>Create shipment</span>
@@ -134,15 +133,15 @@ export function DispatchWorkspace({
 
       <div className="grid gap-docket-lg lg:grid-cols-12">
         {/* Shipments Table */}
-        <Card className="rounded-2xl shadow-card lg:col-span-7 xl:col-span-8">
+        <Card className="lg:col-span-7 xl:col-span-8">
           <CardHeader className="gap-docket-md">
             <div className="flex flex-wrap items-center justify-between gap-docket-sm">
               <div>
-                <CardTitle className="font-heading text-lg font-semibold">
+                <CardTitle className="font-heading text-lg font-semibold tabular-nums">
                   Shipments ({available.length} ready)
                 </CardTitle>
-                <CardDescription>
-                  {shipments.length} total shipments loaded across all stages.
+                <CardDescription className="tabular-nums">
+                  {shipments.length} total shipments loaded across all stages
                 </CardDescription>
               </div>
             </div>
@@ -159,13 +158,13 @@ export function DispatchWorkspace({
                   placeholder="Tracking number, recipient or city"
                   value={search}
                   onChange={(event) => onSearchChange(event.target.value)}
-                  className="min-h-11 pl-9"
+                  className="pl-9"
                 />
               </div>
 
               <Label
                 htmlFor="only-ready-shipments"
-                className="flex min-h-11 cursor-pointer items-center gap-docket-sm rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+                className="flex h-8 cursor-pointer items-center gap-docket-sm rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground"
               >
                 <Checkbox
                   id="only-ready-shipments"
@@ -287,7 +286,7 @@ export function DispatchWorkspace({
         </Card>
 
         {/* Assignment Panel */}
-        <Card className="h-fit rounded-2xl shadow-card lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
+        <Card className="h-fit lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
           <CardHeader>
             <CardTitle className="flex items-center gap-docket-sm font-heading text-lg font-semibold">
               <Truck className="size-5 text-primary" aria-hidden="true" />
@@ -315,7 +314,7 @@ export function DispatchWorkspace({
               <form onSubmit={onAssign} className="flex flex-col gap-docket-md">
                 <div className="flex flex-col gap-docket-xs rounded-xl border border-border bg-muted/40 p-docket-md">
                   <div className="flex items-center justify-between gap-docket-sm">
-                    <span className="font-heading text-base font-bold text-foreground">
+                    <span className="font-heading text-base font-semibold tabular-nums text-foreground">
                       {selected.trackingNumber}
                     </span>
                     <StatusBadge status={dispatchByShipment.get(selected.id)?.stage ?? selected.status} />
@@ -402,14 +401,13 @@ export function DispatchWorkspace({
                         required
                         value={date}
                         onChange={(event) => onDateChange(event.target.value)}
-                        className="min-h-11"
                       />
                     </Field>
 
                     <Button
                       type="submit"
                       disabled={!detail || !worker || !assignable || !date || busy}
-                      className="min-h-11 w-full"
+                      className="w-full"
                     >
                       {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
                       {busy ? 'Assigning…' : 'Assign shipment'}

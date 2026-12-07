@@ -79,25 +79,24 @@ export function DriversView({
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-wrap items-start justify-between gap-docket-md">
         <div className="flex flex-col gap-docket-xs">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="font-heading text-2xl font-semibold tabular-nums tracking-tight text-foreground">
             Drivers ({driverAccounts.length})
           </h1>
           <p className="text-sm text-muted-foreground">
-            Provision driver accounts, review licence and vehicle details, and verify drivers for dispatch.
+            Provision driver accounts, review licence and vehicle details, and verify drivers for dispatch
           </p>
         </div>
 
         <Button
           type="button"
           onClick={() => setCreateOpen(true)}
-          className="min-h-11"
         >
           <UserPlus data-icon="inline-start" aria-hidden="true" />
           <span>Create driver account</span>
         </Button>
       </div>
 
-      <Card className="rounded-2xl shadow-card">
+      <Card>
         <CardHeader className="gap-docket-md">
           <div className="flex flex-wrap items-center justify-between gap-docket-md">
             <div>
@@ -119,7 +118,7 @@ export function DriversView({
                 placeholder="Search name, email, or plate…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="min-h-11 pl-9"
+                className="pl-9"
               />
             </div>
           </div>

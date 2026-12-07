@@ -246,7 +246,7 @@ export function TicketWorkspace({
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-wrap items-start justify-between gap-docket-md">
         <div className="flex flex-col gap-docket-xs">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
             Delivery support tickets
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -258,7 +258,6 @@ export function TicketWorkspace({
           variant="outline"
           disabled={busy}
           onClick={() => refresh((v) => v + 1)}
-          className="min-h-11"
         >
           {busy ? (
             <Spinner data-icon="inline-start" aria-hidden="true" />
@@ -282,7 +281,7 @@ export function TicketWorkspace({
         </Alert>
       )}
 
-      <Card className="rounded-2xl shadow-card">
+      <Card>
         <CardHeader className="gap-docket-md">
           <div className="grid gap-docket-sm sm:grid-cols-3">
             <div className="relative">
@@ -296,7 +295,7 @@ export function TicketWorkspace({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search ticket # or title…"
-                className="min-h-11 pl-9"
+                className="pl-9"
               />
             </div>
 
@@ -403,7 +402,6 @@ export function TicketWorkspace({
             variant="outline"
             disabled={page <= 1 || busy}
             onClick={() => setPage((p) => p - 1)}
-            className="min-h-11"
           >
             <ChevronLeft data-icon="inline-start" aria-hidden="true" />
             <span>Previous</span>
@@ -416,7 +414,6 @@ export function TicketWorkspace({
             variant="outline"
             disabled={page >= pages || busy}
             onClick={() => setPage((p) => p + 1)}
-            className="min-h-11"
           >
             <span>Next</span>
             <ChevronRight data-icon="inline-end" aria-hidden="true" />
@@ -641,7 +638,7 @@ export function TicketWorkspace({
                             />
                           </Field>
                           <div className="sm:col-span-2">
-                            <Button type="submit" className="min-h-11">
+                            <Button type="submit">
                               Save corrected address
                             </Button>
                           </div>
@@ -736,7 +733,7 @@ export function TicketWorkspace({
                         </Field>
 
                         <div className="flex flex-wrap gap-docket-sm">
-                          <Button type="submit" disabled={busy} className="min-h-11">
+                          <Button type="submit" disabled={busy}>
                             Resolve ticket
                           </Button>
                           {selected.status !== 'Escalated' && (
@@ -745,7 +742,6 @@ export function TicketWorkspace({
                               variant="destructive"
                               disabled={busy}
                               onClick={() => void escalate()}
-                              className="min-h-11"
                             >
                               Escalate ticket
                             </Button>

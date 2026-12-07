@@ -70,11 +70,11 @@ export function ExceptionRulesPanel() {
     <div className="flex flex-col gap-docket-lg">
       <div className="flex flex-wrap items-start justify-between gap-docket-md">
         <div className="flex flex-col gap-docket-xs">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
             Exception rules
           </h1>
           <p className="text-sm text-muted-foreground">
-            Tune automated exception detection thresholds for delivery attempts and scan gaps.
+            Tune automated exception detection thresholds for delivery attempts and scan gaps
           </p>
         </div>
         <Button
@@ -82,7 +82,6 @@ export function ExceptionRulesPanel() {
           variant="outline"
           disabled={busy}
           onClick={() => refresh((v) => v + 1)}
-          className="min-h-11"
         >
           {busy ? (
             <Spinner data-icon="inline-start" aria-hidden="true" />
@@ -108,7 +107,7 @@ export function ExceptionRulesPanel() {
       )}
 
       {!rules.length ? (
-        <Card className="rounded-2xl shadow-card">
+        <Card>
           <CardContent className="pt-6">
             <Empty className="min-h-48 border">
               <EmptyHeader>
@@ -126,7 +125,7 @@ export function ExceptionRulesPanel() {
       ) : (
         <div className="grid gap-docket-md">
           {rules.map((rule) => (
-            <Card key={rule.ruleId} className="rounded-2xl shadow-card">
+            <Card key={rule.ruleId}>
               <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-docket-sm pb-3">
                 <div className="flex flex-col gap-docket-xs">
                   <CardTitle className="font-heading text-base font-semibold">
@@ -155,13 +154,12 @@ export function ExceptionRulesPanel() {
                         step="any"
                         defaultValue={rule.thresholdValue}
                         required
-                        className="min-h-11"
                       />
                     </Field>
 
                     <Label
                       htmlFor={`enabled-${rule.ruleId}`}
-                      className="flex min-h-11 cursor-pointer items-center gap-docket-sm rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+                      className="flex h-8 cursor-pointer items-center gap-docket-sm rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground"
                     >
                       <Switch
                         id={`enabled-${rule.ruleId}`}
@@ -171,7 +169,7 @@ export function ExceptionRulesPanel() {
                       <span>Enabled</span>
                     </Label>
 
-                    <Button type="submit" disabled={busy} className="min-h-11">
+                    <Button type="submit" disabled={busy}>
                       <Save data-icon="inline-start" aria-hidden="true" />
                       <span>Save rule</span>
                     </Button>

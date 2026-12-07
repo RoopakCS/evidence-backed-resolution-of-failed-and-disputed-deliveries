@@ -93,6 +93,7 @@ function NavMenuItem({
       <SidebarMenuButton
         isActive={isActive}
         tooltip={item.label}
+        className="hover:bg-docket-surface-hover hover:text-sidebar-foreground data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground"
         onClick={() => {
           onSelect(item.id)
           if (isMobile) setOpenMobile(false)
@@ -198,7 +199,7 @@ export function AdminShell({
               <PackageCheck className="size-4" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-heading text-sm font-bold leading-none text-sidebar-foreground">
+              <span className="truncate font-heading text-sm font-semibold leading-none text-sidebar-foreground">
                 docket
               </span>
               <span className="truncate text-[11px] font-medium text-muted-foreground">
@@ -213,7 +214,7 @@ export function AdminShell({
             <SidebarGroup>
               <SidebarGroupLabel>Operations</SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
+                <SidebarMenu className="gap-1">
                   {opsItems.map((item) => (
                     <NavMenuItem
                       key={item.id}
@@ -230,7 +231,7 @@ export function AdminShell({
           <SidebarGroup>
             <SidebarGroupLabel>Support &amp; Rules</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {supportItems.map((item) => (
                   <NavMenuItem
                     key={item.id}
@@ -246,7 +247,7 @@ export function AdminShell({
           <SidebarGroup>
             <SidebarGroupLabel>Tools</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {toolItems.map((item) => (
                   <NavMenuItem
                     key={item.id}
@@ -315,7 +316,7 @@ export function AdminShell({
       <SidebarInset className="min-w-0 bg-page-background">
         <header className="sticky top-0 z-10 flex min-h-16 shrink-0 items-center justify-between gap-docket-md border-b border-border bg-card/95 px-docket-md backdrop-blur-xs sm:px-docket-lg">
           <div className="flex min-w-0 items-center gap-docket-sm">
-            <SidebarTrigger className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" />
+            <SidebarTrigger />
             <Separator orientation="vertical" className="h-5" />
             <Breadcrumb>
               <BreadcrumbList>
@@ -340,7 +341,6 @@ export function AdminShell({
                 size="sm"
                 disabled={loading || busy}
                 onClick={onRefresh}
-                className="min-h-11 sm:min-h-9"
               >
                 {loading ? (
                   <Spinner data-icon="inline-start" aria-hidden="true" />
@@ -356,7 +356,6 @@ export function AdminShell({
               size="sm"
               disabled={busy}
               onClick={onSignOut}
-              className="min-h-11 sm:min-h-9"
             >
               <LogOut data-icon="inline-start" aria-hidden="true" />
               <span className="hidden sm:inline">Sign out</span>
