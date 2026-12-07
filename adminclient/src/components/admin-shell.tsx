@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LogOut,
-  RefreshCw,
   RotateCcw,
   Search,
   Sliders,
@@ -16,14 +15,6 @@ import type { AdminUser } from '@/api/admin-api'
 import { DocketLogo } from '@/components/docket-logo'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
-import { Button } from '@/components/ui/button'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -32,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Separator } from '@/components/ui/separator'
 import {
   Sidebar,
   SidebarContent,
@@ -50,7 +40,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { Spinner } from '@/components/ui/spinner'
 
 export type AdminViewId =
   | 'overview'
@@ -67,17 +56,6 @@ interface NavItem {
   label: string
   icon: typeof LayoutDashboard
   badge?: number
-}
-
-const viewTitles: Record<AdminViewId, { group: string; title: string }> = {
-  overview: { group: 'Operations', title: 'Overview' },
-  dispatch: { group: 'Operations', title: 'Dispatch & Shipments' },
-  'hub-returns': { group: 'Operations', title: 'Hub Returns' },
-  drivers: { group: 'Operations', title: 'Drivers' },
-  tickets: { group: 'Support & Rules', title: 'Support Tickets' },
-  rules: { group: 'Support & Rules', title: 'Exception Rules' },
-  tracking: { group: 'Tools', title: 'Tracking Lookup' },
-  account: { group: 'Account', title: 'Account & Profile' },
 }
 
 function NavMenuItem({
@@ -115,9 +93,7 @@ export function AdminShell({
   user,
   activeView,
   onSelectView,
-  onRefresh,
   onSignOut,
-  loading,
   busy,
   counts,
   children,
@@ -125,9 +101,7 @@ export function AdminShell({
   user: AdminUser
   activeView: AdminViewId
   onSelectView: (view: AdminViewId) => void
-  onRefresh?: () => void
   onSignOut: () => void
-  loading?: boolean
   busy?: boolean
   counts: {
     readyShipments: number
@@ -188,19 +162,20 @@ export function AdminShell({
 
   const initials =
     `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || 'AD'
-  const currentMeta = viewTitles[activeView]
 
   return (
     <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
-          <div className="flex items-center gap-docket-sm">
-            <DocketLogo className="size-7" />
-            <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-heading text-sm font-semibold leading-none text-sidebar-foreground">
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:px-2">
+          <div className="flex items-center justify-between gap-docket-sm group-data-[collapsible=icon]:justify-center">
+            <div className="group/logo relative flex min-w-0 items-center gap-docket-sm">
+              <DocketLogo className="size-7 transition-opacity group-data-[collapsible=icon]:group-hover/logo:opacity-0" />
+              <SidebarTrigger className="hidden size-7 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:inset-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:group-hover/logo:opacity-100 group-data-[collapsible=icon]:focus-visible:opacity-100" />
+              <span className="truncate font-heading text-sm font-semibold leading-none text-sidebar-foreground group-data-[collapsible=icon]:hidden">
                 {isSupportAgent ? 'Docket Support' : 'Docket Admin'}
               </span>
             </div>
+            <SidebarTrigger className="group-data-[collapsible=icon]:hidden" />
           </div>
         </SidebarHeader>
 
@@ -328,46 +303,16 @@ export function AdminShell({
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-page-background">
-        <header className="sticky top-0 z-10 flex min-h-16 shrink-0 items-center justify-between gap-docket-md border-b border-border bg-card/95 px-docket-md backdrop-blur-xs sm:px-docket-lg">
-          <div className="flex min-w-0 items-center gap-docket-sm">
-            <SidebarTrigger className="md:hidden" />
-            <Separator orientation="vertical" className="h-5 md:hidden" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden sm:inline-flex">
-                  <span className="text-muted-foreground">{currentMeta.group}</span>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden sm:inline-flex" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="font-heading font-semibold">
-                    {currentMeta.title}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-          </div>
-
-          <div className="flex items-center gap-docket-sm">
-            {onRefresh && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={loading || busy}
-                onClick={onRefresh}
-              >
-                {loading ? (
-                  <Spinner data-icon="inline-start" aria-hidden="true" />
-                ) : (
-                  <RefreshCw data-icon="inline-start" aria-hidden="true" />
-                )}
-                <span>Refresh</span>
-              </Button>
-            )}
-          </div>
-        </header>
-
         <div className="flex flex-1 flex-col gap-docket-lg p-docket-md sm:p-docket-lg">
+          <div className="flex items-center justify-between gap-docket-sm md:hidden">
+            <div className="flex items-center gap-docket-sm">
+              <DocketLogo className="size-6" />
+              <span className="font-heading text-sm font-semibold text-foreground">
+                {isSupportAgent ? 'Docket Support' : 'Docket Admin'}
+              </span>
+            </div>
+            <SidebarTrigger />
+          </div>
           {children}
         </div>
       </SidebarInset>

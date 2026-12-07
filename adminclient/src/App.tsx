@@ -21,6 +21,7 @@ import { ExceptionRulesPanel } from '@/components/exception-rules-panel'
 import { HubReturnsView } from '@/components/hub-returns-view'
 import { OperationsOverview } from '@/components/operations-overview'
 import { PublicTrackingLookup } from '@/components/public-tracking-lookup'
+import { ShipmentWorkspaceView } from '@/components/shipment-workspace-view'
 import { TicketWorkspace } from '@/components/ticket-workspace'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,7 @@ const VIEW_PATHS: Record<AdminViewId, string> = {
 
 function viewFromPath(pathname: string): AdminViewId | undefined {
   const normalized = pathname.replace(/\/+$/, '') || '/'
+  if (normalized.startsWith('/shipments/')) return 'dispatch'
   const entry = (Object.entries(VIEW_PATHS) as [AdminViewId, string][]).find(
     ([, path]) => path === normalized,
   )
@@ -364,9 +366,7 @@ export default function App() {
       user={session.user}
       activeView={effectiveView}
       onSelectView={navigateToView}
-      onRefresh={() => void refresh()}
       onSignOut={() => void signOut()}
-      loading={loading}
       busy={busy}
       counts={{
         readyShipments: available.length,
@@ -458,6 +458,23 @@ export default function App() {
                 busy={busy}
                 onAssign={(event) => void assign(event)}
                 onRefresh={refresh}
+                onUnauthorized={() => {
+                  clearAdminSession()
+                  setSession(null)
+                  setNotice('Your session expired. Sign in again.')
+                }}
+              />
+            )
+          }
+        />
+        <Route
+          path="/shipments/:shipmentId"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <ShipmentWorkspaceView
+                onShipmentChanged={() => void refresh()}
                 onUnauthorized={() => {
                   clearAdminSession()
                   setSession(null)

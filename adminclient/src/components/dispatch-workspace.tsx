@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Eye,
   Package,
@@ -10,7 +11,6 @@ import {
 import type { Shipment, ShipmentDetail } from '@/api/admin-api'
 import type { AvailableDriver, DispatchRecord } from '@/api/dispatch-api'
 import { CreateShipmentSheet } from '@/components/create-shipment-sheet'
-import { ShipmentWorkspaceSheet } from '@/components/shipment-workspace-sheet'
 import { StatusBadge } from '@/components/status-badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -108,8 +108,8 @@ export function DispatchWorkspace({
   onRefresh: () => Promise<void>
   onUnauthorized: () => void
 }) {
+  const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
-  const [inspectShipment, setInspectShipment] = useState<Shipment | null>(null)
 
   return (
     <div className="flex flex-col gap-docket-lg">
@@ -252,7 +252,7 @@ export function DispatchWorkspace({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setInspectShipment(shipment)}
+                                onClick={() => navigate(`/shipments/${encodeURIComponent(shipment.id)}`)}
                                 className="min-h-9"
                                 title="Inspect full shipment workspace"
                               >
@@ -433,16 +433,6 @@ export function DispatchWorkspace({
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={() => void onRefresh()}
-        onUnauthorized={onUnauthorized}
-      />
-
-      <ShipmentWorkspaceSheet
-        shipment={inspectShipment}
-        open={inspectShipment !== null}
-        onOpenChange={(open) => {
-          if (!open) setInspectShipment(null)
-        }}
-        onShipmentChanged={() => void onRefresh()}
         onUnauthorized={onUnauthorized}
       />
     </div>
