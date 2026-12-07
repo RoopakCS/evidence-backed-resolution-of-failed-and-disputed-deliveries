@@ -12,8 +12,8 @@ import {
 } from '@/api/admin-api'
 import { canAssign, loadDispatch, newActionKey, type DispatchRecord } from '@/api/dispatch-api'
 import { listTickets, type Ticket } from '@/api/ticket-api'
+import { AccountProfileView } from '@/components/account-profile-view'
 import { AdminLogin } from '@/components/admin-login'
-import { AdminProfileSheet } from '@/components/admin-profile-sheet'
 import { AdminShell, type AdminViewId } from '@/components/admin-shell'
 import { DispatchWorkspace } from '@/components/dispatch-workspace'
 import { DriversView } from '@/components/drivers-view'
@@ -45,6 +45,7 @@ const VIEW_PATHS: Record<AdminViewId, string> = {
   tickets: '/tickets',
   rules: '/rules',
   tracking: '/tracking',
+  account: '/account',
 }
 
 function viewFromPath(pathname: string): AdminViewId | undefined {
@@ -60,7 +61,6 @@ export default function App() {
   const navigate = useNavigate()
   const [session, setSession] = useState(getAdminSession)
   const [notice, setNotice] = useState('')
-  const [profileOpen, setProfileOpen] = useState(false)
 
   const [data, setData] = useState<DispatchData>(EMPTY_DISPATCH)
   const [tickets, setTickets] = useState<Ticket[]>([])
@@ -349,7 +349,7 @@ export default function App() {
   const defaultPath = VIEW_PATHS[defaultView]
   const routeView = viewFromPath(location.pathname) ?? defaultView
   const effectiveView: AdminViewId =
-    isSupportAgent && routeView !== 'tickets' && routeView !== 'tracking'
+    isSupportAgent && routeView !== 'tickets' && routeView !== 'tracking' && routeView !== 'account'
       ? 'tickets'
       : routeView
 
@@ -365,7 +365,6 @@ export default function App() {
       activeView={effectiveView}
       onSelectView={navigateToView}
       onRefresh={() => void refresh()}
-      onOpenProfile={() => setProfileOpen(true)}
       onSignOut={() => void signOut()}
       loading={loading}
       busy={busy}
@@ -530,33 +529,35 @@ export default function App() {
           }
         />
         <Route path="/tracking" element={<PublicTrackingLookup />} />
+        <Route
+          path="/account"
+          element={
+            <AccountProfileView
+              isSupportAgent={isSupportAgent}
+              onProfileUpdated={(updated) => {
+                setSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        user: {
+                          ...prev.user,
+                          firstName: updated.firstName,
+                          lastName: updated.lastName,
+                        },
+                      }
+                    : prev,
+                )
+              }}
+              onUnauthorized={() => {
+                clearAdminSession()
+                setSession(null)
+                setNotice('Your session expired. Sign in again.')
+              }}
+            />
+          }
+        />
         <Route path="*" element={<Navigate to={defaultPath} replace />} />
       </Routes>
-
-      <AdminProfileSheet
-        open={profileOpen}
-        onOpenChange={setProfileOpen}
-        onProfileUpdated={(updated) => {
-          setSession((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  user: {
-                    ...prev.user,
-                    firstName: updated.firstName,
-                    lastName: updated.lastName,
-                  },
-                }
-              : prev,
-          )
-        }}
-        onUnauthorized={() => {
-          setProfileOpen(false)
-          clearAdminSession()
-          setSession(null)
-          setNotice('Your session expired. Sign in again.')
-        }}
-      />
     </AdminShell>
   )
 }

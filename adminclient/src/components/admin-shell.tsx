@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  ChevronsUpDown,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -46,7 +47,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarRail,
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
@@ -60,6 +60,7 @@ export type AdminViewId =
   | 'tickets'
   | 'rules'
   | 'tracking'
+  | 'account'
 
 interface NavItem {
   id: AdminViewId
@@ -76,6 +77,7 @@ const viewTitles: Record<AdminViewId, { group: string; title: string }> = {
   tickets: { group: 'Support & Rules', title: 'Support Tickets' },
   rules: { group: 'Support & Rules', title: 'Exception Rules' },
   tracking: { group: 'Tools', title: 'Tracking Lookup' },
+  account: { group: 'Account', title: 'Account & Profile' },
 }
 
 function NavMenuItem({
@@ -114,7 +116,6 @@ export function AdminShell({
   activeView,
   onSelectView,
   onRefresh,
-  onOpenProfile,
   onSignOut,
   loading,
   busy,
@@ -125,7 +126,6 @@ export function AdminShell({
   activeView: AdminViewId
   onSelectView: (view: AdminViewId) => void
   onRefresh?: () => void
-  onOpenProfile?: () => void
   onSignOut: () => void
   loading?: boolean
   busy?: boolean
@@ -192,16 +192,13 @@ export function AdminShell({
 
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar>
         <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
           <div className="flex items-center gap-docket-sm">
             <DocketLogo className="size-7" />
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
               <span className="truncate font-heading text-sm font-semibold leading-none text-sidebar-foreground">
-                docket
-              </span>
-              <span className="truncate text-[11px] font-medium text-muted-foreground">
-                {isSupportAgent ? 'Support Console' : 'Operations Admin'}
+                {isSupportAgent ? 'Docket Support' : 'Docket Admin'}
               </span>
             </div>
           </div>
@@ -260,62 +257,81 @@ export function AdminShell({
         </SidebarContent>
 
         <SidebarFooter className="border-t border-sidebar-border p-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  className="h-auto w-full justify-start gap-docket-sm px-2 py-2 text-left"
-                />
-              }
-            >
-              <Avatar className="size-8 shrink-0">
-                <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-sm font-medium text-foreground">
-                  {user.firstName} {user.lastName}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {user.email}
-                </span>
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="w-56">
-              <DropdownMenuLabel className="flex flex-col">
-                <span className="text-sm font-medium">
-                  {user.firstName} {user.lastName}
-                </span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {user.role}
-                </span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                {onOpenProfile && (
-                  <DropdownMenuItem onClick={onOpenProfile}>
-                    <UserCog aria-hidden="true" />
-                    <span>Account &amp; profile</span>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton
+                      size="lg"
+                      className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
+                    />
+                  }
+                >
+                  <Avatar className="size-8 shrink-0 rounded-lg">
+                    <AvatarFallback className="rounded-lg bg-secondary text-xs font-semibold text-secondary-foreground">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                    <span className="truncate font-medium text-foreground">
+                      {user.firstName} {user.lastName}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {user.email}
+                    </span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  side="top"
+                  align="end"
+                  sideOffset={4}
+                  className="w-(--anchor-width) min-w-56 rounded-lg"
+                >
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="p-0 font-normal">
+                      <div className="flex items-center gap-2 px-1.5 py-1.5 text-left text-sm">
+                        <Avatar className="size-8 shrink-0 rounded-lg">
+                          <AvatarFallback className="rounded-lg bg-secondary text-xs font-semibold text-secondary-foreground">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                          <span className="truncate font-medium text-foreground">
+                            {user.firstName} {user.lastName}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {user.email}
+                          </span>
+                        </div>
+                      </div>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => onSelectView('account')}>
+                      <UserCog aria-hidden="true" />
+                      <span>Account &amp; profile</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onSignOut} disabled={busy}>
+                    <LogOut aria-hidden="true" />
+                    <span>Sign out</span>
                   </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={onSignOut} disabled={busy}>
-                  <LogOut aria-hidden="true" />
-                  <span>Sign out</span>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          </SidebarMenu>
         </SidebarFooter>
-        <SidebarRail />
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-page-background">
         <header className="sticky top-0 z-10 flex min-h-16 shrink-0 items-center justify-between gap-docket-md border-b border-border bg-card/95 px-docket-md backdrop-blur-xs sm:px-docket-lg">
           <div className="flex min-w-0 items-center gap-docket-sm">
-            <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
+            <SidebarTrigger className="md:hidden" />
+            <Separator orientation="vertical" className="h-5 md:hidden" />
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden sm:inline-flex">
@@ -348,16 +364,6 @@ export function AdminShell({
                 <span>Refresh</span>
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={onSignOut}
-            >
-              <LogOut data-icon="inline-start" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
           </div>
         </header>
 
