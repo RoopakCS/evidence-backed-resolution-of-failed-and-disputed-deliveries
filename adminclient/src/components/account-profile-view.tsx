@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 import { LoaderCircle, Save, ShieldCheck } from 'lucide-react'
 import {
   ApiError,
@@ -106,12 +107,14 @@ export function AccountProfileView({
       })
       setProfile(updated)
       onProfileUpdated(updated)
-      setProfileNotice('Profile saved.')
+      toast.success('Profile saved.')
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
         onUnauthorized()
       } else {
-        setProfileError(error instanceof Error ? error.message : 'Profile could not be saved.')
+        const msg = error instanceof Error ? error.message : 'Profile could not be saved.'
+        setProfileError(msg)
+        toast.error(msg)
       }
     } finally {
       setIsSavingProfile(false)
@@ -134,11 +137,14 @@ export function AccountProfileView({
         { verificationStatus },
       )
       setDriverNotice(result)
+      toast.success(`Driver ${result.userId} is now ${result.verificationStatus}.`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
         onUnauthorized()
       } else {
-        setDriverError(error instanceof Error ? error.message : 'Driver verification could not be updated.')
+        const msg = error instanceof Error ? error.message : 'Driver verification could not be updated.'
+        setDriverError(msg)
+        toast.error(msg)
       }
     } finally {
       setIsSavingDriver(false)

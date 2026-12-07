@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -251,12 +252,15 @@ export function ShipmentWorkspaceView({
         idempotent ? crypto.randomUUID() : undefined,
       )
       setFeedback({ kind: 'success', message: successMessage })
+      toast.success(successMessage)
       setReloadKey((current) => current + 1)
       onShipmentChanged()
       return result
     } catch (error) {
       if (isUnauthorized(error)) onUnauthorized()
-      setFeedback({ kind: 'error', message: errorText(error, 'The request could not be completed.') })
+      const msg = errorText(error, 'The request could not be completed.')
+      setFeedback({ kind: 'error', message: msg })
+      toast.error(msg)
       return null
     } finally {
       setIsSaving(false)

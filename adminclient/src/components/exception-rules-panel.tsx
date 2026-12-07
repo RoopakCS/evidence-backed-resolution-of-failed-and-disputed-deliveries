@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 import { RefreshCw, Save, Sliders } from 'lucide-react'
 import { listExceptionRules, updateExceptionRule, type ExceptionRule } from '@/api/ticket-api'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -58,9 +59,11 @@ export function ExceptionRulesPanel() {
     try {
       const updated = await updateExceptionRule(ruleId, { thresholdValue, enabled })
       setRules((prev) => prev.map((r) => (r.ruleId === ruleId ? updated : r)))
-      setNotice(`Saved rule "${updated.name}".`)
+      toast.success(`Saved rule "${updated.name}".`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to update exception rule.')
+      const msg = e instanceof Error ? e.message : 'Unable to update exception rule.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }

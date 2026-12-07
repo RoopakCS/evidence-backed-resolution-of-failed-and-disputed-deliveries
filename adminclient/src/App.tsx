@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import {
   ApiError,
   clearAdminSession,
@@ -70,7 +71,6 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const [search, setSearch] = useState('')
   const [onlyReady, setOnlyReady] = useState(true)
@@ -100,7 +100,9 @@ export default function App() {
       setSession(null)
       setNotice('Your session expired. Sign in again.')
     } else {
-      setError(message(err))
+      const msg = message(err)
+      setError(msg)
+      toast.error(msg)
     }
   }, [])
 
@@ -206,7 +208,6 @@ export default function App() {
     actionLock.current = true
     setBusy(true)
     setError('')
-    setSuccess('')
     const fingerprint = JSON.stringify({ shipmentId: detail.id, driverId, date })
     try {
       // Recheck availability immediately before creating work, including long-open pages.
@@ -242,7 +243,7 @@ export default function App() {
       }
       await mutateAdminJson<DriverAssignment>('/api/driver/assignments', 'POST', body)
       keys.current.delete(fingerprint)
-      setSuccess(
+      toast.success(
         'Assigned ' +
           detail.trackingNumber +
           ' to ' +
@@ -266,7 +267,6 @@ export default function App() {
     actionLock.current = true
     setBusy(true)
     setError('')
-    setSuccess('')
     const action =
       record.stage === 'AwaitingReturn' ? 'confirm-return' : 'ready-for-reassignment'
     const fingerprint =
@@ -278,7 +278,7 @@ export default function App() {
         { assignmentId: record.latestAssignmentId, idempotencyKey: keyFor(fingerprint) },
       )
       keys.current.delete(fingerprint)
-      setSuccess(
+      toast.success(
         record.trackingNumber +
           (action === 'confirm-return'
             ? ' received at hub.'
@@ -298,14 +298,13 @@ export default function App() {
     actionLock.current = true
     setBusy(true)
     setError('')
-    setSuccess('')
     try {
       await mutateAdminJson(
         '/api/drivers/' + encodeURIComponent(userId) + '/verify',
         'PUT',
         { verificationStatus: 'Verified' },
       )
-      setSuccess(
+      toast.success(
         'Driver verified. They can now set themselves Available in the Driver app.',
       )
       await refresh()
@@ -357,7 +356,6 @@ export default function App() {
 
   const navigateToView = (view: AdminViewId) => {
     setError('')
-    setSuccess('')
     navigate(VIEW_PATHS[view])
   }
 
@@ -390,13 +388,6 @@ export default function App() {
               Retry refresh
             </Button>
           </AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert role="status">
-          <AlertTitle>Completed</AlertTitle>
-          <AlertDescription>{success}</AlertDescription>
         </Alert>
       )}
 
@@ -441,7 +432,6 @@ export default function App() {
                 shipmentId={shipmentId}
                 onSelectShipment={(id) => {
                   setShipmentId(id)
-                  setSuccess('')
                   setError('')
                 }}
                 selected={selected}
@@ -514,16 +504,15 @@ export default function App() {
                   setBusy(value)
                   if (value) {
                     setError('')
-                    setSuccess('')
                   }
                 }}
                 onError={fail}
                 onVerifyDriver={(userId) => void verifyDriver(userId)}
                 onCreated={async (user) => {
-                  setSuccess(
+                  toast.success(
                     'Driver account created for ' +
                       user.email +
-                      '. An activation email has been queued. The driver must use the email link to set their password before signing in. Review and verify their details before they can set themselves Available.',
+                      '. An activation email has been queued.',
                   )
                   await refresh()
                 }}

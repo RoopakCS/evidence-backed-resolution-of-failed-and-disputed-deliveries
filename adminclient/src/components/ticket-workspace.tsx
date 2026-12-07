@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 import {
   ChevronLeft,
   ChevronRight,
@@ -171,9 +172,12 @@ export function TicketWorkspace({
         nextAction: null,
       })
       setSelected(null)
+      toast.success('Ticket escalated.')
       refresh((v) => v + 1)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to escalate ticket.')
+      const msg = e instanceof Error ? e.message : 'Unable to escalate ticket.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }
@@ -194,13 +198,15 @@ export function TicketWorkspace({
           : null,
       })
       setSelected(null)
+      toast.success('Ticket resolved.')
       refresh((v) => v + 1)
     } catch (e) {
-      setError(
+      const msg =
         e instanceof Error
           ? e.message
-          : 'Unable to resolve ticket. Delivery remains held.',
-      )
+          : 'Unable to resolve ticket. Delivery remains held.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }
@@ -232,11 +238,13 @@ export function TicketWorkspace({
             : {}),
         }),
       )
-      setNotice(
+      toast.success(
         'Delivery address saved. The ticket remains open until you record a resolution and next action.',
       )
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to update the address.')
+      const msg = e instanceof Error ? e.message : 'Unable to update the address.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }
