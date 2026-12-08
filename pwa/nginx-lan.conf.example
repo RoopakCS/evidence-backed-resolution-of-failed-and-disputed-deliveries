@@ -1,0 +1,33 @@
+# Include inside the existing LAN server block. Adjust filesystem paths if
+# deploying elsewhere. Keep role-specific script scopes; do not allow '/' on
+# the Driver or Admin workers. Back up Nginx and run nginx -t before reloading.
+location = /sw.js {
+    alias /var/www/docket/customerclient/sw.js;
+    default_type application/javascript;
+    add_header Cache-Control "no-cache";
+}
+location = /manifest.webmanifest {
+    alias /var/www/docket/customerclient/manifest.webmanifest;
+    default_type application/manifest+json;
+    add_header Cache-Control "no-cache";
+}
+location = /driver/sw.js {
+    alias /var/www/docket/driverclient/sw.js;
+    default_type application/javascript;
+    add_header Cache-Control "no-cache";
+}
+location = /driver/manifest.webmanifest {
+    alias /var/www/docket/driverclient/manifest.webmanifest;
+    default_type application/manifest+json;
+    add_header Cache-Control "no-cache";
+}
+location = /admin/sw.js {
+    alias /var/www/docket/adminclient/sw.js;
+    default_type application/javascript;
+    add_header Cache-Control "no-cache";
+}
+location = /admin/manifest.webmanifest {
+    alias /var/www/docket/adminclient/manifest.webmanifest;
+    default_type application/manifest+json;
+    add_header Cache-Control "no-cache";
+}
