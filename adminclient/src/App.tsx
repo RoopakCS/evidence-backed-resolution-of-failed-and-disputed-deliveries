@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -13,19 +13,48 @@ import {
 } from '@/api/admin-api'
 import { canAssign, loadDispatch, newActionKey, type DispatchRecord } from '@/api/dispatch-api'
 import { listTickets, type Ticket } from '@/api/ticket-api'
-import { AccountProfileView } from '@/components/account-profile-view'
 import { AdminLogin } from '@/components/admin-login'
 import { AdminShell, type AdminViewId } from '@/components/admin-shell'
-import { DispatchWorkspace } from '@/components/dispatch-workspace'
-import { DriversView } from '@/components/drivers-view'
-import { ExceptionRulesPanel } from '@/components/exception-rules-panel'
-import { HubReturnsView } from '@/components/hub-returns-view'
-import { OperationsOverview } from '@/components/operations-overview'
-import { PublicTrackingLookup } from '@/components/public-tracking-lookup'
-import { ShipmentWorkspaceView } from '@/components/shipment-workspace-view'
-import { TicketWorkspace } from '@/components/ticket-workspace'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+
+const AccountProfileView = lazy(() =>
+  import('@/components/account-profile-view').then((m) => ({ default: m.AccountProfileView })),
+)
+const DispatchWorkspace = lazy(() =>
+  import('@/components/dispatch-workspace').then((m) => ({ default: m.DispatchWorkspace })),
+)
+const DriversView = lazy(() =>
+  import('@/components/drivers-view').then((m) => ({ default: m.DriversView })),
+)
+const ExceptionRulesPanel = lazy(() =>
+  import('@/components/exception-rules-panel').then((m) => ({ default: m.ExceptionRulesPanel })),
+)
+const HubReturnsView = lazy(() =>
+  import('@/components/hub-returns-view').then((m) => ({ default: m.HubReturnsView })),
+)
+const OperationsOverview = lazy(() =>
+  import('@/components/operations-overview').then((m) => ({ default: m.OperationsOverview })),
+)
+const PublicTrackingLookup = lazy(() =>
+  import('@/components/public-tracking-lookup').then((m) => ({ default: m.PublicTrackingLookup })),
+)
+const ShipmentWorkspaceView = lazy(() =>
+  import('@/components/shipment-workspace-view').then((m) => ({
+    default: m.ShipmentWorkspaceView,
+  })),
+)
+const TicketWorkspace = lazy(() =>
+  import('@/components/ticket-workspace').then((m) => ({ default: m.TicketWorkspace })),
+)
+
+const ROUTE_FALLBACK = (
+  <div className="flex min-h-[240px] items-center justify-center gap-2 text-sm text-muted-foreground">
+    <Spinner className="size-4" />
+    <span>Loading workspace…</span>
+  </div>
+)
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Request failed. Please retry.'
@@ -391,7 +420,8 @@ export default function App() {
         </Alert>
       )}
 
-      <Routes>
+      <Suspense fallback={ROUTE_FALLBACK}>
+        <Routes>
         <Route path="/" element={<Navigate to={defaultPath} replace />} />
         <Route
           path="/overview"
@@ -564,6 +594,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to={defaultPath} replace />} />
       </Routes>
+      </Suspense>
     </AdminShell>
   )
 }
