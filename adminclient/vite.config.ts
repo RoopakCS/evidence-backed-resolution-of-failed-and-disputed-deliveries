@@ -125,5 +125,8 @@ export default defineConfig(({ mode }) => {
                 },
             },
         },
+        preview: {
+            allowedHosts: ['.trycloudflare.com'],
+        },
     }
 })

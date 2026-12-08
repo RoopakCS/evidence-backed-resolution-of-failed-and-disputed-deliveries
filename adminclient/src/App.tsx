@@ -92,7 +92,6 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [session, setSession] = useState(getAdminSession)
-  const [notice, setNotice] = useState('')
 
   const [data, setData] = useState<DispatchData>(EMPTY_DISPATCH)
   const [tickets, setTickets] = useState<Ticket[]>([])
@@ -127,7 +126,6 @@ export default function App() {
     if (err instanceof ApiError && err.statusCode === 401) {
       clearAdminSession()
       setSession(null)
-      setNotice('Your session expired. Sign in again.')
     } else {
       const msg = message(err)
       setError(msg)
@@ -348,22 +346,19 @@ export default function App() {
   async function signOut() {
     if (busy) return
     loadVersion.current++
-    const warning = await revokeAdminSession()
+    await revokeAdminSession()
     setSession(null)
     setShipmentId('')
     setDriverId('')
     setData(EMPTY_DISPATCH)
     setTickets([])
     keys.current.clear()
-    setNotice(warning ?? '')
   }
 
   if (!session) {
     return (
       <AdminLogin
-        notice={notice}
         onLogin={(value) => {
-          setNotice('')
           setSession(value)
           navigate(
             value.user.role === 'SupportAgent' ? '/tickets' : '/overview',
@@ -481,7 +476,6 @@ export default function App() {
                 onUnauthorized={() => {
                   clearAdminSession()
                   setSession(null)
-                  setNotice('Your session expired. Sign in again.')
                 }}
               />
             )
@@ -498,7 +492,6 @@ export default function App() {
                 onUnauthorized={() => {
                   clearAdminSession()
                   setSession(null)
-                  setNotice('Your session expired. Sign in again.')
                 }}
               />
             )
@@ -587,7 +580,6 @@ export default function App() {
               onUnauthorized={() => {
                 clearAdminSession()
                 setSession(null)
-                setNotice('Your session expired. Sign in again.')
               }}
             />
           }
