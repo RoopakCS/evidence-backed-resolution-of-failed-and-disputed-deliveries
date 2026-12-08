@@ -1,3 +1,5 @@
+import { VitePWA } from 'vite-plugin-pwa'
+import { docketPwaOptions } from '../pwa/config.mjs'
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import plugin from '@vitejs/plugin-react';
@@ -10,7 +12,7 @@ export default defineConfig(({ mode }) => {
 
     return {
 	base: '/admin/',
-        plugins: [plugin(), tailwindcss()],
+        plugins: [plugin(), tailwindcss(), VitePWA(docketPwaOptions('admin', '/admin/'))],
         resolve: {
             alias: {
                 '@': fileURLToPath(new URL('./src', import.meta.url)),

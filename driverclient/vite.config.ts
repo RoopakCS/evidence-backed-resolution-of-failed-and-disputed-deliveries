@@ -1,3 +1,5 @@
+import { VitePWA } from 'vite-plugin-pwa'
+import { docketPwaOptions } from '../pwa/config.mjs'
 
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
@@ -6,7 +8,7 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   base: '/driver/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), VitePWA(docketPwaOptions('driver', '/driver/'))],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

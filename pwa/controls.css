@@ -1,0 +1,36 @@
+.docket-pwa-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--background);
+  color: var(--foreground);
+  border-block-end: 1px solid var(--border);
+  font-family: var(--font-product);
+  font-size: 0.875rem;
+}
+.docket-pwa-controls[hidden] { display: none; }
+.docket-pwa-message { margin: 0; color: var(--muted-foreground); }
+.docket-pwa-buttons { display: flex; gap: var(--space-sm); }
+.docket-pwa-button {
+  min-block-size: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.docket-pwa-button:hover { background: var(--primary-hover); }
+.docket-pwa-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.docket-pwa-button:disabled { cursor: wait; opacity: 0.65; }
+.docket-pwa-secondary { background: var(--secondary); color: var(--secondary-foreground); }
+.docket-pwa-secondary:hover { background: var(--accent); }
+@media (max-width: 480px) {
+  .docket-pwa-controls { justify-content: flex-start; }
+  .docket-pwa-message { flex-basis: 100%; }
+}
