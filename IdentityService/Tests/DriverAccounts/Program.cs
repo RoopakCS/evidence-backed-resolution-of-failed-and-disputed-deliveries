@@ -69,10 +69,17 @@ try {
     var invalid = Request(); invalid.DriverProfile!.LicenseNumber = "";
     using (var response = await admin.PostAsJsonAsync("/api/drivers/accounts", invalid, json)) Check(response.StatusCode == HttpStatusCode.BadRequest, "nested driver profile validation is enforced");
     using var created = await admin.PostAsJsonAsync("/api/drivers/accounts", Request(), json);
-    Check(created.StatusCode == HttpStatusCode.Created, "administrator creates a driver account and profile");
-    var responseText = await created.Content.ReadAsStringAsync();
-    Check(!responseText.Contains("password", StringComparison.OrdinalIgnoreCase), "account response does not expose password or password hash");
-    var user = JsonSerializer.Deserialize<UserResponse>(responseText, json)!;
+    Check(created.StatusCode == HttpStatusCode.Conflict, "legacy administrator driver provisioning is blocked");
+    // Existing invited accounts must remain activatable after the onboarding change.
+    var user = new User { FirstName = "Legacy", LastName = "Driver", Email = "new@example.test", PhoneNumber = "+15555550100", Role = Role.Driver, IsActive = false,
+        PasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString()) };
+    user.DriverProfile = new DriverProfile { UserId = user.Id, LicenseNumber = "LIC-ONE", VehicleType = "Van", VehicleRegistrationNumber = "REG-", VerificationStatus = DriverVerificationStatus.Pending };
+    await using (var scope = app.Services.CreateAsyncScope()) {
+        var fixtureDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        fixtureDb.Users.Add(user);
+        scope.ServiceProvider.GetRequiredService<DriverAccountService>().StageActivation(user);
+        await fixtureDb.SaveChangesAsync();
+    }
     await using (var db = new IdentityDbContext(options)) {
         var saved = await db.Users.Include(u => u.DriverProfile).SingleAsync(u => u.Id == user.Id);
         Check(saved.Role == Role.Driver && !saved.IsActive && saved.DriverProfile?.VerificationStatus == DriverVerificationStatus.Pending && saved.DriverProfile.AvailabilityStatus == DriverAvailabilityStatus.Unavailable, "account and driver details persist together with safe defaults");

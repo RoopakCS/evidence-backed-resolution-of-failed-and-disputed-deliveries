@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
         server: {
             port: 55776,
             proxy: {
+                '/identity': { target: 'http://localhost:5000', changeOrigin: true, rewrite: (path: string) => path.replace(/^\/identity/, '') },
                 '/api/v1/tickets': { target: env.VITE_TICKET_API_URL || 'http://localhost:5003', changeOrigin: true },
                 '/api/auth': {
                     target: env.VITE_IDENTITY_API_URL || 'http://localhost:5000',

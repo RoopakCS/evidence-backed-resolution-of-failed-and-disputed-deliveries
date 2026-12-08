@@ -1,3 +1,4 @@
+using Docket.Security.Storage;
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
@@ -396,9 +397,7 @@ public class EvidenceService : IEvidenceService
         SortedDictionary<string, string> parameters,
         string apiSecret)
     {
-        var payload = string.Join("&", parameters.Select(kvp => $"{kvp.Key}={kvp.Value}")) + apiSecret;
-        var hashBytes = SHA1.HashData(Encoding.UTF8.GetBytes(payload));
-        return Convert.ToHexStringLower(hashBytes);
+        return Docket.Security.Storage.CloudinarySignature.Sign(parameters, apiSecret);
     }
 
     private static async Task<(long Size, string Sha256Hex)> ComputeSizeAndSha256Async(

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Search, ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { Search, ShieldCheck, Users } from 'lucide-react'
 import type { DriverProfile, UserProfile } from '@/api/admin-api'
-import { CreateDriverForm } from '@/components/create-driver-form'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,13 +18,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+
 import {
   Table,
   TableBody,
@@ -40,10 +33,7 @@ export function DriversView({
   ready,
   loading,
   busy,
-  onBusyChange,
-  onCreated,
   onVerifyDriver,
-  onError,
 }: {
   driverAccounts: Array<UserProfile & { profile?: DriverProfile }>
   ready: boolean
@@ -55,7 +45,6 @@ export function DriversView({
   onError: (error: unknown) => void
 }) {
   const [search, setSearch] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -83,17 +72,11 @@ export function DriversView({
             Drivers ({driverAccounts.length})
           </h1>
           <p className="text-sm text-muted-foreground">
-            Provision driver accounts, review licence and vehicle details, and verify drivers for dispatch
+            Manage approved driver accounts and availability for dispatch
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-        >
-          <UserPlus data-icon="inline-start" aria-hidden="true" />
-          <span>Create driver account</span>
-        </Button>
+
       </div>
 
       <Card>
@@ -137,7 +120,7 @@ export function DriversView({
                 <EmptyDescription>
                   {search
                     ? 'Try clearing your search query.'
-                    : 'Create a driver account to send an activation invitation.'}
+                    : 'Driver accounts appear after applications are approved.'}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -222,27 +205,7 @@ export function DriversView({
         </CardContent>
       </Card>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Create driver account</DialogTitle>
-            <DialogDescription>
-              Create a driver login with licence and vehicle details. Review the account in the list before verifying it.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="-mx-1 flex-1 overflow-y-auto px-1 py-1">
-            <CreateDriverForm
-              disabled={busy || loading}
-              onBusyChange={onBusyChange}
-              onError={onError}
-              onCreated={async (user) => {
-                setCreateOpen(false)
-                await onCreated(user)
-              }}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
+
     </div>
   )
 }

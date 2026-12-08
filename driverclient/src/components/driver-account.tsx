@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +12,7 @@ export function DriverAccount() {
   useEffect(() => { window.history.replaceState(null, '', window.location.pathname) }, [])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -32,7 +34,15 @@ export function DriverAccount() {
   return <main className="min-h-screen bg-background p-docket-lg flex items-center justify-center">
     <Card className="w-full max-w-md"><CardHeader><CardTitle>{link.token ? 'Set your Docket password' : 'Get an account link'}</CardTitle></CardHeader>
       <CardContent><form onSubmit={event => void submit(event)} className="flex flex-col gap-docket-md">
-        {link.token ? <label>New password<Input name="password" type="password" minLength={8} maxLength={100} required autoComplete="new-password" /></label> : <>
+        {link.token ? <div className="flex flex-col gap-docket-sm">
+          <label htmlFor="driver-new-password">New password</label>
+          <div className="relative">
+            <Input id="driver-new-password" name="password" type={showPassword ? 'text' : 'password'} minLength={8} maxLength={100} required autoComplete="new-password" className="min-h-11 pr-12" />
+            <Button type="button" variant="ghost" className="absolute right-0 top-0 size-11 rounded-l-none text-muted-foreground" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} aria-controls="driver-new-password" onPointerDown={event => event.preventDefault()} onClick={() => setShowPassword(value => !value)}>
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            </Button>
+          </div>
+        </div> : <>
           <label>Email<Input name="email" type="email" required autoComplete="email" /></label>
           <label>Link type<select name="purpose" className="w-full border border-border rounded-md p-docket-sm"><option value="reset">Reset password</option><option value="activate">Activate account</option></select></label>
         </>}

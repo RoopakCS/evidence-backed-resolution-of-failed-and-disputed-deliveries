@@ -421,3 +421,9 @@ export async function revokeAdminSession(): Promise<string | null> {
 
   return null
 }
+
+export async function getAdminBlob(path: string): Promise<Blob> {
+  const response = await fetchAuthenticated(path)
+  if (!response.ok) throw new ApiError(await readError(response), response.status)
+  return await response.blob()
+}

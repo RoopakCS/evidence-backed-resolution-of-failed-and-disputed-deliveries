@@ -32,10 +32,10 @@ public class RegisterRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Role != Role.Customer && Role != Role.Driver)
+        if (Role != Role.Customer)
         {
             yield return new ValidationResult(
-                "Self-registration is restricted to Customer and Driver roles only. Privileged roles require administrative provisioning.",
+                "Driver accounts require an approved driver application. Customer self-registration is available here.",
                 new[] { nameof(Role) });
         }
     }

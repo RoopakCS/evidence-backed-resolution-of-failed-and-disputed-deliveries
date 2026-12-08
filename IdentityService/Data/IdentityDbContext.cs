@@ -11,6 +11,8 @@ public class IdentityDbContext : DbContext
     {
     }
 
+    public DbSet<IdentityService.Onboarding.DriverApplication> DriverApplications => Set<IdentityService.Onboarding.DriverApplication>();
+
     public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
     public DbSet<User> Users => Set<User>();
 
@@ -25,6 +27,14 @@ public class IdentityDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<IdentityService.Onboarding.DriverApplication>(e => {
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => a.Email).IsUnique();
+            e.HasIndex(a => a.PhoneNumber).IsUnique();
+            e.HasIndex(a => a.LicenseNumber).IsUnique();
+            e.HasIndex(a => a.TrackingHash).IsUnique();
+            e.HasIndex(a => new { a.Status, a.SubmittedAt });
+        });
         modelBuilder.Entity<AccountToken>(e => { e.HasKey(t => t.Id); e.Property(t => t.TokenHash).HasMaxLength(64); e.Property(t => t.Purpose).HasMaxLength(20); e.HasIndex(t => t.TokenHash).IsUnique(); });
         modelBuilder.Entity<OutboxMessage>(e => {
             e.HasKey(m => m.Id); e.HasIndex(m => m.EventId).IsUnique();

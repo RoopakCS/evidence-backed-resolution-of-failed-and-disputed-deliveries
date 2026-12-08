@@ -87,6 +87,7 @@ public class UserService : IUserService
         if (request.DriverProfile is not null &&
             await _driverProfiles.ExistsByLicenseNumberAsync(request.DriverProfile.LicenseNumber.Trim()))
             throw new ServiceException(409, "A driver profile with this license number already exists.");
+        if (request.Role == Role.Driver) throw new ServiceException(409, "Driver accounts are created only by approving a driver application.");
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var normalizedPhone = request.PhoneNumber.Trim();
 

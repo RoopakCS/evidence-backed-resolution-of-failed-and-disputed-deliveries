@@ -1,3 +1,4 @@
+import { DriverApplication } from '@/components/driver-application'
 import { DriverAccount } from '@/components/driver-account'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -94,6 +95,8 @@ function App() {
     setLoadError(null)
     setRefreshVersion((version) => version + 1)
   }
+
+  if (window.location.pathname.replace(/\/$/, '') === `${import.meta.env.BASE_URL}apply`) return <DriverApplication />
 
   if (window.location.pathname.replace(/\/$/, '') === `${import.meta.env.BASE_URL}account`) return <DriverAccount />
 
