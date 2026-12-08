@@ -95,7 +95,7 @@ function App() {
     setRefreshVersion((version) => version + 1)
   }
 
-  if (window.location.pathname === '/account') return <DriverAccount />
+  if (window.location.pathname.replace(/\/$/, '') === `${import.meta.env.BASE_URL}account`) return <DriverAccount />
 
   if (!session) {
     return <DriverLogin notice={loginNotice} onLogin={handleLogin} />

@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
     const deliveryAttemptService = env.VITE_DELIVERY_ATTEMPT_API_URL || 'http://localhost:5002';
 
     return {
+	base: '/admin/',
         plugins: [plugin(), tailwindcss()],
         resolve: {
             alias: {

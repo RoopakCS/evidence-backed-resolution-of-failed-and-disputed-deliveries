@@ -154,6 +154,8 @@ Alert on growing outbox age/backlog, retry/DLQ depth, persistent reconnect warni
 
 ## Driver account security
 
+The LAN deployment can explicitly opt into one HTTP account-link origin with `DriverAccounts__AllowedHttpActionOrigin=http://192.168.1.8` in IdentityService and NotificationService. Both URL validators match the exact URI authority against this setting; other remote HTTP origins remain rejected. HTTPS remains the default. This LAN exception carries tokens and passwords without encryption and must not be enabled for public production use. Driver navigation uses the configured Vite base so `/driver/account` loads the account form.
+
 Administrator driver creation now creates an inactive account with an unusable random password and a pending/unavailable profile. The admin form sends no password. The account, SHA-256 token hash and DriverCreated outbox event are saved in the same transaction. Existing active drivers retain their passwords and accounts.
 
 Activation tokens contain 32 cryptographically random bytes and expire after 24 hours; reset tokens expire after one hour. The link carries the raw token in a URL fragment, which is removed by the Driver screen after reading it. Raw tokens are not accepted as identity credentials. Completion atomically claims an unexpired, unused token, stores the driver-defined BCrypt password, invalidates other outstanding tokens and revokes refresh tokens. Activation stages DriverActivated in the same transaction. Admin status changes cannot bypass a pending activation. Verification and availability remain separate workflows.

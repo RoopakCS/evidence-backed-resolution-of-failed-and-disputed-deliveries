@@ -84,7 +84,7 @@ export function DriverLogin({ notice, onLogin }: DriverLoginProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-              <a href="/account" className="text-primary underline">Activate account or reset password</a>
+              <a href={`${import.meta.env.BASE_URL}account`} className="text-primary underline">Activate account or reset password</a>
             <form onSubmit={handleSubmit} noValidate>
               <FieldGroup>
                 {notice && (

@@ -235,7 +235,7 @@ export function clearAdminSession() {
 
 async function fetchBackend(path: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(path, init)
+    return await fetch(path, { ...init, cache: 'no-store' })
   } catch {
     const service = path.startsWith('/api/auth') ||
       path.startsWith('/api/users') ||

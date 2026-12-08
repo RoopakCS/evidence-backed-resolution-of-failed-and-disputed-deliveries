@@ -38,7 +38,7 @@ export function DriverAccount() {
         </>}
         <Button disabled={busy} type="submit">{busy ? 'Please wait…' : link.token ? 'Set password' : 'Request email'}</Button>
         {message && <p role="status">{message}</p>}
-        <a href="/">Back to sign in</a>
+        <a href={import.meta.env.BASE_URL}>Back to sign in</a>
       </form></CardContent>
     </Card>
   </main>

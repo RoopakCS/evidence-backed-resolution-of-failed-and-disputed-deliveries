@@ -22,9 +22,11 @@ public sealed class DriverAccountService(IdentityDbContext db, IConfiguration co
     private void StageLink(User user, string purpose)
     {
         var baseUrl = config["DRIVER_ACCOUNT_URL"] ?? config["DriverAccounts:ActionUrl"];
+        var allowedHttpOrigin = config["DriverAccounts:AllowedHttpActionOrigin"];
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != "https" && !(uri.Scheme == "http" && uri.IsLoopback)))
-            throw new ServiceException(503, "Driver account URL must be configured with HTTPS (HTTP allowed for localhost).");
+            (uri.Scheme != "https" && !(uri.Scheme == "http" && (uri.IsLoopback ||
+                string.Equals(uri.GetLeftPart(UriPartial.Authority), allowedHttpOrigin, StringComparison.OrdinalIgnoreCase)))))
+            throw new ServiceException(503, "Driver account URL must use HTTPS, localhost HTTP, or the explicitly configured HTTP origin.");
         var raw = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var expiry = DateTime.UtcNow.AddHours(purpose == "activate" ? 24 : 1);
         db.AccountTokens.Add(new AccountToken { UserId = user.Id, Purpose = purpose, TokenHash = Hash(raw), ExpiresAt = expiry });
