@@ -29,6 +29,7 @@ public class AuthService : IAuthService
         RegisterRequest request,
         string? deviceMetadata = null)
     {
+        if (request.Role != Role.Customer) throw new ServiceException(400, "Drivers must apply through driver onboarding and await approval.");
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var normalizedPhone = request.PhoneNumber.Trim();
 

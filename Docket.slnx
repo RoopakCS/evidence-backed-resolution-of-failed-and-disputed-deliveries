@@ -3,19 +3,19 @@
     <File Path=".env" />
     <File Path="docker-compose.yml" />
   </Folder>
-  <Project Path="AdminClient/adminclient.esproj">
+  <Project Path="adminclient/adminclient.esproj">
     <Build />
     <Deploy />
   </Project>
   <Project Path="ChatbotService/ChatbotService.csproj" Id="8d5fc0ac-8358-4b87-abb7-98476cda7f80" />
   <Project Path="Contracts/Contracts.csproj" />
-  <Project Path="CustomerClient/customerclient.esproj">
+  <Project Path="customerclient/customerclient.esproj">
     <Build />
     <Deploy />
   </Project>
   <Project Path="DeliveryAttemptService/DeliveryAttemptService.csproj" Id="e4054b47-b392-4023-bc68-f029307808d9" />
   <Project Path="Docket.Security/Docket.Security.csproj" Id="cdd1f7c8-8336-4987-ace6-faa88fa2138f" />
-  <Project Path="DriverClient/driverclient.esproj">
+  <Project Path="driverclient/driverclient.esproj">
     <Build />
     <Deploy />
   </Project>

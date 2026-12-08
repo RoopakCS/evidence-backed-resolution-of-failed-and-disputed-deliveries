@@ -1,3 +1,4 @@
+using Docket.Security.Storage;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using Docket.Messaging;
@@ -127,6 +128,8 @@ builder.Services.AddScoped<IDriverService, DriverService>();
 
 builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<IdentityDbContext, IdentityService.Models.OutboxMessage>();
 builder.Services.AddScoped<DriverAccountService>();
+builder.Services.Configure<Docket.Security.Storage.EvidenceStorageSettings>(builder.Configuration.GetSection("EvidenceStorage"));
+builder.Services.AddHttpClient<IdentityService.Onboarding.PrivateDriverDocuments>(client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
 builder.Services.AddRateLimiter(options => {
     options.RejectionStatusCode = 429;
     options.AddPolicy("driver-account", context => RateLimitPartition.GetFixedWindowLimiter(

@@ -5,8 +5,10 @@ import App from './App.tsx'
 import { DeviceGate } from './components/device-gate'
 import './driver.css'
 
+const isOnboarding = ['apply', 'account'].some(page => window.location.pathname.replace(/\/$/, '') === `${import.meta.env.BASE_URL}${page}`)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <DeviceGate><App /></DeviceGate>
+    {isOnboarding ? <App /> : <DeviceGate><App /></DeviceGate>}
   </StrictMode>,
 )

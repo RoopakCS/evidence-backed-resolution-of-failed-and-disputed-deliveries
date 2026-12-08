@@ -1,4 +1,4 @@
-namespace DeliveryAttemptService.Configuration;
+namespace Docket.Security.Storage;
 
 public sealed class EvidenceStorageSettings
 {

@@ -7,10 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Lifecycle/**" />
+    <Compile Remove="InstructionMedia/**" />
     <Compile Remove="SmartEvidence/**" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Reference Include="DeliveryAttemptService">
-      <HintPath>../bin/EvidenceVerification/DeliveryAttemptService.dll</HintPath>
-    </Reference>
+    <ProjectReference Include="../DeliveryAttemptService.csproj" />
   </ItemGroup>
 </Project>

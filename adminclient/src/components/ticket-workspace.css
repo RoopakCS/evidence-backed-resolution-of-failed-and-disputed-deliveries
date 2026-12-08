@@ -1,0 +1,139 @@
+/* Ticket review layout; visual foundations come from the shared Docket tokens. */
+.ticket-workspace {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+.ticket-workspace-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.ticket-workspace-header > div {
+  flex: 1 1 20rem;
+}
+.ticket-workspace h2,
+.ticket-workspace h3,
+.ticket-workspace h4 {
+  font-family: var(--font-brand);
+  font-weight: 600;
+}
+.ticket-workspace h2 { font-size: 1.5rem; }
+.ticket-workspace h3 { font-size: 1.125rem; }
+.ticket-workspace h4 { font-size: 1rem; }
+.ticket-workspace-header p,
+.ticket-workspace small,
+.ticket-workspace .actions > span {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.ticket-workspace-header p { margin-top: var(--space-xs); }
+.ticket-workspace [data-slot="button"],
+.ticket-workspace [data-slot="input"],
+.ticket-workspace [data-slot="native-select"] {
+  min-height: 2.75rem;
+}
+.ticket-workspace [data-slot="button"] { padding-inline: var(--space-md); }
+.ticket-workspace .table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + var(--space-xs));
+  background: var(--card);
+  box-shadow: var(--elevation-card);
+}
+.ticket-workspace table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.ticket-workspace th,
+.ticket-workspace td {
+  padding: var(--space-md);
+  vertical-align: middle;
+}
+.ticket-workspace th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ticket-workspace tbody tr { border-top: 1px solid var(--border); }
+.ticket-workspace tbody tr:hover { background: var(--muted); }
+.ticket-workspace td small { display: block; margin-top: var(--space-xs); }
+.ticket-workspace td[colspan] {
+  padding-block: var(--space-2xl);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.ticket-workspace .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-md);
+}
+.ticket-workspace > article {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + var(--space-xs));
+  background: var(--card);
+  box-shadow: var(--elevation-card);
+  overflow-wrap: anywhere;
+}
+.ticket-workspace article > [data-slot="button"] { justify-self: start; }
+.ticket-workspace details {
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ticket-workspace summary { cursor: pointer; font-weight: 500; }
+.ticket-workspace details[open] > p { margin-block: var(--space-md); }
+.ticket-workspace fieldset { display: grid; gap: var(--space-md); min-width: 0; }
+.ticket-workspace fieldset:disabled { opacity: 0.6; }
+.ticket-workspace label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.ticket-workspace [data-slot="native-select-wrapper"] { width: 100%; }
+.ticket-workspace textarea { min-height: 7rem; }
+.ticket-workspace .ticket-address-form fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.ticket-workspace .ticket-address-form [type="submit"] { align-self: end; }
+.ticket-workspace article > div {
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+.ticket-workspace a { color: var(--primary); text-decoration: underline; text-underline-offset: 0.2em; }
+.ticket-workspace ol { display: grid; gap: var(--space-sm); padding-left: var(--space-lg); list-style: decimal; }
+.ticket-workspace [role="alert"],
+.ticket-workspace [role="status"] {
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+  font-size: 0.875rem;
+}
+.ticket-workspace [role="alert"] {
+  color: var(--destructive);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+.ticket-workspace summary:focus-visible,
+.ticket-workspace a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: var(--space-xs);
+  border-radius: var(--radius);
+}

@@ -162,7 +162,7 @@ export function AIAssistantPage({ session, onSignOut }: AIAssistantPageProps) {
     inFlight.current = true;
     const controller = new AbortController();
     sendController.current = controller;
-    const optimisticId = `pending-${crypto.randomUUID()}`;
+    const optimisticId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setError(null);
     setAuthRequired(false);
     // Save before the request: the existing auth flow can redirect on a failed refresh.

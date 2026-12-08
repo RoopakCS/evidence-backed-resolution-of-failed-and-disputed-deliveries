@@ -1,3 +1,4 @@
+import { DriverApplications } from '@/components/driver-applications'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -495,7 +496,7 @@ export default function App() {
             isSupportAgent ? (
               <Navigate to="/tickets" replace />
             ) : (
-              <DriversView
+              <div className="space-y-docket-xl"><DriverApplications onApproved={() => void refresh()} /><DriversView
                 driverAccounts={data.driverAccounts}
                 ready={ready}
                 loading={loading}
@@ -516,7 +517,7 @@ export default function App() {
                   )
                   await refresh()
                 }}
-              />
+              /></div>
             )
           }
         />

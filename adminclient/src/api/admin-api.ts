@@ -235,7 +235,7 @@ export function clearAdminSession() {
 
 async function fetchBackend(path: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(path, init)
+    return await fetch(path, { ...init, cache: 'no-store' })
   } catch {
     const service = path.startsWith('/api/auth') ||
       path.startsWith('/api/users') ||
@@ -420,4 +420,10 @@ export async function revokeAdminSession(): Promise<string | null> {
   }
 
   return null
+}
+
+export async function getAdminBlob(path: string): Promise<Blob> {
+  const response = await fetchAuthenticated(path)
+  if (!response.ok) throw new ApiError(await readError(response), response.status)
+  return await response.blob()
 }

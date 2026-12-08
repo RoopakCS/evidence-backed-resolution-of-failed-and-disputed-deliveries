@@ -84,7 +84,8 @@ export function DriverLogin({ notice, onLogin }: DriverLoginProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-              <a href="/account" className="text-primary underline">Activate account or reset password</a>
+              <a href={`${import.meta.env.BASE_URL}account`} className="text-primary underline">Activate account or reset password</a>
+            <p className="my-docket-md text-sm">New to Docket? <a href={`${import.meta.env.BASE_URL}apply`} className="text-primary underline">Apply to become a driver or track your application</a></p>
             <form onSubmit={handleSubmit} noValidate>
               <FieldGroup>
                 {notice && (
