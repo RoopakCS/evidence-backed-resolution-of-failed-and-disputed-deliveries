@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   ChevronsUpDown,
+  Download,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -12,6 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { AdminUser } from '@/api/admin-api'
+import { promptPwaInstall, useCanInstallPwa } from '@/hooks/use-pwa-status'
 import { DocketLogo } from '@/components/docket-logo'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -112,6 +114,7 @@ export function AdminShell({
   children: ReactNode
 }) {
   const isSupportAgent = user.role === 'SupportAgent'
+  const canInstallPwa = useCanInstallPwa()
 
   const opsItems: NavItem[] = isSupportAgent
     ? []
@@ -289,6 +292,16 @@ export function AdminShell({
                       <UserCog aria-hidden="true" />
                       <span>Account &amp; profile</span>
                     </DropdownMenuItem>
+                    {canInstallPwa ? (
+                      <DropdownMenuItem
+                        onClick={() => {
+                          void promptPwaInstall()
+                        }}
+                      >
+                        <Download aria-hidden="true" />
+                        <span>Install app</span>
+                      </DropdownMenuItem>
+                    ) : null}
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={onSignOut} disabled={busy}>
