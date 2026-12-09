@@ -1,18 +1,22 @@
 .docket-pwa-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  background: var(--background);
+  position: fixed;
+  z-index: 50;
+  inset-block-end: calc(80px + env(safe-area-inset-bottom));
+  inset-inline-end: var(--space-md);
+  inline-size: min(360px, calc(100vw - 2 * var(--space-md)));
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
   color: var(--foreground);
-  border-block-end: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   font-family: var(--font-product);
   font-size: 0.875rem;
 }
 .docket-pwa-controls[hidden] { display: none; }
-.docket-pwa-message { margin: 0; color: var(--muted-foreground); }
+.docket-pwa-message { margin: 0; padding-inline-end: 24px; color: var(--foreground); }
 .docket-pwa-buttons { display: flex; gap: var(--space-sm); }
 .docket-pwa-button {
   min-block-size: 44px;
@@ -30,7 +34,8 @@
 .docket-pwa-button:disabled { cursor: wait; opacity: 0.65; }
 .docket-pwa-secondary { background: var(--secondary); color: var(--secondary-foreground); }
 .docket-pwa-secondary:hover { background: var(--accent); }
-@media (max-width: 480px) {
-  .docket-pwa-controls { justify-content: flex-start; }
-  .docket-pwa-message { flex-basis: 100%; }
-}
+.docket-pwa-dismiss { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted-foreground); font: inherit; font-size: 1.25rem; cursor: pointer; }
+.docket-pwa-dismiss svg { inline-size: 18px; block-size: 18px; }
+.docket-pwa-dismiss:hover { color: var(--foreground); background: var(--muted); }
+.docket-pwa-dismiss:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (min-width: 640px) { .docket-pwa-controls { inset-block-end: var(--space-md); } }

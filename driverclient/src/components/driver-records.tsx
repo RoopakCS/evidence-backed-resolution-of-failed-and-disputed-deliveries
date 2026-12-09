@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Camera, ChevronDown, Clock3, LoaderCircle, RefreshCw, User } from 'lucide-react'
 import { getAttemptEvidence, getDriverAssignmentHistory, getDriverAttempts, getDriverProfile, updateDriverAvailability, type DeliveryAttempt, type DeliveryEvidence, type DriverProfile, type DriverSession } from '@/api/driverApi'
 import { Button } from './ui/button'
@@ -123,7 +124,7 @@ export function DriverProfileScreen({ session, onLogout }: { session: DriverSess
   async function changeAvailability() {
     if (!profile) return
     setBusy(true); setError('')
-    try { setProfile(await updateDriverAvailability(profile.availabilityStatus === 'Available' ? 'Unavailable' : 'Available')) }
+    try { const updated = await updateDriverAvailability(profile.availabilityStatus === 'Available' ? 'Unavailable' : 'Available'); setProfile(updated); toast.success(`Availability set to ${updated.availabilityStatus.toLowerCase()}.`) }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to update availability.') }
     finally { setBusy(false) }
   }

@@ -26,6 +26,7 @@ export function registerDocketPwa(name: string) {
   let updateReady = false
   let updateDismissed = false
   let iosHelp = false
+  let installDismissed = false
   let error = ''
 
   function button(label: string, action: () => void, secondary = false) {
@@ -40,7 +41,7 @@ export function registerDocketPwa(name: string) {
 
   function render() {
     host.replaceChildren()
-    const canInstall = !standalone() && (Boolean(installEvent) || iosSafari)
+    const canInstall = !standalone() && !installDismissed && (Boolean(installEvent) || iosSafari)
     const canUpdate = updateReady && !updateDismissed
     host.hidden = !canInstall && !canUpdate && !error
     if (host.hidden) return
@@ -74,6 +75,23 @@ export function registerDocketPwa(name: string) {
       }))
     }
     host.append(actions)
+    if (canInstall && !canUpdate) {
+      const close = button('Dismiss install prompt', () => { installDismissed = true; render() }, true)
+      close.className = 'docket-pwa-dismiss'
+      close.setAttribute('aria-label', 'Dismiss install prompt')
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      icon.setAttribute('viewBox', '0 0 24 24')
+      icon.setAttribute('fill', 'none')
+      icon.setAttribute('stroke', 'currentColor')
+      icon.setAttribute('stroke-width', '2')
+      icon.setAttribute('stroke-linecap', 'round')
+      icon.setAttribute('aria-hidden', 'true')
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      path.setAttribute('d', 'M18 6 6 18 M6 6l12 12')
+      icon.append(path)
+      close.replaceChildren(icon)
+      host.append(close)
+    }
   }
 
   window.addEventListener('beforeinstallprompt', event => {

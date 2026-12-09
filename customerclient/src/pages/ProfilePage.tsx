@@ -1,4 +1,5 @@
 import { useProfilePhoto } from '../hooks/useProfilePhoto';
+import { toast } from 'sonner';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Calendar,
@@ -343,6 +344,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
       setValues(nextValues);
       setFieldErrors({});
       setSaveMessage('Your profile has been updated.');
+      toast.success('Profile updated.');
     } catch (error) {
       if (error instanceof AuthApiError) {
         if (error.fieldErrors) {
@@ -369,6 +371,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
       const updated = await uploadMyProfilePhoto(file);
       setProfileUser(updated);
       setPhotoNotice('Your profile photo has been updated.');
+      toast.success('Profile photo updated.');
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : 'Unable to upload your photo. Please try again.');
     } finally {
@@ -669,6 +672,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       </Label>
                       <Input
                         id="profileCity"
+                        list="docket-city-options"
                         name="city"
                         type="text"
                         autoComplete="address-level2"

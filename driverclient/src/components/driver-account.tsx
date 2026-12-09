@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -41,6 +42,7 @@ export function DriverAccount() {
       const body = await response.json().catch(() => ({})) as { message?: string; error?: string }
       if (!response.ok) throw new Error(body.error || 'Unable to complete this request. Request a new link if yours has expired.')
       setMessage(body.message || 'Request completed.')
+      toast.success(link.token ? 'Password set.' : 'Email requested.')
       if (!link.token) {
         setRemaining(300)
         setRetryAt(Date.now() + 5 * 60 * 1000)

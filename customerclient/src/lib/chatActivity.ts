@@ -40,13 +40,13 @@ const STATUS_VARIATIONS: Record<StatusCategory, readonly string[]> = {
     'Putting on my logistics hat...',
     'Connecting the dots on your request...',
     'Consulting the delivery oracle...',
-    'Processing your request — no cardboard boxes harmed yet...',
+    'Processing your request – no cardboard boxes harmed yet...',
   ],
   get_my_shipments: [
     'Getting your shipment details...',
     'Scanning the tracking board for your packages...',
     'Rummaging through the manifests for your shipments...',
-    'Rounding up your shipments — hopefully none took the scenic route...',
+    'Rounding up your shipments – hopefully none took the scenic route...',
     'Pulling up your shipment roster...',
   ],
   get_delivery_attempt_history: [
@@ -66,9 +66,9 @@ const STATUS_VARIATIONS: Record<StatusCategory, readonly string[]> = {
   preparing: [
     'Preparing your response...',
     'Translating logistics jargon into plain English...',
-    'Wrapping up the details — neatly taped and labeled...',
+    'Wrapping up the details – neatly taped and labeled...',
     'Putting the final bow on your update...',
-    'Almost ready — just double-checking the clipboard...',
+    'Almost ready – just double-checking the clipboard...',
   ],
 };
 

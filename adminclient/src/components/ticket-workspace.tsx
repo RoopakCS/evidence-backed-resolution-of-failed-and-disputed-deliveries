@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import './ticket-workspace.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import { getAdminJson, mutateAdminJson, type ShipmentDetail } from '@/api/admin-api'
@@ -23,6 +24,10 @@ interface TicketWorkspaceProps{
 
 export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
   const [tickets, setTickets] = useState<Ticket[]>([])
+  const [loading, setLoading] = useState(true)
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [severityFilter, setSeverityFilter] = useState('all')
+  const [sortOrder, setSortOrder] = useState<'newest' | 'severity' | 'number'>('newest')
   const [selected, setSelected] = useState<Ticket | null>(null)
   const [address, setAddress] = useState<ShipmentDetail | null>(null)
   const [notice, setNotice] = useState('')
@@ -38,9 +43,10 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
     getAdminJson<{ items: Ticket[]; totalPages: number }>(`/api/v1/tickets?page=${page}&pageSize=20`).then(data => {
       if (!Array.isArray(data.items)) throw new Error('Ticket service returned an unexpected response. Check the ticket API proxy.')
       if (active) { setError(''); setTickets(data.items); setPages(data.totalPages); onTicketsLoaded?.(data.items); }
-    }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'Unable to load tickets.') })
+    }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'Unable to load tickets.') }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [page, version])
+  const visibleTickets = tickets.filter(ticket => (statusFilter === 'all' || ticket.status === statusFilter) && (severityFilter === 'all' || ticket.severity === severityFilter)).sort((a,b) => sortOrder === 'number' ? a.ticketNumber.localeCompare(b.ticketNumber) : sortOrder === 'severity' ? ['Critical','High','Medium','Low'].indexOf(a.severity)-['Critical','High','Medium','Low'].indexOf(b.severity) : b.ticketNumber.localeCompare(a.ticketNumber))
   async function open(id: string) {
     setBusy(true); setError('')
     try {
@@ -98,11 +104,16 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
     <Button variant="outline" type="button" disabled={busy} onClick={() => refresh(v => v + 1)}>Refresh tickets</Button></header>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    <div className="flex flex-wrap gap-docket-sm py-docket-sm">
+      <label className="grid gap-docket-xs text-sm">Status<NativeSelect value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses on this page</option>{[...new Set(tickets.map(item => item.status))].map(value => <option key={value} value={value}>{value}</option>)}</NativeSelect></label>
+      <label className="grid gap-docket-xs text-sm">Severity<NativeSelect value={severityFilter} onChange={e => setSeverityFilter(e.target.value)}><option value="all">All severities on this page</option>{[...new Set(tickets.map(item => item.severity))].map(value => <option key={value} value={value}>{value}</option>)}</NativeSelect></label>
+      <label className="grid gap-docket-xs text-sm">Sort this page<NativeSelect value={sortOrder} onChange={e => setSortOrder(e.target.value as typeof sortOrder)}><option value="newest">Newest ticket</option><option value="severity">Highest severity</option><option value="number">Ticket number</option></NativeSelect></label>
+    </div>
     <div className="table-scroll"><table><thead><tr><th>Case</th><th>Status</th><th>Delivery</th><th>Action</th></tr></thead><tbody>
-      {tickets.map(t => <tr key={t.ticketId}><td><strong>{t.ticketNumber}</strong><small>{t.title}</small></td><td>{t.status} · {t.severity}</td>
+      {loading ? [0,1,2].map(index => <tr key={index} aria-hidden="true">{[0,1,2,3].map(cell => <td key={cell}><Skeleton className="h-5 w-24" /></td>)}</tr>) : visibleTickets.map(t => <tr key={t.ticketId}><td><strong>{t.ticketNumber}</strong><small>{t.title}</small></td><td>{t.status} · {t.severity}</td>
         <td>{t.blocksDelivery ? t.status === 'Resolved' || t.status === 'Closed' ? t.nextAction === 'RetryDelivery' ? 'Retry permitted by this ticket' : 'Return parcel' : 'On hold' : 'No delivery hold'}</td>
         <td><Button variant="outline" type="button" disabled={busy} onClick={() => void open(t.ticketId)}>Review case</Button></td></tr>)}
-      {!tickets.length && <tr><td colSpan={4}>No tickets on this page.</td></tr>}
+      {!loading && !visibleTickets.length && <tr><td colSpan={4}>No tickets on this page.</td></tr>}
     </tbody></table></div>
     <div className="actions"><Button variant="outline" disabled={page <= 1 || busy} onClick={() => setPage(p => p - 1)}>Previous</Button><span>Page {page} of {Math.max(1, pages)}</span><Button variant="outline" disabled={page >= pages || busy} onClick={() => setPage(p => p + 1)}>Next</Button></div>
     {selected && <article><h3>{selected.ticketNumber}: {selected.title}</h3><p>{selected.description}</p>
@@ -110,10 +121,10 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
         <form className="ticket-address-form" key={address.id} onSubmit={e => void saveAddress(e)}><fieldset disabled={busy || selected.status === 'Resolved' || selected.status === 'Closed'}>
           <label>Address line 1<Input name="addressLine1" defaultValue={address.addressLine1} required maxLength={200} /></label>
           <label>Address line 2<Input name="addressLine2" defaultValue={address.addressLine2 ?? ''} maxLength={200} /></label>
-          <label>City<Input name="city" defaultValue={address.city} required maxLength={100} /></label>
-          <label>State<Input name="state" defaultValue={address.state} required maxLength={100} /></label>
+          <label>City<Input name="city" list="docket-city-options" defaultValue={address.city} required maxLength={100} /></label>
+          <label>State<Input name="state" list="docket-state-options" defaultValue={address.state} required maxLength={100} /></label>
           <label>Postal code<Input name="postalCode" defaultValue={address.postalCode} required maxLength={20} /></label>
-          <label>Country<Input name="country" defaultValue={address.country} required maxLength={100} /></label>
+          <label>Country<Input name="country" list="docket-country-options" defaultValue={address.country} required maxLength={100} /></label>
           <label>Destination latitude<Input name="latitude" type="number" step="any" min={-90} max={90} defaultValue={address.latitude ?? ''} /></label>
           <label>Destination longitude<Input name="longitude" type="number" step="any" min={-180} max={180} defaultValue={address.longitude ?? ''} /></label>
           <Button type="submit">Save corrected address</Button>
@@ -125,7 +136,7 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
       {proof.map(p => <div key={p.attemptId}><p><strong>{p.failureReason}: {p.failureSubReason}</strong><br />{p.attemptNote}<br />{new Date(p.capturedAt).toLocaleString()} · GPS: {p.latitude ?? 'Unavailable'}, {p.longitude ?? 'Unavailable'}</p>
         {p.media.map(m => m.downloadUrl ? <p key={m.evidenceId}><a href={m.downloadUrl} target="_blank" rel="noreferrer">Open {m.mediaType.startsWith('image/') ? 'photo or signature' : m.mediaType.startsWith('audio/') ? 'audio note' : 'evidence'}</a></p> : <p key={m.evidenceId}>Evidence download unavailable</p>)}
       </div>)}
-      <h4>Case timeline</h4><ol>{selected.events?.map(e => <li key={e.eventId}>{new Date(e.createdAt).toLocaleString()} — {e.description}</li>)}</ol>
+      <h4>Case timeline</h4><ol>{selected.events?.map(e => <li key={e.eventId}>{new Date(e.createdAt).toLocaleString()} – {e.description}</li>)}</ol>
       {selected.status !== 'Resolved' && selected.status !== 'Closed' ? <form onSubmit={e => void resolve(e)}><fieldset disabled={busy}>
         {selected.blocksDelivery && <label>Next action<NativeSelect name="nextAction" required><option value="">Choose an action</option><option value="RetryDelivery">Retry delivery</option><option value="ReturnParcel">Return parcel</option></NativeSelect></label>}
         <label>Resolution explanation<Textarea name="resolution" required maxLength={4000} placeholder="Describe the correction or the customer's confirmed decision." /></label>

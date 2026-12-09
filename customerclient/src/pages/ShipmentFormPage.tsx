@@ -26,6 +26,7 @@ import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
 import { type ShipmentWriteRequest } from '../types/shipment';
 import { cn } from '../lib/utils';
+import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
 import { firstShipmentErrorStep, shipmentSteps, validateShipmentForm, type ShipmentFormErrors, type ShipmentFormValues } from '../lib/shipment-form';
 
 interface ShipmentFormPageProps {
@@ -72,6 +73,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const lastStep = step === shipmentSteps.length - 1;
   const [values, setValues] = useState<ShipmentFormValues>(emptyFormValues);
+  const [phoneCode, setPhoneCode] = useState('+91');
   const [fieldErrors, setFieldErrors] = useState<ShipmentFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -128,7 +130,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
     try {
       const payload: ShipmentWriteRequest = {
         recipientName: values.recipientName.trim(),
-        recipientPhone: values.recipientPhone.trim(),
+        recipientPhone: phoneWithCode(phoneCode, values.recipientPhone),
         addressLine1: values.addressLine1.trim(),
         addressLine2: values.addressLine2.trim(),
         city: values.city.trim(),
@@ -169,8 +171,10 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
     return (
       <Field key={field} data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id}>{shipmentFieldLabels[field]}</FieldLabel>
+        {field === 'recipientPhone' && <select aria-label="Recipient phone country code" value={phoneCode} onChange={event => setPhoneCode(event.target.value)} disabled={isSaving} className="min-h-11 w-full rounded-lg border border-border bg-background px-docket-sm text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}
         <Input
           id={id}
+          list={field === 'country' ? 'docket-country-options' : field === 'state' ? 'docket-state-options' : field === 'city' ? 'docket-city-options' : undefined}
           name={field}
           type={options.type ?? 'text'}
           value={values[field]}

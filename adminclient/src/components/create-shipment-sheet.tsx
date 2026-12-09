@@ -9,6 +9,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneField } from '@/components/phone-field'
+import { phoneWithCode } from '../../../pwa/form-options'
 import {
   Dialog,
   DialogContent,
@@ -59,7 +61,7 @@ export function CreateShipmentSheet({
     const body = {
       customerId: formValue(form, 'customerId'),
       recipientName: formValue(form, 'recipientName'),
-      recipientPhone: formValue(form, 'recipientPhone'),
+      recipientPhone: phoneWithCode(formValue(form, 'recipientPhoneCountryCode'), formValue(form, 'recipientPhone')),
       addressLine1: formValue(form, 'addressLine1'),
       addressLine2: formValue(form, 'addressLine2') || null,
       city: formValue(form, 'city'),
@@ -140,13 +142,7 @@ export function CreateShipmentSheet({
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-recipient-phone">Recipient phone</FieldLabel>
-                <Input
-                  id="create-recipient-phone"
-                  name="recipientPhone"
-                  type="tel"
-                  maxLength={20}
-                  required
-                />
+                <PhoneField id="create-recipient-phone" name="recipientPhone" />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-address-line-1">Address line 1</FieldLabel>
@@ -158,11 +154,11 @@ export function CreateShipmentSheet({
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-city">City</FieldLabel>
-                <Input id="create-city" name="city" maxLength={100} required />
+                <Input id="create-city" list="docket-city-options" name="city" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-state">State</FieldLabel>
-                <Input id="create-state" name="state" maxLength={100} required />
+                <Input id="create-state" list="docket-state-options" name="state" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-postal-code">Postal code</FieldLabel>
@@ -170,7 +166,7 @@ export function CreateShipmentSheet({
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-country">Country</FieldLabel>
-                <Input id="create-country" name="country" maxLength={100} required />
+                <Input id="create-country" list="docket-country-options" name="country" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-latitude">Latitude (optional)</FieldLabel>

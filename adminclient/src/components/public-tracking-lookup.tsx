@@ -21,7 +21,7 @@ import { Separator } from '@/components/ui/separator'
 
 function formatDate(value: string) {
   const date = new Date(value)
-  if (!value || Number.isNaN(date.getTime())) return '—'
+  if (!value || Number.isNaN(date.getTime())) return '–'
   return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -155,7 +155,7 @@ export function PublicTrackingLookup() {
                   <dd className="font-medium text-foreground">
                     {[tracking.city, tracking.state, tracking.country]
                       .filter(Boolean)
-                      .join(', ') || '—'}
+                      .join(', ') || '–'}
                   </dd>
                 </div>
               </dl>
