@@ -6,7 +6,6 @@ import {
   LogOut,
   RotateCcw,
   Search,
-  Sliders,
   Truck,
   UserCog,
   Users,
@@ -153,7 +152,6 @@ export function AdminShell({
           icon: LifeBuoy,
           badge: counts.openTickets > 0 ? counts.openTickets : undefined,
         },
-        { id: 'rules', label: 'Exception Rules', icon: Sliders },
       ]
 
   const toolItems: NavItem[] = [
@@ -199,7 +197,7 @@ export function AdminShell({
           )}
 
           <SidebarGroup>
-            <SidebarGroupLabel>Support &amp; Rules</SidebarGroupLabel>
+            <SidebarGroupLabel>Support</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
                 {supportItems.map((item) => (

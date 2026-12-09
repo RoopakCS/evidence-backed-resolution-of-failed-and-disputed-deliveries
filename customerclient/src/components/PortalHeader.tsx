@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { ChevronRight, ChevronsUpDown, LogOut, Menu, MessageSquare, Package, PanelLeftClose, PanelLeftOpen, Search, UserRound } from 'lucide-react';
 import { Alert } from './ui/alert';
 import { DocketLogo } from './DocketLogo';
 import {
@@ -129,23 +129,6 @@ function ProfileMenu({ session, collapsed = false, onNavigate, onRequestSignOut 
               <span className="flex-1">Account details</span>
               <ChevronRight aria-hidden="true" />
             </Link>
-          </DropdownMenuItem>
-          {/* These settings have no existing routes or API integration. */}
-          <DropdownMenuItem disabled>
-            <Bell aria-hidden="true" />
-            <span className="flex flex-1 flex-col">
-              <span>Notification preferences</span>
-              <span className="text-xs">Not available yet</span>
-            </span>
-            <ChevronRight aria-hidden="true" />
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled>
-            <ShieldCheck aria-hidden="true" />
-            <span className="flex flex-1 flex-col">
-              <span>Security</span>
-              <span className="text-xs">Not available yet</span>
-            </span>
-            <ChevronRight aria-hidden="true" />
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
