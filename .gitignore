@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 *.swp
 
 secrets.json
+
+**/bin/
+**/obj/
