@@ -377,7 +377,7 @@ export function DispatchWorkspace({
                         <NativeSelectOption value="">Choose a driver</NativeSelectOption>
                         {drivers.map((driver) => (
                           <NativeSelectOption key={driver.id} value={driver.id}>
-                            {driver.firstName} {driver.lastName} — {driver.email}
+                            {driver.firstName} {driver.lastName} – {driver.email}
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>

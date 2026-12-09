@@ -109,6 +109,8 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
   const [shipments, setShipments] = useState<ShipmentSummary[]>([]);
   const [roleFilter, setRoleFilter] = useState<'all' | 'sender' | 'receiver'>('all');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'expected' | 'tracking'>('newest');
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -177,6 +179,8 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
     return { all: shipments.length, sent, receiving };
   }, [shipments]);
 
+  const availableStatuses = useMemo(() => [...new Set(shipments.map(shipment => shipment.status))].sort(), [shipments]);
+
   const filteredShipments = useMemo(() => {
     const byRole = shipments.filter((shipment) => {
       if (roleFilter === 'sender') return shipment.callerRole !== 'Receiver';
@@ -185,9 +189,7 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
     });
 
     const query = search.trim().toLocaleLowerCase();
-    if (!query) return byRole;
-
-    return byRole.filter((shipment) =>
+    const bySearch = !query ? byRole : byRole.filter((shipment) =>
       [
         shipment.trackingNumber,
         shipment.recipientName,
@@ -199,7 +201,15 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         .toLocaleLowerCase()
         .includes(query),
     );
-  }, [roleFilter, search, shipments]);
+    const filtered = bySearch.filter(shipment => statusFilter === 'all' || shipment.status === statusFilter);
+    return [...filtered].sort((a, b) => sortOrder === 'tracking'
+      ? a.trackingNumber.localeCompare(b.trackingNumber)
+      : sortOrder === 'expected'
+        ? Date.parse(a.expectedDeliveryDate) - Date.parse(b.expectedDeliveryDate)
+        : sortOrder === 'oldest'
+          ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
+          : Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }, [roleFilter, search, shipments, statusFilter, sortOrder]);
 
   return (
     <div className="min-h-svh bg-page-background portal-shell">
@@ -290,6 +300,18 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
               })}
             </div>
 
+            <div className="flex flex-wrap gap-docket-sm">
+              <label className="grid gap-docket-xs text-sm text-muted-foreground">Status
+                <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-docket-sm text-foreground">
+                  <option value="all">All statuses</option>{availableStatuses.map(status => <option key={status} value={status}>{formatStatus(status)}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-docket-xs text-sm text-muted-foreground">Sort
+                <select value={sortOrder} onChange={event => setSortOrder(event.target.value as typeof sortOrder)} className="min-h-11 rounded-lg border border-border bg-background px-docket-sm text-foreground">
+                  <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="expected">Expected delivery</option><option value="tracking">Tracking number</option>
+                </select>
+              </label>
+            </div>
             <div className="w-full sm:max-w-sm">
               <label htmlFor="shipment-search" className="sr-only">
                 Search shipments

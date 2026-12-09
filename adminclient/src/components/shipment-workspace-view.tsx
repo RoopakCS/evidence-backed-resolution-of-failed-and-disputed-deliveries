@@ -51,6 +51,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneField } from '@/components/phone-field'
+import { phoneWithCode } from '../../../pwa/form-options'
 import {
   NativeSelect,
   NativeSelectOption,
@@ -105,9 +107,9 @@ function humanize(value: string) {
 }
 
 function formatDate(value: string | null | undefined) {
-  if (!value) return '—'
+  if (!value) return '–'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '–'
   return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -297,7 +299,7 @@ export function ShipmentWorkspaceView({
       'PUT',
       {
         recipientName: formText(form, 'recipientName'),
-        recipientPhone: formText(form, 'recipientPhone'),
+        recipientPhone: phoneWithCode(formText(form, 'recipientPhoneCountryCode'), formText(form, 'recipientPhone')),
         addressLine1: formText(form, 'addressLine1'),
         addressLine2: formText(form, 'addressLine2') || null,
         city: formText(form, 'city'),
@@ -609,7 +611,7 @@ export function ShipmentWorkspaceView({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-recipient-phone`}>Recipient phone</FieldLabel>
-                          <Input id={`${prefix}-recipient-phone`} name="recipientPhone" type="tel" defaultValue={detail.recipientPhone} maxLength={20} required />
+                          <PhoneField id={`${prefix}-recipient-phone`} name="recipientPhone" defaultValue={detail.recipientPhone} />
                         </Field>
                         <Field className="sm:col-span-2">
                           <FieldLabel htmlFor={`${prefix}-address-1`}>Address line 1</FieldLabel>
@@ -621,11 +623,11 @@ export function ShipmentWorkspaceView({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-city`}>City</FieldLabel>
-                          <Input id={`${prefix}-city`} name="city" defaultValue={detail.city} maxLength={100} required />
+                          <Input id={`${prefix}-city`} name="city" list="docket-city-options" defaultValue={detail.city} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-state`}>State</FieldLabel>
-                          <Input id={`${prefix}-state`} name="state" defaultValue={detail.state} maxLength={100} required />
+                          <Input id={`${prefix}-state`} name="state" list="docket-state-options" defaultValue={detail.state} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-postal-code`}>Postal code</FieldLabel>
@@ -633,7 +635,7 @@ export function ShipmentWorkspaceView({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-country`}>Country</FieldLabel>
-                          <Input id={`${prefix}-country`} name="country" defaultValue={detail.country} maxLength={100} required />
+                          <Input id={`${prefix}-country`} name="country" list="docket-country-options" defaultValue={detail.country} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-latitude`}>Latitude</FieldLabel>

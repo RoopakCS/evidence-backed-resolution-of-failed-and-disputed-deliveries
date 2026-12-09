@@ -66,7 +66,11 @@ public class UserService : IUserService
             ? null
             : request.Address.Trim();
 
-        await _userRepository.UpdateAsync(user);
+        try { await _userRepository.UpdateAsync(user); }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ServiceException(409, "Your profile changed while saving. Reload it and try again.");
+        }
 
         return MapToUserResponse(user);
     }
@@ -196,6 +200,7 @@ public class UserService : IUserService
             Role = user.Role,
             IsActive = user.IsActive,
             Address = user.Address,
+            ProfilePhotoVersion = user.ProfilePhotoVersion,
             CreatedAt = user.CreatedAt
         };
     }

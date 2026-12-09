@@ -78,6 +78,10 @@ public class IdentityDbContext : DbContext
             entity.Property(u => u.Address)
                 .HasMaxLength(500);
 
+            entity.Property(u => u.ProfilePhotoObjectKey).HasMaxLength(500);
+            entity.Property(u => u.ProfilePhotoMediaType).HasMaxLength(50);
+            entity.Property(u => u.ProfilePhotoVersion).HasMaxLength(32).IsConcurrencyToken();
+
             entity.Property(u => u.Role)
                 .HasConversion<string>()
                 .HasMaxLength(20);

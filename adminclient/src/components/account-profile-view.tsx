@@ -25,6 +25,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneField } from '@/components/phone-field'
+import { phoneWithCode } from '../../../pwa/form-options'
 import {
   NativeSelect,
   NativeSelectOption,
@@ -102,7 +104,7 @@ export function AccountProfileView({
       const updated = await mutateAdminJson<UserProfile>('/api/users/me', 'PUT', {
         firstName: value(form, 'firstName'),
         lastName: value(form, 'lastName'),
-        phoneNumber: value(form, 'phoneNumber'),
+        phoneNumber: phoneWithCode(value(form, 'phoneNumberCountryCode'), value(form, 'phoneNumber')),
         address: value(form, 'address') || null,
       })
       setProfile(updated)
@@ -204,14 +206,7 @@ export function AccountProfileView({
             </div>
             <Field>
               <FieldLabel htmlFor="admin-profile-phone">Phone number</FieldLabel>
-              <Input
-                id="admin-profile-phone"
-                name="phoneNumber"
-                type="tel"
-                defaultValue={profile.phoneNumber}
-                maxLength={20}
-                required
-              />
+              <PhoneField id="admin-profile-phone" name="phoneNumber" defaultValue={profile.phoneNumber} />
             </Field>
             <Field>
               <FieldLabel htmlFor="admin-profile-address">Address</FieldLabel>

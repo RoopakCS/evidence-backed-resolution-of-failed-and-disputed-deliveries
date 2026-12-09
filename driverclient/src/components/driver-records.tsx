@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Camera, ChevronDown, Clock3, ExternalLink, LoaderCircle, RefreshCw, User } from 'lucide-react'
+import { toast } from 'sonner'
+import { Camera, ChevronDown, Clock3, LoaderCircle, RefreshCw, User } from 'lucide-react'
 import { getAttemptEvidence, getDriverAssignmentHistory, getDriverAttempts, getDriverProfile, updateDriverAvailability, type DeliveryAttempt, type DeliveryEvidence, type DriverProfile, type DriverSession } from '@/api/driverApi'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
@@ -58,9 +59,7 @@ function AttemptRecord({ attempt }: { attempt: DeliveryAttempt }) {
     {evidence && <div className="history-evidence" aria-live="polite">
       {evidence.some(item => item.contentHash) ? <ul aria-label="Attempt evidence">
         {evidence.filter(item => item.contentHash).map(item => <li key={item.evidenceId}>
-          {item.downloadUrl ? <Button variant="outline" render={<a href={item.downloadUrl} target="_blank" rel="noopener noreferrer" />}>
-            <ExternalLink data-icon="inline-start" aria-hidden="true" />Open {formatEvidenceType(item.evidenceType)}
-          </Button> : <span className="muted">{formatEvidenceType(item.evidenceType)} unavailable</span>}
+          {item.downloadUrl && item.mediaType.startsWith('image/') ? <figure className="history-evidence-item"><img src={item.downloadUrl} alt={`${formatEvidenceType(item.evidenceType)} for this delivery attempt`} loading="lazy" referrerPolicy="no-referrer" /><figcaption>{formatEvidenceType(item.evidenceType)}</figcaption></figure> : item.downloadUrl && item.mediaType.startsWith('audio/') ? <div className="history-evidence-item"><span>{formatEvidenceType(item.evidenceType)}</span><audio controls preload="none" src={item.downloadUrl}>Audio playback unavailable.</audio></div> : <span className="muted">{formatEvidenceType(item.evidenceType)} unavailable</span>}
         </li>)}
       </ul> : <p className="muted">No verified evidence available</p>}
     </div>}
@@ -125,7 +124,7 @@ export function DriverProfileScreen({ session, onLogout }: { session: DriverSess
   async function changeAvailability() {
     if (!profile) return
     setBusy(true); setError('')
-    try { setProfile(await updateDriverAvailability(profile.availabilityStatus === 'Available' ? 'Unavailable' : 'Available')) }
+    try { const updated = await updateDriverAvailability(profile.availabilityStatus === 'Available' ? 'Unavailable' : 'Available'); setProfile(updated); toast.success(`Availability set to ${updated.availabilityStatus.toLowerCase()}.`) }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to update availability.') }
     finally { setBusy(false) }
   }

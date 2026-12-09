@@ -20,6 +20,10 @@ public class User
 
     public Role Role { get; set; } = Role.Customer;
 
+    public string? ProfilePhotoObjectKey { get; set; }
+    public string? ProfilePhotoMediaType { get; set; }
+    public string? ProfilePhotoVersion { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -9,6 +9,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneField } from '@/components/phone-field'
+import { phoneWithCode } from '../../../pwa/form-options'
 import { Spinner } from '@/components/ui/spinner'
 
 export function CreateDriverForm({
@@ -37,7 +39,7 @@ export function CreateDriverForm({
         firstName: text('firstName'),
         lastName: text('lastName'),
         email: text('email'),
-        phoneNumber: text('phoneNumber'),
+        phoneNumber: phoneWithCode(text('phoneNumberCountryCode'), text('phoneNumber')),
         role: 'Driver',
         driverProfile: {
           licenseNumber: text('licenseNumber'),
@@ -92,14 +94,7 @@ export function CreateDriverForm({
           </Field>
           <Field>
             <FieldLabel htmlFor="driver-phone">Phone number</FieldLabel>
-            <Input
-              id="driver-phone"
-              name="phoneNumber"
-              type="tel"
-              maxLength={20}
-              required
-              autoComplete="off"
-            />
+            <PhoneField id="driver-phone" name="phoneNumber" />
           </Field>
           <Field>
             <FieldLabel htmlFor="driver-license">Licence number</FieldLabel>

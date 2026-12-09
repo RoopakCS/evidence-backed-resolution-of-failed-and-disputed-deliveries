@@ -228,6 +228,7 @@ public class AuthService : IAuthService
             Role = user.Role,
             IsActive = user.IsActive,
             Address = user.Address,
+            ProfilePhotoVersion = user.ProfilePhotoVersion,
             CreatedAt = user.CreatedAt
         };
     }

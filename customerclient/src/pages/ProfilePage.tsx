@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useProfilePhoto } from '../hooks/useProfilePhoto';
+import { toast } from 'sonner';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Calendar,
   Check,
@@ -9,9 +11,9 @@ import {
 } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
 import { getMyShipments } from '../api/shipmentApi';
-import { getMyProfile, updateMyProfile } from '../api/userApi';
+import { getMyProfile, updateMyProfile, uploadMyProfilePhoto } from '../api/userApi';
 import { Alert } from '../components/ui/alert';
-import { Avatar, AvatarFallback } from '../components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -243,6 +245,11 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoPending = useRef(false);
+  const profilePhotoUrl = useProfilePhoto(profileUser.profilePhotoVersion, profileUser.id);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -337,6 +344,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
       setValues(nextValues);
       setFieldErrors({});
       setSaveMessage('Your profile has been updated.');
+      toast.success('Profile updated.');
     } catch (error) {
       if (error instanceof AuthApiError) {
         if (error.fieldErrors) {
@@ -348,6 +356,27 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file || photoPending.current) return;
+    photoPending.current = true;
+    setIsUploadingPhoto(true);
+    setPhotoNotice(null);
+    setPhotoError(null);
+    try {
+      const updated = await uploadMyProfilePhoto(file);
+      setProfileUser(updated);
+      setPhotoNotice('Your profile photo has been updated.');
+      toast.success('Profile photo updated.');
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : 'Unable to upload your photo. Please try again.');
+    } finally {
+      photoPending.current = false;
+      setIsUploadingPhoto(false);
     }
   };
 
@@ -386,6 +415,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
             <div className="flex min-w-0 items-center gap-docket-lg">
               <div className="relative shrink-0">
                 <Avatar className="size-20 bg-secondary text-primary">
+                  <AvatarImage src={profilePhotoUrl} alt="Your profile photo" className="object-cover" />
                   <AvatarFallback className="font-display text-2xl font-medium">
                     {initials}
                   </AvatarFallback>
@@ -420,21 +450,22 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                setPhotoNotice('Profile photo uploads are not available yet.')
-              }
-            >
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Change photo
-            </Button>
+            <div className="flex flex-col items-start gap-docket-xs">
+              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp"
+                aria-label="Profile photo" className="hidden" onChange={(event) => { void handlePhotoChange(event); }}
+                disabled={isUploadingPhoto || isLoading || isSaving} />
+              <Button type="button" variant="outline" disabled={isUploadingPhoto || isLoading || isSaving}
+                onClick={() => photoInput.current?.click()}>
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                {isUploadingPhoto ? 'Uploading photo…' : 'Change photo'}
+              </Button>
+              <span className="text-xs text-muted-foreground">JPEG, PNG or WebP · Up to 5 MB</span>
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
             <CardContent className="p-0">
-              {(formError || saveMessage || photoNotice) && (
+              {(formError || saveMessage || photoNotice || photoError) && (
                 <div className="border-b border-border px-docket-lg py-docket-md sm:px-docket-xl">
                   {formError && <Alert variant="destructive">{formError}</Alert>}
                   {saveMessage && (
@@ -443,6 +474,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       {saveMessage}
                     </Alert>
                   )}
+                  {photoError && <Alert variant="destructive" role="alert">{photoError}</Alert>}
                   {photoNotice && (
                     <Alert role="status">{photoNotice}</Alert>
                   )}
@@ -640,6 +672,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       </Label>
                       <Input
                         id="profileCity"
+                        list="docket-city-options"
                         name="city"
                         type="text"
                         autoComplete="address-level2"

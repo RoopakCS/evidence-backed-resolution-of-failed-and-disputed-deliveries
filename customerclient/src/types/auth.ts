@@ -46,6 +46,7 @@ export interface UserResponse {
   isActive: boolean;
   address?: string | null;
   createdAt?: string;
+  profilePhotoVersion?: string | null;
 }
 
 export interface LoginResponse {

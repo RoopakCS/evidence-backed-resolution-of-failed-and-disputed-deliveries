@@ -1,3 +1,4 @@
+import { DocketLogo } from '../components/DocketLogo';
 import { Link } from 'react-router-dom';
 import { Bell, LaptopMinimal, Menu, Search, ShieldCheck, Ticket, Truck } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -18,7 +19,7 @@ export function LandingPage() {
       <header className="border-b border-border/60 bg-background/90">
         <div className="mx-auto flex min-h-20 max-w-[1440px] items-center justify-between gap-docket-md px-docket-md sm:px-docket-xl lg:px-docket-2xl">
           <Link to="/" aria-label="Docket home" className="flex shrink-0 items-center gap-docket-sm rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="grid size-11 place-items-center rounded-xl bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">D</span>
+            <DocketLogo className="size-10 shrink-0" />
             <span className="font-display text-2xl font-semibold">Docket</span>
           </Link>
 
@@ -31,7 +32,7 @@ export function LandingPage() {
             <SheetContent side="right" className="max-w-[calc(100vw-32px)] gap-0 overflow-y-auto px-docket-lg pt-docket-xl pb-[max(var(--space-lg),env(safe-area-inset-bottom))] data-[side=right]:w-[320px]">
               <SheetHeader className="gap-docket-md p-0">
                 <SheetTitle className="flex items-center gap-docket-sm pr-docket-xl">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">D</span>
+                  <DocketLogo className="size-10 shrink-0" />
                   <span className="font-display text-2xl font-semibold">Docket</span>
                 </SheetTitle>
                 <SheetDescription>Sign in to manage your deliveries, or create your customer account.</SheetDescription>

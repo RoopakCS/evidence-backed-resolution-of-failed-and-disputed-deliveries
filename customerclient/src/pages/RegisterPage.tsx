@@ -16,6 +16,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from '../components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import type { LoginResponse } from '../types/auth';
+import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
 
 interface RegisterPageProps {
   onSuccess: (session: LoginResponse) => void;
@@ -93,6 +94,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   const [searchParams] = useSearchParams();
   const claimToken = searchParams.get('claimToken')?.trim() ?? '';
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
+  const [phoneCode, setPhoneCode] = useState('+91');
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -127,7 +129,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
         email: values.email.trim(),
-        phoneNumber: values.phoneNumber.trim(),
+        phoneNumber: phoneWithCode(phoneCode, values.phoneNumber),
         password: values.password,
       });
       setValues(INITIAL_VALUES);
@@ -181,10 +183,11 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             </Field>
             {([
               { key: 'email', label: 'Email address', type: 'email', complete: 'email', placeholder: 'e.g., priya@example.com', icon: Mail },
-              { key: 'phoneNumber', label: 'Phone number', type: 'tel', complete: 'tel', placeholder: 'e.g., +91 98765 43210', icon: Phone },
+              { key: 'phoneNumber', label: 'Phone number', type: 'tel', complete: 'tel', placeholder: 'e.g., 98765 43210', icon: Phone },
             ] as const).map(({ key, label, type, complete, placeholder, icon: Icon }) => (
               <Field key={key} data-invalid={Boolean(fieldErrors[key] || (values[key].trim() && validateForm(values)[key]))}>
                 <FieldLabel htmlFor={key}>{label} <span className="text-destructive">*</span></FieldLabel>
+                {key === 'phoneNumber' && <select aria-label="Phone country code" value={phoneCode} onChange={event => setPhoneCode(event.target.value)} disabled={isSubmitting} className="mb-docket-xs min-h-11 w-full rounded-lg border border-border bg-background px-docket-sm text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}
                 <InputGroup className="h-11">
                   <InputGroupAddon><Icon aria-hidden="true" /></InputGroupAddon>
                   <InputGroupInput id={key} name={key} type={type} autoComplete={complete} placeholder={placeholder} value={values[key]}

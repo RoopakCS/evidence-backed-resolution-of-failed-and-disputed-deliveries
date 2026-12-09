@@ -3,6 +3,8 @@ import { FileCheck2, ArrowLeft, RefreshCw, Check, ArrowRight } from 'lucide-reac
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DocketLogo } from '@/components/docket-logo'
+import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options'
+import { toast } from 'sonner'
 type Application = { id: string; status: string; submittedAt: string; rejectionReason: string | null }
 const storageKey = 'docket-driver-application'
 function receipt(): {id?: string; key: string} {
@@ -74,12 +76,15 @@ export function DriverApplication() {
     if (step < 3) {
       if (!validateStep(step)) return
       const values = new FormData(event.currentTarget)
+      values.set('phoneNumber', phoneWithCode(String(values.get('phoneCountryCode') || '+91'), String(values.get('phoneNumber') || '')))
       setReview(Object.fromEntries(Array.from(values.entries()).filter(([, value]) => typeof value === 'string') as [string, string][]))
       setStep(current => current + 1)
       return
     }
     for (let index = 0; index <= 3; index++) if (!validateStep(index)) return
     const form = new FormData(event.currentTarget)
+    form.set('phoneNumber', phoneWithCode(String(form.get('phoneCountryCode') || '+91'), String(form.get('phoneNumber') || '')))
+    form.delete('phoneCountryCode')
     for (const name of ['licence', 'aadhaar']) {
       const file = form.get(name)
       if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024 || !['image/png', 'image/jpeg', 'application/pdf'].includes(file.type)) {
@@ -97,7 +102,7 @@ export function DriverApplication() {
     } catch(e) { setError(e instanceof Error ? e.message : 'Unable to submit your application') }
     finally { setBusy(false) }
   }
-  const field = (name: string, label: string, maxLength: number, type = 'text') => <label className="grid gap-docket-sm text-sm font-medium">{label}<Input required name={name} type={type} maxLength={maxLength} className="min-h-11" autoComplete={name === 'email' ? 'email' : name === 'phoneNumber' ? 'tel' : undefined}/></label>
+  const field = (name: string, label: string, maxLength: number, type = 'text') => <label className="grid gap-docket-sm text-sm font-medium">{label}{name === 'phoneNumber' && <select name="phoneCountryCode" aria-label="Phone country code" defaultValue="+91" className="min-h-11 rounded-lg border border-border bg-background px-docket-sm text-sm">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}<Input required name={name} type={type} maxLength={maxLength} className="min-h-11" autoComplete={name === 'email' ? 'email' : name === 'phoneNumber' ? 'tel-national' : undefined}/></label>
   return <main className="min-h-svh bg-page-background px-docket-md py-docket-xl sm:px-docket-lg"><div className="mx-auto max-w-3xl space-y-docket-lg">
     <header className="flex items-center justify-between gap-docket-md"><a href={import.meta.env.BASE_URL} className="flex items-center gap-docket-sm font-heading text-xl font-semibold"><DocketLogo className="size-8"/>Docket <span className="text-sm font-normal text-muted-foreground">Driver</span></a><a href={import.meta.env.BASE_URL} className="inline-flex items-center gap-docket-sm text-sm text-primary underline"><ArrowLeft className="size-4"/>Sign in</a></header>
     <div><h1 className="font-heading text-2xl font-semibold">{saved.id ? 'Your driver application' : 'Apply to drive with Docket'}</h1><p className="mt-docket-sm text-muted-foreground">Submit your details and documents. An administrator reviews your application before you can activate a driver account.</p></div>
@@ -108,7 +113,7 @@ export function DriverApplication() {
       {application?.status === 'Pending' && <p>Your documents are awaiting review. This application does not give access to driver deliveries.</p>}
       {application?.status === 'Rejected' && <div className="space-y-docket-sm"><h3 className="font-semibold">Application rejected</h3><p>{application.rejectionReason}</p><p className="text-sm text-muted-foreground">This decision is final. The application cannot be reopened or resubmitted.</p></div>}
       {application?.status === 'Approved' && <div className="space-y-docket-md"><p>Your application is approved. Check your email for the activation link to set your password.</p><a className="text-primary underline" href={`${import.meta.env.BASE_URL}account`}>Activate account or request another link</a></div>}
-      <div className="border-t border-border pt-docket-md"><p className="mb-docket-sm text-sm text-muted-foreground">Keep your tracking link private. Anyone with this link can view the application decision.</p><Input aria-label="Private tracking link" readOnly value={`${location.origin}${import.meta.env.BASE_URL}apply#application=${saved.id}&key=${saved.key}`} onFocus={e => e.target.select()} className="mb-docket-md min-h-11"/><Button variant="outline" className="min-h-11" onClick={async () => { try { await navigator.clipboard.writeText(`${location.origin}${import.meta.env.BASE_URL}apply#application=${saved.id}&key=${saved.key}`); setNotice('Private tracking link copied') } catch { setError('Clipboard access is unavailable. Use this browser to check your application.') } }}>Copy private tracking link</Button></div>
+      <div className="border-t border-border pt-docket-md"><p className="mb-docket-sm text-sm text-muted-foreground">Keep your tracking link private. Anyone with this link can view the application decision.</p><Input aria-label="Private tracking link" readOnly value={`${location.origin}${import.meta.env.BASE_URL}apply#application=${saved.id}&key=${saved.key}`} onFocus={e => e.target.select()} className="mb-docket-md min-h-11"/><Button variant="outline" className="min-h-11" onClick={async () => { try { await navigator.clipboard.writeText(`${location.origin}${import.meta.env.BASE_URL}apply#application=${saved.id}&key=${saved.key}`); setNotice('Private tracking link copied'); toast.success('Private tracking link copied') } catch { setError('Clipboard access is unavailable. Use this browser to check your application.') } }}>Copy private tracking link</Button></div>
     </section> : <form ref={formRef} noValidate onSubmit={e => void submit(e)} className="rounded-xl border border-border bg-card p-docket-lg shadow-card" aria-busy={busy}>
       <nav aria-label="Registration progress" className="mb-docket-lg">
         <ol className="grid grid-cols-4 gap-docket-sm">{steps.map((title, index) => <li key={title} aria-current={step === index ? 'step' : undefined} className={`border-b-2 pb-docket-md text-xs sm:text-sm ${index === step ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>

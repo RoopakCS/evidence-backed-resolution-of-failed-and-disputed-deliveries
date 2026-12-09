@@ -20,5 +20,7 @@ public class UserResponse
 
     public string? Address { get; set; }
 
+    public string? ProfilePhotoVersion { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }
