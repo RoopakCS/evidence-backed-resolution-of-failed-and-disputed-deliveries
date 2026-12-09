@@ -130,7 +130,11 @@ builder.Services.AddDocketMessaging(builder.Configuration).AddOutboxPublisher<Id
 builder.Services.AddScoped<DriverAccountService>();
 builder.Services.Configure<Docket.Security.Storage.EvidenceStorageSettings>(builder.Configuration.GetSection("EvidenceStorage"));
 builder.Services.AddHttpClient<IdentityService.Onboarding.PrivateDriverDocuments>(client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
+builder.Services.AddHttpClient<IdentityService.ProfilePhotos.PrivateProfilePhotos>(client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
 builder.Services.AddRateLimiter(options => {
+    options.AddPolicy("profile-photo", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions {
+            PermitLimit = 10, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     options.RejectionStatusCode = 429;
     options.AddPolicy("driver-account", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions {
@@ -157,8 +161,8 @@ app.UseHttpsRedirection();
 
 app.UseCors("ClientApps");
 
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");

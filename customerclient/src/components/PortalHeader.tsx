@@ -1,3 +1,4 @@
+import { useProfilePhoto } from '../hooks/useProfilePhoto';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -8,7 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from './ui/alert-dialog';
-import { Avatar, AvatarFallback } from './ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import {
@@ -56,9 +57,10 @@ function UserAvatar({ session, large = false }: { session: LoginResponse; large?
     .join('')
     .toLocaleUpperCase() || Array.from(session.user.email)[0]?.toLocaleUpperCase() || '?';
 
-  // The authenticated user contract currently has no profile-image field.
+  const photoUrl = useProfilePhoto(session.user.profilePhotoVersion, session.user.id);
   return (
     <Avatar className={cn('shrink-0', large ? 'size-12' : 'size-10')} aria-hidden="true">
+      <AvatarImage src={photoUrl} alt="" className="object-cover" />
       <AvatarFallback>{initials}</AvatarFallback>
     </Avatar>
   );
@@ -222,7 +224,7 @@ export function PortalHeader({ session, activePage, onSignOut, mobileActions }: 
                 onClick={() => setDesktopCollapsed(false)}
                 className="group/expand grid size-10 shrink-0 place-items-center rounded-lg bg-primary font-display text-xl font-bold text-primary-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:bg-secondary focus-visible:text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
-                <span className="group-hover/expand:hidden group-focus-visible/expand:hidden" aria-hidden="true">D</span>
+                <DocketLogo className="size-8 text-primary-foreground group-hover/expand:hidden group-focus-visible/expand:hidden" />
                 <PanelLeftOpen className="hidden size-5 group-hover/expand:block group-focus-visible/expand:block" aria-hidden="true" />
               </button>
             </TooltipTrigger>
