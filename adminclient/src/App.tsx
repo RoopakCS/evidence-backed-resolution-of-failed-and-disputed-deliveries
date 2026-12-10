@@ -17,6 +17,7 @@ import { listTickets, type Ticket } from '@/api/ticket-api'
 import { AccountProfileView } from '@/components/account-profile-view'
 import { AdminLogin } from '@/components/admin-login'
 import { AdminShell, type AdminViewId } from '@/components/admin-shell'
+import { CustomersView } from '@/components/customers-view'
 import { DispatchWorkspace } from '@/components/dispatch-workspace'
 import { DriversView } from '@/components/drivers-view'
 import { ExceptionRulesPanel } from '@/components/exception-rules-panel'
@@ -45,6 +46,7 @@ const VIEW_PATHS: Record<AdminViewId, string> = {
   dispatch: '/dispatch',
   'hub-returns': '/hub-returns',
   drivers: '/drivers',
+  customers: '/customers',
   tickets: '/tickets',
   rules: '/rules',
   tracking: '/tracking',
@@ -518,6 +520,24 @@ export default function App() {
                   await refresh()
                 }}
               /></div>
+            )
+          }
+        />
+        <Route
+          path="/customers"
+          element={
+            isSupportAgent ? (
+              <Navigate to="/tickets" replace />
+            ) : (
+              <CustomersView
+                shipments={data.shipments}
+                tickets={tickets}
+                onUnauthorized={() => {
+                  clearAdminSession()
+                  setSession(null)
+                  setNotice('Your session expired. Sign in again.')
+                }}
+              />
             )
           }
         />
