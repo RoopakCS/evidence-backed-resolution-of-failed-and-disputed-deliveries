@@ -36,6 +36,7 @@ function getStatusMeta(status: string): { tone: Tone; Icon: typeof Clock } {
     case 'Available':
     case 'Approved':
     case 'Completed':
+    case 'Active':
       return { tone: 'success', Icon: CheckCircle2 }
     case 'OutForDelivery':
     case 'InTransit':
@@ -64,6 +65,7 @@ function getStatusMeta(status: string): { tone: Tone; Icon: typeof Clock } {
       return { tone: 'danger', Icon: ShieldAlert }
     case 'Cancelled':
     case 'Unavailable':
+    case 'Inactive':
       return { tone: 'neutral', Icon: Ban }
     default:
       return { tone: 'neutral', Icon: PackageCheck }

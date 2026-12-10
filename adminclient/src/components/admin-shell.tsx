@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Search,
   Truck,
+  UserCheck,
   UserCog,
   Users,
 } from 'lucide-react'
@@ -45,6 +46,7 @@ export type AdminViewId =
   | 'dispatch'
   | 'hub-returns'
   | 'drivers'
+  | 'customers'
   | 'tickets'
   | 'rules'
   | 'tracking'
@@ -133,6 +135,11 @@ export function AdminShell({
           label: 'Drivers',
           icon: Users,
           badge: counts.pendingDrivers > 0 ? counts.pendingDrivers : undefined,
+        },
+        {
+          id: 'customers',
+          label: 'Customers',
+          icon: UserCheck,
         },
       ]
 

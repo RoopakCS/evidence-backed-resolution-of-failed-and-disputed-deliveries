@@ -17,6 +17,9 @@ export interface AdminSession {
 export interface Shipment {
   id: string
   trackingNumber: string
+  customerId?: string
+  receiverId?: string | null
+  isReceiverClaimed?: boolean
   recipientName: string
   city: string
   state: string
@@ -94,6 +97,8 @@ export interface UserProfile {
   role: string
   isActive: boolean
   address: string | null
+  profilePhotoVersion?: string | null
+  createdAt?: string
 }
 
 export interface DriverProfile {
