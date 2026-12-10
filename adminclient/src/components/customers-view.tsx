@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   ArrowUpRight,
   Calendar,
   Camera,
-  Eye,
+  ChevronDown,
+  ChevronUp,
   LifeBuoy,
   Mail,
   MapPin,
@@ -58,13 +59,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Separator } from '@/components/ui/separator'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -112,7 +106,7 @@ export function CustomersView({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('newest')
 
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<UserProfile | null>(null)
 
   const loadCustomers = useCallback(async () => {
@@ -239,16 +233,9 @@ export function CustomersView({
     })
   }, [customers, search, statusFilter, sortBy, shipmentsByCustomer])
 
-  const selectedCustomer = useMemo(
-    () => customers.find((c) => c.id === selectedId) ?? null,
-    [customers, selectedId],
-  )
-  const selectedShipments = selectedCustomer
-    ? (shipmentsByCustomer.get(selectedCustomer.id) ?? [])
-    : []
-  const selectedTickets = selectedCustomer
-    ? (ticketsByCustomer.get(selectedCustomer.id) ?? [])
-    : []
+  const toggleExpanded = (customerId: string) => {
+    setExpandedId((prev) => (prev === customerId ? null : customerId))
+  }
 
   async function toggleCustomerStatus(customer: UserProfile) {
     setBusy(true)
@@ -491,81 +478,353 @@ export function CustomersView({
                     const openTickets = customerTickets.filter(
                       (t) => t.status !== 'Resolved' && t.status !== 'Closed',
                     ).length
+                    const isExpanded = expandedId === customer.id
 
                     return (
-                      <TableRow
-                        key={customer.id}
-                        className="cursor-pointer transition-colors hover:bg-muted/40"
-                        onClick={() => setSelectedId(customer.id)}
-                      >
-                        <TableCell>
-                          <div className="flex items-center gap-docket-sm">
-                            <Avatar className="size-9 shrink-0 rounded-lg">
-                              <AvatarFallback className="rounded-lg bg-secondary text-xs font-semibold text-secondary-foreground">
-                                {getInitials(customer.firstName, customer.lastName)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="font-semibold text-foreground">
-                                {customer.firstName} {customer.lastName}
-                              </div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {customer.email}
+                      <Fragment key={customer.id}>
+                        <TableRow
+                          className="cursor-pointer transition-colors hover:bg-muted/40"
+                          onClick={() => toggleExpanded(customer.id)}
+                        >
+                          <TableCell>
+                            <div className="flex items-center gap-docket-sm">
+                              <Avatar className="size-9 shrink-0 rounded-lg">
+                                <AvatarFallback className="rounded-lg bg-secondary text-xs font-semibold text-secondary-foreground">
+                                  {getInitials(customer.firstName, customer.lastName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-foreground">
+                                  {customer.firstName} {customer.lastName}
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {customer.email}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm font-medium text-foreground">
-                            {customer.phoneNumber || '–'}
-                          </div>
-                          <div className="max-w-xs truncate text-xs text-muted-foreground">
-                            {customer.address || 'No address on file'}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap items-center gap-docket-xs">
-                            <Badge variant="outline" className="tabular-nums">
-                              {customerShipments.length}{' '}
-                              {customerShipments.length === 1
-                                ? 'shipment'
-                                : 'shipments'}
-                            </Badge>
-                            {openTickets > 0 && (
-                              <Badge
-                                variant="outline"
-                                className="border-warning/30 bg-(--warning-subtle) text-warning-foreground tabular-nums"
-                              >
-                                {openTickets} open{' '}
-                                {openTickets === 1 ? 'ticket' : 'tickets'}
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm font-medium text-foreground">
+                              {customer.phoneNumber || '–'}
+                            </div>
+                            <div className="max-w-xs truncate text-xs text-muted-foreground">
+                              {customer.address || 'No address on file'}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap items-center gap-docket-xs">
+                              <Badge variant="outline" className="tabular-nums">
+                                {customerShipments.length}{' '}
+                                {customerShipments.length === 1
+                                  ? 'shipment'
+                                  : 'shipments'}
                               </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge
-                            status={customer.isActive ? 'Active' : 'Inactive'}
-                          />
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                          {formatDate(customer.createdAt)}
-                        </TableCell>
-                        <TableCell
-                          className="text-right"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="min-h-10"
-                            onClick={() => setSelectedId(customer.id)}
+                              {openTickets > 0 && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-warning/30 bg-(--warning-subtle) text-warning-foreground tabular-nums"
+                                >
+                                  {openTickets} open{' '}
+                                  {openTickets === 1 ? 'ticket' : 'tickets'}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              status={customer.isActive ? 'Active' : 'Inactive'}
+                            />
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                            {formatDate(customer.createdAt)}
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(event) => event.stopPropagation()}
                           >
-                            <Eye data-icon="inline-start" aria-hidden="true" />
-                            <span>View</span>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                            <Button
+                              type="button"
+                              variant={isExpanded ? 'secondary' : 'outline'}
+                              size="sm"
+                              aria-expanded={isExpanded}
+                              className="min-h-10"
+                              onClick={() => toggleExpanded(customer.id)}
+                            >
+                              {isExpanded ? (
+                                <ChevronUp
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <ChevronDown
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{isExpanded ? 'Hide' : 'View'}</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+
+                        {isExpanded && (
+                          <TableRow className="bg-muted/30 hover:bg-muted/30">
+                            <TableCell colSpan={6} className="p-docket-lg">
+                              <div className="flex flex-col gap-docket-lg">
+                                <div className="flex flex-wrap items-center justify-between gap-docket-md">
+                                  <div className="flex flex-wrap items-center gap-docket-sm">
+                                    <span className="font-heading text-base font-semibold text-foreground">
+                                      {customer.firstName} {customer.lastName}
+                                    </span>
+                                    <StatusBadge
+                                      status={customer.isActive ? 'Active' : 'Inactive'}
+                                    />
+                                    <Badge variant="outline">{customer.role}</Badge>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant={
+                                      customer.isActive ? 'destructive' : 'default'
+                                    }
+                                    className="min-h-11"
+                                    disabled={busy}
+                                    onClick={() => setConfirmTarget(customer)}
+                                  >
+                                    {customer.isActive ? (
+                                      <>
+                                        <ShieldBan
+                                          data-icon="inline-start"
+                                          aria-hidden="true"
+                                        />
+                                        <span>Deactivate account</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ShieldCheck
+                                          data-icon="inline-start"
+                                          aria-hidden="true"
+                                        />
+                                        <span>Activate account</span>
+                                      </>
+                                    )}
+                                  </Button>
+                                </div>
+
+                                <dl className="grid gap-docket-md rounded-xl border border-border bg-card p-docket-md text-sm sm:grid-cols-2 lg:grid-cols-3">
+                                  <div>
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <UserCheck
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Customer ID</span>
+                                    </dt>
+                                    <dd className="mt-1 font-mono text-xs break-all text-foreground">
+                                      {customer.id}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <Mail
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Email</span>
+                                    </dt>
+                                    <dd className="mt-1 font-medium break-all text-foreground">
+                                      {customer.email}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <Phone
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Phone number</span>
+                                    </dt>
+                                    <dd className="mt-1 font-medium text-foreground">
+                                      {customer.phoneNumber || '–'}
+                                    </dd>
+                                  </div>
+                                  <div className="sm:col-span-2 lg:col-span-1">
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <MapPin
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Address</span>
+                                    </dt>
+                                    <dd className="mt-1 font-medium break-words text-foreground">
+                                      {customer.address || 'No address on file'}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <Calendar
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Joined</span>
+                                    </dt>
+                                    <dd className="mt-1 font-medium text-foreground">
+                                      {formatDate(customer.createdAt, true)}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <Camera
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Profile photo</span>
+                                    </dt>
+                                    <dd className="mt-1 font-medium text-foreground">
+                                      {customer.profilePhotoVersion
+                                        ? 'Uploaded'
+                                        : 'Not uploaded'}
+                                    </dd>
+                                  </div>
+                                </dl>
+
+                                <Separator />
+
+                                <div className="grid gap-docket-lg lg:grid-cols-2">
+                                  <section className="space-y-docket-sm">
+                                    <h3 className="flex items-center gap-2 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                                      <Package
+                                        className="size-4"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        Shipments ({customerShipments.length})
+                                      </span>
+                                    </h3>
+                                    {customerShipments.length === 0 ? (
+                                      <p className="rounded-xl border border-dashed border-border bg-card p-docket-md text-sm text-muted-foreground">
+                                        No shipments associated with this customer yet.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-docket-sm">
+                                        {customerShipments.map((shipment) => {
+                                          const isSender =
+                                            shipment.customerId === customer.id
+                                          return (
+                                            <div
+                                              key={shipment.id}
+                                              className="flex flex-wrap items-center justify-between gap-docket-sm rounded-xl border border-border bg-card p-docket-md text-sm"
+                                            >
+                                              <div className="min-w-0 space-y-1">
+                                                <div className="flex flex-wrap items-center gap-docket-xs">
+                                                  <span className="font-mono font-semibold text-foreground">
+                                                    {shipment.trackingNumber}
+                                                  </span>
+                                                  <Badge variant="outline">
+                                                    {isSender
+                                                      ? 'Sender'
+                                                      : 'Receiver'}
+                                                  </Badge>
+                                                  <StatusBadge
+                                                    status={shipment.status}
+                                                  />
+                                                </div>
+                                                <div className="text-xs text-muted-foreground">
+                                                  {shipment.recipientName} ·{' '}
+                                                  {shipment.city},{' '}
+                                                  {shipment.state} · Expected{' '}
+                                                  {formatDate(
+                                                    shipment.expectedDeliveryDate,
+                                                  )}
+                                                </div>
+                                              </div>
+                                              <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="min-h-10"
+                                                onClick={() =>
+                                                  navigate(
+                                                    `/shipments/${encodeURIComponent(shipment.id)}`,
+                                                  )
+                                                }
+                                              >
+                                                <span>Inspect</span>
+                                                <ArrowUpRight
+                                                  data-icon="inline-end"
+                                                  aria-hidden="true"
+                                                />
+                                              </Button>
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                    )}
+                                  </section>
+
+                                  <section className="space-y-docket-sm">
+                                    <div className="flex items-center justify-between">
+                                      <h3 className="flex items-center gap-2 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <LifeBuoy
+                                          className="size-4"
+                                          aria-hidden="true"
+                                        />
+                                        <span>
+                                          Support Tickets ({customerTickets.length})
+                                        </span>
+                                      </h3>
+                                      {customerTickets.length > 0 && (
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => navigate('/tickets')}
+                                        >
+                                          <span>Open ticket workspace</span>
+                                          <ArrowUpRight
+                                            data-icon="inline-end"
+                                            aria-hidden="true"
+                                          />
+                                        </Button>
+                                      )}
+                                    </div>
+                                    {customerTickets.length === 0 ? (
+                                      <p className="rounded-xl border border-dashed border-border bg-card p-docket-md text-sm text-muted-foreground">
+                                        No support tickets linked to this
+                                        customer&apos;s shipments.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-docket-sm">
+                                        {customerTickets.map((ticket) => (
+                                          <div
+                                            key={ticket.ticketId}
+                                            className="space-y-1.5 rounded-xl border border-border bg-card p-docket-md text-sm"
+                                          >
+                                            <div className="flex flex-wrap items-center justify-between gap-docket-xs">
+                                              <span className="font-mono text-xs font-semibold text-muted-foreground">
+                                                {ticket.ticketNumber}
+                                              </span>
+                                              <div className="flex flex-wrap items-center gap-docket-xs">
+                                                <SeverityBadge
+                                                  severity={ticket.severity}
+                                                />
+                                                <StatusBadge
+                                                  status={ticket.status}
+                                                />
+                                              </div>
+                                            </div>
+                                            <div className="font-medium text-foreground">
+                                              {ticket.title}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </section>
+                                </div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </Fragment>
                     )
                   })}
                 </TableBody>
@@ -574,259 +833,6 @@ export function CustomersView({
           )}
         </CardContent>
       </Card>
-
-      <Sheet
-        open={Boolean(selectedCustomer)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedId(null)
-        }}
-      >
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto sm:max-w-xl"
-        >
-          {selectedCustomer && (
-            <>
-              <SheetHeader className="border-b border-border pb-4">
-                <div className="flex items-start gap-docket-md pr-8">
-                  <Avatar className="size-12 shrink-0 rounded-xl">
-                    <AvatarFallback className="rounded-xl bg-secondary text-sm font-semibold text-secondary-foreground">
-                      {getInitials(
-                        selectedCustomer.firstName,
-                        selectedCustomer.lastName,
-                      )}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <SheetTitle className="font-heading text-xl font-semibold">
-                      {selectedCustomer.firstName} {selectedCustomer.lastName}
-                    </SheetTitle>
-                    <SheetDescription className="mt-1 flex flex-wrap items-center gap-docket-xs">
-                      <StatusBadge
-                        status={selectedCustomer.isActive ? 'Active' : 'Inactive'}
-                      />
-                      <Badge variant="outline">{selectedCustomer.role}</Badge>
-                    </SheetDescription>
-                  </div>
-                </div>
-              </SheetHeader>
-
-              <div className="flex flex-col gap-docket-lg p-4">
-                <section className="space-y-docket-sm">
-                  <h2 className="font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                    Account &amp; Contact Details
-                  </h2>
-                  <dl className="grid gap-docket-md rounded-xl border border-border bg-card p-docket-md text-sm sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <UserCheck className="size-3.5" aria-hidden="true" />
-                        <span>Customer ID</span>
-                      </dt>
-                      <dd className="mt-1 font-mono text-xs break-all text-foreground">
-                        {selectedCustomer.id}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Mail className="size-3.5" aria-hidden="true" />
-                        <span>Email</span>
-                      </dt>
-                      <dd className="mt-1 font-medium break-all text-foreground">
-                        {selectedCustomer.email}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Phone className="size-3.5" aria-hidden="true" />
-                        <span>Phone number</span>
-                      </dt>
-                      <dd className="mt-1 font-medium text-foreground">
-                        {selectedCustomer.phoneNumber || '–'}
-                      </dd>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <MapPin className="size-3.5" aria-hidden="true" />
-                        <span>Address</span>
-                      </dt>
-                      <dd className="mt-1 font-medium break-words text-foreground">
-                        {selectedCustomer.address || 'No address on file'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Calendar className="size-3.5" aria-hidden="true" />
-                        <span>Joined</span>
-                      </dt>
-                      <dd className="mt-1 font-medium text-foreground">
-                        {formatDate(selectedCustomer.createdAt, true)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Camera className="size-3.5" aria-hidden="true" />
-                        <span>Profile photo</span>
-                      </dt>
-                      <dd className="mt-1 font-medium text-foreground">
-                        {selectedCustomer.profilePhotoVersion
-                          ? 'Uploaded'
-                          : 'Not uploaded'}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-
-                <div className="flex flex-wrap items-center justify-between gap-docket-sm rounded-xl border border-border bg-muted/40 p-docket-md">
-                  <div className="text-sm">
-                    <div className="font-medium text-foreground">
-                      Account access
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {selectedCustomer.isActive
-                        ? 'Customer can sign in, track shipments, and chat with the assistant.'
-                        : 'Customer is deactivated and cannot sign in or refresh tokens.'}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant={selectedCustomer.isActive ? 'destructive' : 'default'}
-                    className="min-h-11"
-                    disabled={busy}
-                    onClick={() => setConfirmTarget(selectedCustomer)}
-                  >
-                    {selectedCustomer.isActive ? (
-                      <>
-                        <ShieldBan data-icon="inline-start" aria-hidden="true" />
-                        <span>Deactivate account</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck data-icon="inline-start" aria-hidden="true" />
-                        <span>Activate account</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <Separator />
-
-                <section className="space-y-docket-sm">
-                  <div className="flex items-center justify-between">
-                    <h2 className="flex items-center gap-2 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                      <Package className="size-4" aria-hidden="true" />
-                      <span>Shipments ({selectedShipments.length})</span>
-                    </h2>
-                  </div>
-                  {selectedShipments.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border p-docket-md text-sm text-muted-foreground">
-                      No shipments associated with this customer yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-docket-sm">
-                      {selectedShipments.map((shipment) => {
-                        const isSender = shipment.customerId === selectedCustomer.id
-                        return (
-                          <div
-                            key={shipment.id}
-                            className="flex flex-wrap items-center justify-between gap-docket-sm rounded-xl border border-border bg-card p-docket-md text-sm"
-                          >
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-docket-xs">
-                                <span className="font-mono font-semibold text-foreground">
-                                  {shipment.trackingNumber}
-                                </span>
-                                <Badge variant="outline">
-                                  {isSender ? 'Sender' : 'Receiver'}
-                                </Badge>
-                                <StatusBadge status={shipment.status} />
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {shipment.recipientName} · {shipment.city},{' '}
-                                {shipment.state} · Expected{' '}
-                                {formatDate(shipment.expectedDeliveryDate)}
-                              </div>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="min-h-10"
-                              onClick={() => {
-                                setSelectedId(null)
-                                navigate(
-                                  `/shipments/${encodeURIComponent(shipment.id)}`,
-                                )
-                              }}
-                            >
-                              <span>Inspect</span>
-                              <ArrowUpRight
-                                data-icon="inline-end"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </section>
-
-                <Separator />
-
-                <section className="space-y-docket-sm">
-                  <div className="flex items-center justify-between">
-                    <h2 className="flex items-center gap-2 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                      <LifeBuoy className="size-4" aria-hidden="true" />
-                      <span>Support Tickets ({selectedTickets.length})</span>
-                    </h2>
-                    {selectedTickets.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedId(null)
-                          navigate('/tickets')
-                        }}
-                      >
-                        <span>Open ticket workspace</span>
-                        <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
-                  {selectedTickets.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border p-docket-md text-sm text-muted-foreground">
-                      No support tickets linked to this customer&apos;s shipments.
-                    </p>
-                  ) : (
-                    <div className="space-y-docket-sm">
-                      {selectedTickets.map((ticket) => (
-                        <div
-                          key={ticket.ticketId}
-                          className="space-y-1.5 rounded-xl border border-border bg-card p-docket-md text-sm"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-docket-xs">
-                            <span className="font-mono text-xs font-semibold text-muted-foreground">
-                              {ticket.ticketNumber}
-                            </span>
-                            <div className="flex flex-wrap items-center gap-docket-xs">
-                              <SeverityBadge severity={ticket.severity} />
-                              <StatusBadge status={ticket.status} />
-                            </div>
-                          </div>
-                          <div className="font-medium text-foreground">
-                            {ticket.title}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
 
       <AlertDialog
         open={Boolean(confirmTarget)}
