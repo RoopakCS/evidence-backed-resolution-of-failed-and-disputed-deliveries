@@ -1,13 +1,19 @@
 <div align="center">
-  
-# Docket
+
+<h1 align="center">
+  <img src="./adminclient/public/favicon.svg" alt="" height="36" align="absmiddle" />
+  Docket
+</h1>
 
 **Evidence-backed resolution of failed and disputed deliveries**
+
+[Live demo: home.arbasil.me](https://home.arbasil.me/)
 
 ![.NET](https://img.shields.io/badge/.NET-10-512bd4?style=flat-square&logo=dotnet&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479a1?style=flat-square&logo=mysql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4-ff6600?style=flat-square&logo=rabbitmq&logoColor=white)
 
 [Overview](#overview) • [Features](#features) • [Architecture](#architecture) • [Getting started](#getting-started) • [Tests](#tests) • [Documentation](#documentation)
 
@@ -17,18 +23,26 @@
 
 When a delivery fails or is disputed, the customer says one thing, the driver remembers another, and the last scan shows neither. Docket keeps one shared **delivery case** per parcel, holding the customer's instructions, every delivery attempt and the driver's proof, so disputes are settled on evidence instead of recollection.
 
-It is built as a set of ASP.NET Core services, each owning its own MySQL database, with separate React clients for customers, drivers and administrators.
+It is a set of ASP.NET Core services, each owning its own MySQL database, connected by authenticated HTTP and RabbitMQ events. Three React PWAs serve customers, drivers and administrators.
 
 ## Features
 
-- **Free-form delivery instructions**, with an optional photo of the drop-off spot.
-- **In-app proof of delivery**: live camera photos, touch signatures, GPS and device time. There is no gallery or file upload for driver evidence.
-- **Per-shipment requirements** for recipient signature, ID verification and alternate recipients.
-- **Resumable driver submissions**: captures and idempotency keys are kept in IndexedDB until the server confirms them.
-- **Hub return lifecycle**: failed parcels must be physically received and released before they can be reassigned.
-- **AI assistant** that looks up the signed-in customer's shipments, attempts, instructions and evidence using their own access token.
-- **Public tracking**, reschedules and returns.
-- **Ticketing API** with configurable exception rules, agent assignment and an audit timeline.
+**Customers**
+- Free-form delivery instructions with an optional drop-off photo and voice input.
+- Public tracking, reschedules, returns and shareable receiver invite links.
+- An AI assistant that answers from the signed-in customer's own shipments, attempts, instructions, evidence and tickets, using their access token.
+- Email and in-app notifications with per-user preferences.
+
+**Drivers**
+- Proof of delivery from the live camera, touch signature, GPS and device time. There is no gallery or file upload.
+- Per-shipment requirements for recipient signature, ID verification and alternate recipients.
+- Resumable submissions: captures and idempotency keys stay in IndexedDB until the server confirms them.
+- Self-service application with licence documents, followed by admin approval and an emailed activation link.
+
+**Support and administration**
+- Dispatch, hub-return lifecycle and customer and driver management.
+- Ticket workspace and configurable exception rules. A failed delivery attempt opens a ticket automatically.
+- Operations overview with charts.
 
 ## Architecture
 
@@ -38,43 +52,57 @@ flowchart LR
     Customer --> Shipment
     Customer --> Attempt
     Customer --> Chat
+    Customer --> Notification
     Driver[Driver client] --> Identity
     Driver --> Attempt
     Admin[Admin client] --> Identity
     Admin --> Shipment
     Admin --> Attempt
+    Admin --> Ticket
 
     Identity[Identity Service]
     Shipment[Shipment Management Service]
     Attempt[Delivery Attempt Service]
     Chat[Chatbot Service]
     Ticket[Ticket Management Service]
+    Notification[Notification Service]
+    MQ{{RabbitMQ}}
 
     Chat --> Shipment
     Chat --> Attempt
+    Chat --> Ticket
     Chat --> Groq[(Groq)]
     Attempt <--> Shipment
     Attempt --> Identity
     Shipment --> Identity
     Attempt --> Media[(Cloudinary)]
     Shipment --> Media
-    Ticket --> Shipment
-    Ticket --> Attempt
+    Identity --> Media
+
+    Identity -. events .-> MQ
+    Shipment -. events .-> MQ
+    Attempt -. events .-> MQ
+    Ticket -. events .-> MQ
+    MQ -. failed attempts .-> Ticket
+    MQ -. all events .-> Notification
+    Notification --> SMTP[(SMTP)]
 ```
+
+Services write events to a local outbox in the same transaction as their data, and a background worker publishes them to RabbitMQ. Consumers deduplicate by event ID, so delivery is at least once.
 
 | Component | Folder | Local port | Database port |
 | --- | --- | --- | --- |
-| Identity: accounts, JWTs, driver verification | `IdentityService` | 5000 | 3308 |
+| Identity: accounts, JWTs, driver applications | `IdentityService` | 5000 | 3308 |
 | Shipments: tracking, instructions, reschedules, returns | `ShipmentManagementService` | 5001 | 3310 |
 | Delivery attempts: assignments, evidence, dispatch | `DeliveryAttemptService` | 5002 | 3309 |
 | Tickets and exception rules | `TicketManagementService` | 5003 | 3311 |
 | Chat assistant | `ChatbotService` | 5004 | 3307 |
-| Notifications (placeholder) | `NotificationService` | 5005 | 3312 |
+| Notifications: inbox, preferences, email | `NotificationService` | 5005 | 3312 |
 | Customer portal | `customerclient` | 55434 | |
 | Driver app (phones and tablets) | `driverclient` | 55478 | |
-| Admin dispatch screen | `adminclient` | 55776 | |
+| Admin console | `adminclient` | 55776 | |
 
-Shared code lives in `Docket.Security` (JWT authentication) and `Contracts` (event shapes). The clients share design tokens from `design-system/tokens.css`.
+Shared libraries: `Docket.Security` (JWT and storage signing), `Docket.Messaging` (RabbitMQ publisher, subscriber and outbox worker) and `Contracts` (event shapes). The clients share design tokens from `design-system/tokens.css`.
 
 ## Getting started
 
@@ -84,35 +112,44 @@ Shared code lives in `Docket.Security` (JWT authentication) and `Contracts` (eve
 - [Node.js](https://nodejs.org/) 22.12 or later
 - [Docker](https://www.docker.com/) with Compose
 - EF Core CLI: `dotnet tool install --global dotnet-ef`
-- A [Cloudinary](https://cloudinary.com/) account for evidence and instruction photos
+- A [Cloudinary](https://cloudinary.com/) account for evidence, instruction photos, profile photos and driver documents
 - A [Groq](https://console.groq.com/) API key for the assistant
+- An SMTP account, if you want real emails (optional)
 
-### 1. Clone and start the databases
+### 1. Clone and configure
 
 ```sh
 git clone https://github.com/RoopakCS/evidence-backed-resolution-of-failed-and-disputed-deliveries.git
 cd evidence-backed-resolution-of-failed-and-disputed-deliveries
+cp .env.example .env
 ```
 
-Create a `.env` file in the repository root:
+Edit the root `.env`. Docker Compose and every .NET service read it, and a service's own `.env` takes precedence. Add the values below, which are shared by all services:
 
 ```ini
 DB_ROOT_PASSWORD=<choose-a-password>
-```
 
-```sh
-docker compose up -d
-```
+RABBITMQ_DEFAULT_USER=<user>
+RABBITMQ_DEFAULT_PASS=<password>
+RABBITMQ_HOST=localhost
 
-### 2. Configure the services
-
-Create a `.env` file inside each service folder. All services need the same JWT values and their own database settings:
-
-```ini
 Jwt__SecretKey=<long-random-secret>
 Jwt__Issuer=<issuer>
 Jwt__Audience=<audience>
 
+EvidenceStorage__CloudName=<cloudinary-cloud-name>
+EvidenceStorage__ApiKey=<cloudinary-api-key>
+EvidenceStorage__ApiSecret=<cloudinary-api-secret>
+InstructionPhotoStorage__CloudName=<cloudinary-cloud-name>
+InstructionPhotoStorage__ApiKey=<cloudinary-api-key>
+InstructionPhotoStorage__ApiSecret=<cloudinary-api-secret>
+
+GROQ_API_KEY=<groq-api-key>
+```
+
+Each service also needs its own database settings. Put them in the service's `.env`:
+
+```ini
 Database__Host=localhost
 Database__Port=<database-port-from-the-table>
 Database__Name=<database-name>
@@ -120,57 +157,62 @@ Database__Username=root
 Database__Password=<DB_ROOT_PASSWORD>
 ```
 
-Database names are `docket_identity`, `docket_shipment_management`, `docket_delivery_attempt`, `docket_ticket_management` and `docket_chatbot`.
+Database names are `docket_identity`, `docket_shipment_management`, `docket_delivery_attempt`, `docket_ticket_management`, `docket_notification` and `docket_chatbot`.
 
-Then add the service-specific settings:
+Two services need a few more values:
 
 | Service | Settings |
 | --- | --- |
-| Shipments | `InstructionPhotoStorage__CloudName`, `InstructionPhotoStorage__ApiKey`, `InstructionPhotoStorage__ApiSecret` |
-| Delivery attempts | `EvidenceStorage__CloudName`, `EvidenceStorage__ApiKey`, `EvidenceStorage__ApiSecret` |
-| Chat assistant | `GROQ_API_KEY` |
 | Tickets | `ServiceUrls__ShipmentManagementService=http://localhost:5001`, `ServiceUrls__DeliveryAttemptService=http://localhost:5002` |
+| Notifications | `ServiceUrls__ShipmentManagementService=http://localhost:5001`, `ServiceUrls__IdentityService=http://localhost:5000` |
+
+Email is off by default. To send it, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` and `EMAIL_DELIVERY_ENABLED=true`. Without it, notifications still appear in the inbox, but **driver activation links are not delivered**, so new drivers cannot activate.
 
 > [!IMPORTANT]
 > `.env` files are ignored by Git. Never commit secrets.
 
+### 2. Start the infrastructure
+
+```sh
+docker compose up -d
+```
+
+This starts RabbitMQ (AMQP on 5672, management UI on `localhost:15672`) and one MySQL container per service.
+
 ### 3. Apply database migrations
 
-Run from each service folder:
+From the repository root:
 
 ```sh
-cd IdentityService && dotnet ef database update && cd ..
-cd ShipmentManagementService && dotnet ef database update && cd ..
-cd DeliveryAttemptService && dotnet ef database update && cd ..
-cd ChatbotService && dotnet ef database update --project ChatbotService.csproj && cd ..
+dotnet ef database update --project IdentityService
+dotnet ef database update --project ShipmentManagementService
+dotnet ef database update --project DeliveryAttemptService
+dotnet ef database update --project TicketManagementService
+dotnet ef database update --project NotificationService
+dotnet ef database update --project ChatbotService
 ```
 
-The ticket service uses a design-time factory with a fixed connection string, so pass yours explicitly:
-
-```sh
-cd TicketManagementService
-dotnet ef database update --connection "Server=localhost;Port=3311;Database=docket_ticket_management;User=root;Password=<DB_ROOT_PASSWORD>"
-cd ..
-```
+Migrations are never applied on startup. Apply Shipment and Delivery Attempt migrations together; they depend on each other.
 
 ### 4. Create the first administrator
 
 ```sh
-cd IdentityService
-dotnet run --launch-profile http -- --bootstrap-admin
+dotnet run --project IdentityService --launch-profile http -- --bootstrap-admin
 ```
 
 The command prompts for account details. It only runs in Development and only when no administrator exists.
 
 ### 5. Run the services and clients
 
-Start each service in its own terminal, from its folder:
+Start each service in its own terminal:
 
 ```sh
-dotnet run --launch-profile http
+dotnet run --project IdentityService --launch-profile http
+# repeat for ShipmentManagementService, DeliveryAttemptService,
+# TicketManagementService, ChatbotService and NotificationService
 ```
 
-Start each client the same way:
+Then each client:
 
 ```sh
 cd customerclient   # or driverclient, adminclient
@@ -178,43 +220,53 @@ npm ci
 npm run dev
 ```
 
+Open the customer portal at `http://localhost:55434`, the driver app at `http://localhost:55478/driver/` and the admin console at `http://localhost:55776/admin/`.
+
 ### 6. Try the delivery flow
 
 1. Register a customer in the customer portal, create a shipment and add delivery instructions.
-2. In the admin screen, create a driver account and verify it.
-3. Sign in to the driver app and set availability to **Available**.
-4. In the admin screen, assign the shipment to the driver.
-5. In the driver app, record the attempt with its evidence.
-6. Back in the customer portal, view the attempt or ask the assistant about it.
+2. In the driver app, open **Apply to become a driver** and submit an application.
+3. In the admin console, approve the application. The driver receives an activation email and sets a password.
+4. Sign in to the driver app and set availability to **Available**.
+5. In the admin console, assign the shipment to the driver.
+6. In the driver app, record a failed attempt with its evidence.
+7. A ticket opens automatically in the admin ticket workspace, and the customer is notified. Ask the assistant about it in the customer portal.
 
 > [!TIP]
-> The driver app blocks desktop browsers, so use a touch device or your browser's device emulation. Camera access requires HTTPS or `localhost`, which means opening the dev server from a phone over plain HTTP will not allow capture.
+> The driver app blocks desktop browsers, so use a touch device or your browser's device emulation. Camera access requires HTTPS or `localhost`, so opening the dev server from a phone over plain HTTP will not allow capture.
+
+## Progressive web apps
+
+Each client is installable and has its own manifest, service worker scope and precache: customer at `/`, driver at `/driver/` and admin at `/admin/`. Only the app shell is cached. API responses, evidence and chat are never cached, and offline delivery records live in the driver's IndexedDB outbox. See [pwa/README.md](./pwa/README.md) for deployment and testing.
+
+> [!NOTE]
+> Offline support is partial. In-progress driver work is saved and synced later, but authenticated actions still need a connection.
 
 ## Tests
 
 ```sh
 cd customerclient && npm test
 cd driverclient && npm test
+dotnet test NotificationService.Tests
 ```
 
-Each client also provides `npm run lint` and `npm run build`. The .NET test programs are plain executables; for example:
-
-```sh
-dotnet build ChatbotService
-dotnet run --project ChatbotService/Tests/EvidenceTests.csproj
-```
-
-Integration suites that need MySQL, and the Playwright browser checks, are described in the documents below.
+RabbitMQ integration tests are skipped unless `DOCKET_RABBITMQ_TESTS=1` is set with a running broker. Each client also provides `npm run lint` and `npm run build`. The remaining .NET suites are plain executables that need MySQL, and the Playwright browser checks are described in the documents below.
 
 ## Documentation
 
 | Topic | Document |
 | --- | --- |
+| Product context and principles | [AGENTS.md](./AGENTS.md) |
+| Design system | [DESIGN.md](./DESIGN.md) |
 | Identity API | [IdentityService/README.md](./IdentityService/README.md) |
+| Driver applications | [IdentityService/Onboarding/README.md](./IdentityService/Onboarding/README.md) |
+| Customer profile photos | [IdentityService/ProfilePhotos/README.md](./IdentityService/ProfilePhotos/README.md) |
 | Shipment API | [ShipmentManagementService/README.md](./ShipmentManagementService/README.md) |
 | Delivery attempt API | [DeliveryAttemptService/README.md](./DeliveryAttemptService/README.md) |
 | Assignment and dispatch lifecycle | [DeliveryAttemptService/LIFECYCLE.md](./DeliveryAttemptService/LIFECYCLE.md) |
 | Evidence capture and verification | [DeliveryAttemptService/SMART-EVIDENCE.md](./DeliveryAttemptService/SMART-EVIDENCE.md) |
 | Chat service | [ChatbotService/README.md](./ChatbotService/README.md) |
 | Chat evidence attachments | [ChatbotService/EVIDENCE.md](./ChatbotService/EVIDENCE.md) |
+| Notifications, messaging and email | [NotificationService/AGENTS.md](./NotificationService/AGENTS.md) |
+| PWA build and testing | [pwa/README.md](./pwa/README.md), [pwa/TESTING.md](./pwa/TESTING.md) |
 | Clients | [customerclient](./customerclient/README.md), [driverclient](./driverclient/README.md), [adminclient](./adminclient/README.md) |
