@@ -1,19 +1,13 @@
+import { PHONE_CODES_DATA } from './geo-phone-codes'
+
 // Suggestions never restrict a valid address. Drivers and customers may type any location.
-export const PHONE_CODES = [
-  { code: '+91', label: 'India +91' }, { code: '+1', label: 'US / Canada +1' },
-  { code: '+44', label: 'UK +44' }, { code: '+971', label: 'UAE +971' },
-  { code: '+65', label: 'Singapore +65' }, { code: '+61', label: 'Australia +61' },
-  { code: '+49', label: 'Germany +49' }, { code: '+33', label: 'France +33' },
-  { code: '+81', label: 'Japan +81' }, { code: '+82', label: 'South Korea +82' },
-  { code: '+966', label: 'Saudi Arabia +966' }, { code: '+974', label: 'Qatar +974' },
-  { code: '+880', label: 'Bangladesh +880' }, { code: '+94', label: 'Sri Lanka +94' },
-  { code: '+977', label: 'Nepal +977' }, { code: '+60', label: 'Malaysia +60' },
-] as const
+export const PHONE_CODES = PHONE_CODES_DATA
 
 export function phoneWithCode(code: string, local: string): string {
   const value = local.trim().replace(/[\s().-]/g, '')
   if (value.startsWith('+')) return value
-  return `${code || '+91'}${value}`
+  const prefix = (code || '+91').replace(/-/g, '')
+  return `${prefix}${value}`
 }
 
 export function splitPhone(value: string): { code: string; national: string } {

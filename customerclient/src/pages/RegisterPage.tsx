@@ -16,17 +16,10 @@ import {
 
 import { Field, FieldGroup, FieldLabel } from '../components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
+import { PhoneCodeSelect } from '../components/phone-code-select';
 import { Spinner } from '../components/ui/spinner';
 import type { LoginResponse } from '../types/auth';
-import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
+import { phoneWithCode } from '../../../pwa/form-options';
 
 interface RegisterPageProps {
   onSuccess: (session: LoginResponse) => void;
@@ -198,18 +191,13 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
               <Field key={key} data-invalid={Boolean(fieldErrors[key] || (values[key].trim() && validateForm(values)[key]))}>
                 <FieldLabel htmlFor={key}>{label} <span className="text-destructive">*</span></FieldLabel>
                 {key === 'phoneNumber' && (
-                  <Select value={phoneCode} onValueChange={setPhoneCode} disabled={isSubmitting}>
-                    <SelectTrigger aria-label="Phone country code" className="mb-docket-xs w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectGroup>
-                        {PHONE_CODES.map((item) => (
-                          <SelectItem key={item.code} value={item.code}>{item.label}</SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                  <PhoneCodeSelect
+                    aria-label="Phone country code"
+                    value={phoneCode}
+                    onValueChange={setPhoneCode}
+                    disabled={isSubmitting}
+                    className="mb-docket-xs w-full"
+                  />
                 )}
                 <InputGroup className="h-11">
                   <InputGroupAddon><Icon aria-hidden="true" /></InputGroupAddon>

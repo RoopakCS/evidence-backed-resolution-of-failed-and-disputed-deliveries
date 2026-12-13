@@ -20,15 +20,9 @@ import { Input } from '../components/ui/input';
 import { LocationInput } from '../components/location-input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { Label } from '../components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
+import { PhoneCodeSelect } from '../components/phone-code-select';
 import { PortalHeader } from '../components/PortalHeader';
+import { splitPhone } from '../../../pwa/form-options';
 import type { LoginResponse, UserResponse } from '../types/auth';
 
 interface ProfilePageProps {
@@ -49,28 +43,6 @@ interface ProfileFormValues {
 }
 
 type ProfileFormErrors = Partial<Record<keyof ProfileFormValues, string>>;
-
-const COUNTRY_CODES = [
-  { code: '+91', label: '🇮🇳 +91' },
-  { code: '+1', label: '🇺🇸 +1' },
-  { code: '+44', label: '🇬🇧 +44' },
-  { code: '+971', label: '🇦🇪 +971' },
-  { code: '+65', label: '🇸🇬 +65' },
-] as const;
-
-function parsePhoneNumber(rawPhone: string): { countryCode: string; phoneNumber: string } {
-  const trimmed = rawPhone.trim();
-  const sortedCodes = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
-  for (const { code } of sortedCodes) {
-    if (trimmed.startsWith(code)) {
-      return {
-        countryCode: code,
-        phoneNumber: trimmed.slice(code.length).trim(),
-      };
-    }
-  }
-  return { countryCode: '+91', phoneNumber: trimmed };
-}
 
 function parseAddress(rawAddress?: string | null): Pick<
   ProfileFormValues,
@@ -123,13 +95,13 @@ function serializeAddress(values: ProfileFormValues): string {
 }
 
 function toFormValues(user: UserResponse): ProfileFormValues {
-  const parsedPhone = parsePhoneNumber(user.phoneNumber);
+  const parsedPhone = splitPhone(user.phoneNumber);
   const parsedAddress = parseAddress(user.address);
   return {
     firstName: user.firstName,
     lastName: user.lastName,
-    countryCode: parsedPhone.countryCode,
-    phoneNumber: parsedPhone.phoneNumber,
+    countryCode: parsedPhone.code || '+91',
+    phoneNumber: parsedPhone.national,
     ...parsedAddress,
   };
 }
@@ -451,7 +423,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
               <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-border">
                 <section
                   aria-labelledby="personal-details-heading"
-                  className="space-y-docket-lg px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl"
+                  className="flex flex-col gap-docket-lg px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl"
                 >
                   <div>
                     <h3 id="personal-details-heading" className="font-display text-lg font-medium text-foreground">
@@ -463,7 +435,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   </div>
 
                   <div className="grid gap-docket-md sm:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileFirstName">
                         First name <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -486,7 +458,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileLastName">
                         Last name <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -510,7 +482,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileEmail">Email</Label>
                     <InputGroup className="h-11 bg-muted">
                       <InputGroupAddon align="inline-start" className="pl-3 text-muted-foreground">
@@ -531,33 +503,20 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profilePhone">
                       Phone number <span className="text-destructive" aria-hidden="true">*</span>
                     </Label>
                     <div className="flex max-w-md items-center gap-docket-sm">
-                      <Select
+                      <PhoneCodeSelect
+                        id="profileCountryCode"
+                        aria-label="Country code"
                         value={values.countryCode}
                         onValueChange={(value) => handleChange('countryCode', value)}
                         disabled={isSaving || isLoading}
-                      >
-                        <SelectTrigger
-                          id="profileCountryCode"
-                          aria-label="Country code"
-                          className="w-[112px] shrink-0"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper">
-                          <SelectGroup>
-                            {COUNTRY_CODES.map((country) => (
-                              <SelectItem key={country.code} value={country.code}>
-                                {country.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        className="w-[120px] shrink-0"
+                        compact
+                      />
                       <Input
                         id="profilePhone"
                         name="phoneNumber"
@@ -588,7 +547,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
 
                 <section
                   aria-labelledby="delivery-address-heading"
-                  className="space-y-docket-lg border-t border-border px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl lg:border-t-0"
+                  className="flex flex-col gap-docket-lg border-t border-border px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl lg:border-t-0"
                 >
                   <div>
                     <h3 id="delivery-address-heading" className="font-display text-lg font-medium text-foreground">
@@ -599,7 +558,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileAddressLine1">
                       Address line 1 <span className="text-destructive" aria-hidden="true">*</span>
                     </Label>
@@ -623,7 +582,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileAddressLine2">
                       Address line 2 <span className="font-normal text-muted-foreground">(Optional)</span>
                     </Label>
@@ -640,7 +599,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   </div>
 
                   <div className="grid grid-cols-1 gap-docket-md sm:grid-cols-[1fr_1fr_132px]">
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileCity">
                         City <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -667,7 +626,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileState">
                         State <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -692,7 +651,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profilePinCode">
                         PIN code <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>

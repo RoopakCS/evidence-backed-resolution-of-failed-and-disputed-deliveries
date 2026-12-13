@@ -24,20 +24,13 @@ import {
 } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { LocationInput } from '../components/location-input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
+import { PhoneCodeSelect } from '../components/phone-code-select';
 import { Spinner } from '../components/ui/spinner';
 import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
 import { type ShipmentWriteRequest } from '../types/shipment';
 import { cn } from '../lib/utils';
-import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
+import { phoneWithCode } from '../../../pwa/form-options';
 import { firstShipmentErrorStep, shipmentSteps, validateShipmentForm, type ShipmentFormErrors, type ShipmentFormValues } from '../lib/shipment-form';
 
 interface ShipmentFormPageProps {
@@ -182,21 +175,31 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
     return (
       <Field key={field} data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id}>{shipmentFieldLabels[field]}</FieldLabel>
-        {field === 'recipientPhone' && (
-          <Select value={phoneCode} onValueChange={setPhoneCode} disabled={isSaving}>
-            <SelectTrigger aria-label="Recipient phone country code" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                {PHONE_CODES.map((item) => (
-                  <SelectItem key={item.code} value={item.code}>{item.label}</SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        )}
-        {field === 'country' || field === 'state' || field === 'city' ? (
+        {field === 'recipientPhone' ? (
+          <div className="flex items-center gap-docket-sm">
+            <PhoneCodeSelect
+              aria-label="Recipient phone country code"
+              value={phoneCode}
+              onValueChange={setPhoneCode}
+              disabled={isSaving}
+              className="w-[120px] shrink-0"
+              compact
+            />
+            <Input
+              id={id}
+              name={field}
+              type={options.type ?? 'text'}
+              value={values[field]}
+              onChange={(event) => handleChange(field, event.target.value)}
+              maxLength={options.maxLength}
+              autoComplete={options.autoComplete}
+              required
+              disabled={isSaving}
+              aria-invalid={Boolean(error)}
+              aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+            />
+          </div>
+        ) : field === 'country' || field === 'state' || field === 'city' ? (
           <LocationInput
             id={id}
             kind={field}
@@ -221,7 +224,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
             onChange={(event) => handleChange(field, event.target.value)}
             maxLength={options.maxLength}
             autoComplete={options.autoComplete}
-            required
+            required={field !== 'addressLine2'}
             disabled={isSaving}
             aria-invalid={Boolean(error)}
             aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}

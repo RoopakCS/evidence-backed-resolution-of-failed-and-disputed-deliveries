@@ -24,7 +24,7 @@ import {
 } from '../components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { PortalHeader } from '../components/PortalHeader';
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../components/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty';
 import { Skeleton } from '../components/ui/skeleton';
 import { Separator } from '../components/ui/separator';
 import type { LoginResponse } from '../types/auth';
@@ -414,6 +414,21 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
                       : 'Shipments you create will appear here'}
                 </EmptyDescription>
               </EmptyHeader>
+              {(search.trim() || statusFilter !== 'all' || roleFilter !== 'all') && (
+                <EmptyContent>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setRoleFilter('all');
+                      setSearch('');
+                      setStatusFilter('all');
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </EmptyContent>
+              )}
             </Empty>
           ) : !error ? (
             <Empty className="py-docket-2xl"><EmptyHeader><EmptyMedia variant="icon"><PackageCheck aria-hidden="true" /></EmptyMedia><EmptyTitle>No shipments yet</EmptyTitle><EmptyDescription>Shipments for your account will appear here</EmptyDescription></EmptyHeader></Empty>
