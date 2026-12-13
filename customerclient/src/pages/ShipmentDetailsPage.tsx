@@ -20,6 +20,14 @@ import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { cn } from '../lib/utils';
 import {
   Card,
@@ -309,20 +317,20 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
       }
 
       try {
-        const shipmentResult = await getShipment(shipmentId);
-        if (!active) return;
-        setShipment(shipmentResult);
-
-        const results = await Promise.allSettled([
+        const [shipmentResult, attemptsResult, instructionsResult] = await Promise.allSettled([
+          getShipment(shipmentId),
           getAttemptsWithEvidence(shipmentId),
           getShipmentInstructions(shipmentId),
         ]);
         if (!active) return;
 
-        const nextErrors: Partial<Record<DetailSection, string>> = {};
-        const [attemptsResult, instructionsResult] =
-          results;
+        if (shipmentResult.status === 'rejected') {
+          setPageError(apiErrorMessage(shipmentResult.reason, 'Shipment details could not be loaded.'));
+          return;
+        }
+        setShipment(shipmentResult.value);
 
+        const nextErrors: Partial<Record<DetailSection, string>> = {};
         if (attemptsResult.status === 'fulfilled') setAttempts(attemptsResult.value);
         else nextErrors.attempts = apiErrorMessage(attemptsResult.reason, 'Delivery attempts could not be loaded.');
 
@@ -513,21 +521,26 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
         <FieldGroup className="grid min-w-0 grid-cols-1 gap-docket-md sm:grid-cols-2 [&>[data-slot=field]]:min-w-0">
           <Field>
             <FieldLabel htmlFor="instruction-type">Instruction type</FieldLabel>
-            <select
-              id="instruction-type"
-              className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-docket-sm py-docket-sm text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            <Select
               value={instructionDraft.instructionType}
-              onChange={(event) =>
+              onValueChange={(value) =>
                 setInstructionDraft((current) => ({
                   ...current,
-                  instructionType: event.target.value as InstructionType,
+                  instructionType: value as InstructionType,
                 }))
               }
             >
-              {instructionTypes.map((type) => (
-                <option key={type} value={type}>{formatStatus(type)}</option>
-              ))}
-            </select>
+              <SelectTrigger id="instruction-type" className="w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  {instructionTypes.map((type) => (
+                    <SelectItem key={type} value={type}>{formatStatus(type)}</SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor="instruction-drop-off">Drop-off place (optional)</FieldLabel>

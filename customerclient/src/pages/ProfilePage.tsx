@@ -17,10 +17,12 @@ import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { LocationInput } from '../components/location-input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { Label } from '../components/ui/label';
+import { PhoneCodeSelect } from '../components/phone-code-select';
 import { PortalHeader } from '../components/PortalHeader';
-import { cn } from '../lib/utils';
+import { splitPhone } from '../../../pwa/form-options';
 import type { LoginResponse, UserResponse } from '../types/auth';
 
 interface ProfilePageProps {
@@ -41,66 +43,6 @@ interface ProfileFormValues {
 }
 
 type ProfileFormErrors = Partial<Record<keyof ProfileFormValues, string>>;
-
-const COUNTRY_CODES = [
-  { code: '+91', label: '🇮🇳 +91' },
-  { code: '+1', label: '🇺🇸 +1' },
-  { code: '+44', label: '🇬🇧 +44' },
-  { code: '+971', label: '🇦🇪 +971' },
-  { code: '+65', label: '🇸🇬 +65' },
-] as const;
-
-const INDIAN_STATES = [
-  'Andhra Pradesh',
-  'Arunachal Pradesh',
-  'Assam',
-  'Bihar',
-  'Chhattisgarh',
-  'Delhi',
-  'Goa',
-  'Gujarat',
-  'Haryana',
-  'Himachal Pradesh',
-  'Jammu and Kashmir',
-  'Jharkhand',
-  'Karnataka',
-  'Kerala',
-  'Ladakh',
-  'Madhya Pradesh',
-  'Maharashtra',
-  'Manipur',
-  'Meghalaya',
-  'Mizoram',
-  'Nagaland',
-  'Odisha',
-  'Puducherry',
-  'Punjab',
-  'Rajasthan',
-  'Sikkim',
-  'Tamil Nadu',
-  'Telangana',
-  'Tripura',
-  'Uttar Pradesh',
-  'Uttarakhand',
-  'West Bengal',
-] as const;
-
-const SELECT_CLASS =
-  'flex h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20';
-
-function parsePhoneNumber(rawPhone: string): { countryCode: string; phoneNumber: string } {
-  const trimmed = rawPhone.trim();
-  const sortedCodes = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
-  for (const { code } of sortedCodes) {
-    if (trimmed.startsWith(code)) {
-      return {
-        countryCode: code,
-        phoneNumber: trimmed.slice(code.length).trim(),
-      };
-    }
-  }
-  return { countryCode: '+91', phoneNumber: trimmed };
-}
 
 function parseAddress(rawAddress?: string | null): Pick<
   ProfileFormValues,
@@ -153,13 +95,13 @@ function serializeAddress(values: ProfileFormValues): string {
 }
 
 function toFormValues(user: UserResponse): ProfileFormValues {
-  const parsedPhone = parsePhoneNumber(user.phoneNumber);
+  const parsedPhone = splitPhone(user.phoneNumber);
   const parsedAddress = parseAddress(user.address);
   return {
     firstName: user.firstName,
     lastName: user.lastName,
-    countryCode: parsedPhone.countryCode,
-    phoneNumber: parsedPhone.phoneNumber,
+    countryCode: parsedPhone.code || '+91',
+    phoneNumber: parsedPhone.national,
     ...parsedAddress,
   };
 }
@@ -383,9 +325,6 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
   const fullName = `${profileUser.firstName} ${profileUser.lastName}`.trim();
   const initials = getInitials(profileUser.firstName, profileUser.lastName, profileUser.email);
   const memberSince = formatMemberSince(profileUser.createdAt);
-  const stateOptions = values.state && !INDIAN_STATES.includes(values.state as (typeof INDIAN_STATES)[number])
-    ? [values.state, ...INDIAN_STATES]
-    : INDIAN_STATES;
 
   return (
     <div className="min-h-svh bg-page-background portal-shell">
@@ -484,7 +423,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
               <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-border">
                 <section
                   aria-labelledby="personal-details-heading"
-                  className="space-y-docket-lg px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl"
+                  className="flex flex-col gap-docket-lg px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl"
                 >
                   <div>
                     <h3 id="personal-details-heading" className="font-display text-lg font-medium text-foreground">
@@ -496,7 +435,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   </div>
 
                   <div className="grid gap-docket-md sm:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileFirstName">
                         First name <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -519,7 +458,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileLastName">
                         Last name <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
@@ -543,7 +482,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileEmail">Email</Label>
                     <InputGroup className="h-11 bg-muted">
                       <InputGroupAddon align="inline-start" className="pl-3 text-muted-foreground">
@@ -564,26 +503,20 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profilePhone">
                       Phone number <span className="text-destructive" aria-hidden="true">*</span>
                     </Label>
                     <div className="flex max-w-md items-center gap-docket-sm">
-                      <select
+                      <PhoneCodeSelect
                         id="profileCountryCode"
-                        name="countryCode"
                         aria-label="Country code"
                         value={values.countryCode}
-                        onChange={(event) => handleChange('countryCode', event.target.value)}
+                        onValueChange={(value) => handleChange('countryCode', value)}
                         disabled={isSaving || isLoading}
-                        className={cn(SELECT_CLASS, 'w-[104px] shrink-0')}
-                      >
-                        {COUNTRY_CODES.map((country) => (
-                          <option key={country.code} value={country.code}>
-                            {country.label}
-                          </option>
-                        ))}
-                      </select>
+                        className="w-[120px] shrink-0"
+                        compact
+                      />
                       <Input
                         id="profilePhone"
                         name="phoneNumber"
@@ -614,7 +547,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
 
                 <section
                   aria-labelledby="delivery-address-heading"
-                  className="space-y-docket-lg border-t border-border px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl lg:border-t-0"
+                  className="flex flex-col gap-docket-lg border-t border-border px-docket-lg py-docket-lg sm:px-docket-xl sm:py-docket-xl lg:border-t-0"
                 >
                   <div>
                     <h3 id="delivery-address-heading" className="font-display text-lg font-medium text-foreground">
@@ -625,7 +558,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileAddressLine1">
                       Address line 1 <span className="text-destructive" aria-hidden="true">*</span>
                     </Label>
@@ -649,7 +582,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                     )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-docket-xs">
                     <Label htmlFor="profileAddressLine2">
                       Address line 2 <span className="font-normal text-muted-foreground">(Optional)</span>
                     </Label>
@@ -666,19 +599,21 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                   </div>
 
                   <div className="grid grid-cols-1 gap-docket-md sm:grid-cols-[1fr_1fr_132px]">
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileCity">
                         City <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
-                      <Input
+                      <LocationInput
                         id="profileCity"
-                        list="docket-city-options"
+                        kind="city"
+                        country="India"
+                        state={values.state}
                         name="city"
                         type="text"
                         autoComplete="address-level2"
                         placeholder="City"
                         value={values.city}
-                        onChange={(event) => handleChange('city', event.target.value)}
+                        onValueChange={(next) => handleChange('city', next)}
                         disabled={isSaving || isLoading}
                         aria-invalid={Boolean(fieldErrors.city)}
                         aria-describedby={fieldErrors.city ? 'profileCityError' : undefined}
@@ -691,29 +626,24 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profileState">
                         State <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
-                      <select
+                      <LocationInput
                         id="profileState"
+                        kind="state"
+                        country="India"
                         name="state"
                         autoComplete="address-level1"
+                        placeholder="State"
                         value={values.state}
-                        onChange={(event) => handleChange('state', event.target.value)}
+                        onValueChange={(next) => handleChange('state', next)}
                         disabled={isSaving || isLoading}
                         aria-invalid={Boolean(fieldErrors.state)}
                         aria-describedby={fieldErrors.state ? 'profileStateError' : undefined}
-                        className={SELECT_CLASS}
                         required
-                      >
-                        <option value="">Select state</option>
-                        {stateOptions.map((stateName) => (
-                          <option key={stateName} value={stateName}>
-                            {stateName}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       {fieldErrors.state && (
                         <p id="profileStateError" className="text-sm font-medium text-destructive">
                           {fieldErrors.state}
@@ -721,7 +651,7 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       )}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-docket-xs">
                       <Label htmlFor="profilePinCode">
                         PIN code <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>

@@ -51,6 +51,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { LocationInput } from '@/components/location-input'
 import { PhoneField } from '@/components/phone-field'
 import { phoneWithCode } from '../../../pwa/form-options'
 import {
@@ -457,6 +458,13 @@ export function ShipmentWorkspaceView({
     }
   }
 
+  const [editCountry, setEditCountry] = useState('')
+  const [editState, setEditState] = useState('')
+  useEffect(() => {
+    setEditCountry(detail?.country ?? '')
+    setEditState(detail?.state ?? '')
+  }, [detail?.country, detail?.state])
+
   const prefix = `shipment-${shipmentId}`
 
   return (
@@ -623,11 +631,11 @@ export function ShipmentWorkspaceView({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-city`}>City</FieldLabel>
-                          <Input id={`${prefix}-city`} name="city" list="docket-city-options" defaultValue={detail.city} maxLength={100} required />
+                          <LocationInput id={`${prefix}-city`} name="city" kind="city" country={editCountry} state={editState} defaultValue={detail.city} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-state`}>State</FieldLabel>
-                          <Input id={`${prefix}-state`} name="state" list="docket-state-options" defaultValue={detail.state} maxLength={100} required />
+                          <LocationInput id={`${prefix}-state`} name="state" kind="state" country={editCountry} value={editState} onValueChange={setEditState} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-postal-code`}>Postal code</FieldLabel>
@@ -635,7 +643,7 @@ export function ShipmentWorkspaceView({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-country`}>Country</FieldLabel>
-                          <Input id={`${prefix}-country`} name="country" list="docket-country-options" defaultValue={detail.country} maxLength={100} required />
+                          <LocationInput id={`${prefix}-country`} name="country" kind="country" value={editCountry} onValueChange={setEditCountry} maxLength={100} required />
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`${prefix}-latitude`}>Latitude</FieldLabel>

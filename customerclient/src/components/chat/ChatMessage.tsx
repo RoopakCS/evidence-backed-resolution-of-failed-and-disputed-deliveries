@@ -3,6 +3,14 @@ import { FileText, MessageSquare } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Avatar, AvatarFallback } from '../ui/avatar';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Bubble, BubbleContent } from '../ui/bubble';
 import { Message, MessageContent } from '../ui/message';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../ui/trace';
@@ -40,7 +48,12 @@ export function ChatMessageView({ message }: { message: ChatMessage }) {
                     a: ({ href, children }) => href && /^https?:\/\//i.test(href)
                       ? <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{children}</a>
                       : <span>{children}</span>,
-                    table: ({ children }) => <div className="max-w-full overflow-x-auto"><table>{children}</table></div>,
+                    table: ({ children }) => <Table>{children}</Table>,
+                    thead: ({ children }) => <TableHeader>{children}</TableHeader>,
+                    tbody: ({ children }) => <TableBody>{children}</TableBody>,
+                    tr: ({ children }) => <TableRow>{children}</TableRow>,
+                    th: ({ children }) => <TableHead>{children}</TableHead>,
+                    td: ({ children }) => <TableCell>{children}</TableCell>,
                   }}
                 >
                   {message.content}

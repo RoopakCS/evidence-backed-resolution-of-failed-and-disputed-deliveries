@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthApiError } from '../api/authApi';
 import { createShipment } from '../api/shipmentApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 import {
   Card,
   CardContent,
@@ -22,11 +23,14 @@ import {
   FieldLegend,
 } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { LocationInput } from '../components/location-input';
+import { PhoneCodeSelect } from '../components/phone-code-select';
+import { Spinner } from '../components/ui/spinner';
 import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
 import { type ShipmentWriteRequest } from '../types/shipment';
 import { cn } from '../lib/utils';
-import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
+import { phoneWithCode } from '../../../pwa/form-options';
 import { firstShipmentErrorStep, shipmentSteps, validateShipmentForm, type ShipmentFormErrors, type ShipmentFormValues } from '../lib/shipment-form';
 
 interface ShipmentFormPageProps {
@@ -171,21 +175,61 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
     return (
       <Field key={field} data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id}>{shipmentFieldLabels[field]}</FieldLabel>
-        {field === 'recipientPhone' && <select aria-label="Recipient phone country code" value={phoneCode} onChange={event => setPhoneCode(event.target.value)} disabled={isSaving} className="min-h-11 w-full rounded-lg border border-border bg-background px-docket-sm text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}
-        <Input
-          id={id}
-          list={field === 'country' ? 'docket-country-options' : field === 'state' ? 'docket-state-options' : field === 'city' ? 'docket-city-options' : undefined}
-          name={field}
-          type={options.type ?? 'text'}
-          value={values[field]}
-          onChange={(event) => handleChange(field, event.target.value)}
-          maxLength={options.maxLength}
-          autoComplete={options.autoComplete}
-          required={field !== 'addressLine2'}
-          disabled={isSaving}
-          aria-invalid={Boolean(error)}
-          aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
-        />
+        {field === 'recipientPhone' ? (
+          <div className="flex items-center gap-docket-sm">
+            <PhoneCodeSelect
+              aria-label="Recipient phone country code"
+              value={phoneCode}
+              onValueChange={setPhoneCode}
+              disabled={isSaving}
+              className="w-[120px] shrink-0"
+              compact
+            />
+            <Input
+              id={id}
+              name={field}
+              type={options.type ?? 'text'}
+              value={values[field]}
+              onChange={(event) => handleChange(field, event.target.value)}
+              maxLength={options.maxLength}
+              autoComplete={options.autoComplete}
+              required
+              disabled={isSaving}
+              aria-invalid={Boolean(error)}
+              aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+            />
+          </div>
+        ) : field === 'country' || field === 'state' || field === 'city' ? (
+          <LocationInput
+            id={id}
+            kind={field}
+            country={values.country}
+            state={values.state}
+            name={field}
+            value={values[field]}
+            onValueChange={(next) => handleChange(field, next)}
+            maxLength={options.maxLength}
+            autoComplete={options.autoComplete}
+            required
+            disabled={isSaving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+          />
+        ) : (
+          <Input
+            id={id}
+            name={field}
+            type={options.type ?? 'text'}
+            value={values[field]}
+            onChange={(event) => handleChange(field, event.target.value)}
+            maxLength={options.maxLength}
+            autoComplete={options.autoComplete}
+            required={field !== 'addressLine2'}
+            disabled={isSaving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+          />
+        )}
         {options.description && (
           <FieldDescription id={descriptionId}>{options.description}</FieldDescription>
         )}
@@ -315,11 +359,18 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
                       ['requireRecipientIdVerification', 'Require recipient ID verification'],
                       ['allowAlternateRecipient', 'Allow an alternate recipient'],
                     ] as const).map(([key, label]) => <Field key={key}>
-                      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-docket-md py-3 text-sm">
-                        <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={requirements[key]} disabled={isSaving}
-                          onChange={event => setRequirements(current => ({ ...current, [key]: event.target.checked }))} />
-                        {label}
-                      </label>
+                      <div className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-docket-md py-3 text-sm">
+                        <Checkbox
+                          id={`req-${key}`}
+                          className="size-5"
+                          checked={requirements[key]}
+                          disabled={isSaving}
+                          onCheckedChange={checked => setRequirements(current => ({ ...current, [key]: checked === true }))}
+                        />
+                        <FieldLabel htmlFor={`req-${key}`} className="flex-1 cursor-pointer font-normal">
+                          {label}
+                        </FieldLabel>
+                      </div>
                       {key === 'allowAlternateRecipient' && <FieldDescription>Not available for handovers that require ID verification</FieldDescription>}
                     </Field>)}
                   </FieldGroup>
@@ -336,7 +387,7 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
                     pendingFocus.current = 'step';
                   }}><ArrowLeft data-icon="inline-start" aria-hidden="true" />Back</Button>}
                   <Button type="submit" disabled={isSaving}>
-                    {isSaving ? <><LoaderCircle data-icon="inline-start" className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Creating…</> :
+                    {isSaving ? <><Spinner data-icon="inline-start" aria-hidden="true" />Creating…</> :
                       lastStep ? 'Create shipment' : <>Continue<ArrowRight data-icon="inline-end" aria-hidden="true" /></>}
                   </Button>
                 </div>
