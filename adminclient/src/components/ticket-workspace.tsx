@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LocationInput } from '@/components/location-input'
 import { Textarea } from '@/components/ui/textarea'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -30,6 +31,12 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
   const [sortOrder, setSortOrder] = useState<'newest' | 'severity' | 'number'>('newest')
   const [selected, setSelected] = useState<Ticket | null>(null)
   const [address, setAddress] = useState<ShipmentDetail | null>(null)
+  const [addressCountry, setAddressCountry] = useState('')
+  const [addressState, setAddressState] = useState('')
+  useEffect(() => {
+    setAddressCountry(address?.country ?? '')
+    setAddressState(address?.state ?? '')
+  }, [address?.country, address?.state])
   const [notice, setNotice] = useState('')
   const [proof, setProof] = useState<Proof[]>([])
   const [proofError, setProofError] = useState('')
@@ -121,10 +128,10 @@ export function TicketWorkspace({ onTicketsLoaded }: TicketWorkspaceProps) {
         <form className="ticket-address-form" key={address.id} onSubmit={e => void saveAddress(e)}><fieldset disabled={busy || selected.status === 'Resolved' || selected.status === 'Closed'}>
           <label>Address line 1<Input name="addressLine1" defaultValue={address.addressLine1} required maxLength={200} /></label>
           <label>Address line 2<Input name="addressLine2" defaultValue={address.addressLine2 ?? ''} maxLength={200} /></label>
-          <label>City<Input name="city" list="docket-city-options" defaultValue={address.city} required maxLength={100} /></label>
-          <label>State<Input name="state" list="docket-state-options" defaultValue={address.state} required maxLength={100} /></label>
+          <label>City<LocationInput name="city" kind="city" country={addressCountry} state={addressState} defaultValue={address.city} required maxLength={100} /></label>
+          <label>State<LocationInput name="state" kind="state" country={addressCountry} value={addressState} onValueChange={setAddressState} required maxLength={100} /></label>
           <label>Postal code<Input name="postalCode" defaultValue={address.postalCode} required maxLength={20} /></label>
-          <label>Country<Input name="country" list="docket-country-options" defaultValue={address.country} required maxLength={100} /></label>
+          <label>Country<LocationInput name="country" kind="country" value={addressCountry} onValueChange={setAddressCountry} required maxLength={100} /></label>
           <label>Destination latitude<Input name="latitude" type="number" step="any" min={-90} max={90} defaultValue={address.latitude ?? ''} /></label>
           <label>Destination longitude<Input name="longitude" type="number" step="any" min={-180} max={180} defaultValue={address.longitude ?? ''} /></label>
           <Button type="submit">Save corrected address</Button>

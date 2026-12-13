@@ -17,6 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { LocationInput } from '../components/location-input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { Label } from '../components/ui/label';
 import { PortalHeader } from '../components/PortalHeader';
@@ -48,41 +49,6 @@ const COUNTRY_CODES = [
   { code: '+44', label: '🇬🇧 +44' },
   { code: '+971', label: '🇦🇪 +971' },
   { code: '+65', label: '🇸🇬 +65' },
-] as const;
-
-const INDIAN_STATES = [
-  'Andhra Pradesh',
-  'Arunachal Pradesh',
-  'Assam',
-  'Bihar',
-  'Chhattisgarh',
-  'Delhi',
-  'Goa',
-  'Gujarat',
-  'Haryana',
-  'Himachal Pradesh',
-  'Jammu and Kashmir',
-  'Jharkhand',
-  'Karnataka',
-  'Kerala',
-  'Ladakh',
-  'Madhya Pradesh',
-  'Maharashtra',
-  'Manipur',
-  'Meghalaya',
-  'Mizoram',
-  'Nagaland',
-  'Odisha',
-  'Puducherry',
-  'Punjab',
-  'Rajasthan',
-  'Sikkim',
-  'Tamil Nadu',
-  'Telangana',
-  'Tripura',
-  'Uttar Pradesh',
-  'Uttarakhand',
-  'West Bengal',
 ] as const;
 
 const SELECT_CLASS =
@@ -383,9 +349,6 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
   const fullName = `${profileUser.firstName} ${profileUser.lastName}`.trim();
   const initials = getInitials(profileUser.firstName, profileUser.lastName, profileUser.email);
   const memberSince = formatMemberSince(profileUser.createdAt);
-  const stateOptions = values.state && !INDIAN_STATES.includes(values.state as (typeof INDIAN_STATES)[number])
-    ? [values.state, ...INDIAN_STATES]
-    : INDIAN_STATES;
 
   return (
     <div className="min-h-svh bg-page-background portal-shell">
@@ -670,15 +633,17 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       <Label htmlFor="profileCity">
                         City <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
-                      <Input
+                      <LocationInput
                         id="profileCity"
-                        list="docket-city-options"
+                        kind="city"
+                        country="India"
+                        state={values.state}
                         name="city"
                         type="text"
                         autoComplete="address-level2"
                         placeholder="City"
                         value={values.city}
-                        onChange={(event) => handleChange('city', event.target.value)}
+                        onValueChange={(next) => handleChange('city', next)}
                         disabled={isSaving || isLoading}
                         aria-invalid={Boolean(fieldErrors.city)}
                         aria-describedby={fieldErrors.city ? 'profileCityError' : undefined}
@@ -695,25 +660,20 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       <Label htmlFor="profileState">
                         State <span className="text-destructive" aria-hidden="true">*</span>
                       </Label>
-                      <select
+                      <LocationInput
                         id="profileState"
+                        kind="state"
+                        country="India"
                         name="state"
                         autoComplete="address-level1"
+                        placeholder="State"
                         value={values.state}
-                        onChange={(event) => handleChange('state', event.target.value)}
+                        onValueChange={(next) => handleChange('state', next)}
                         disabled={isSaving || isLoading}
                         aria-invalid={Boolean(fieldErrors.state)}
                         aria-describedby={fieldErrors.state ? 'profileStateError' : undefined}
-                        className={SELECT_CLASS}
                         required
-                      >
-                        <option value="">Select state</option>
-                        {stateOptions.map((stateName) => (
-                          <option key={stateName} value={stateName}>
-                            {stateName}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       {fieldErrors.state && (
                         <p id="profileStateError" className="text-sm font-medium text-destructive">
                           {fieldErrors.state}

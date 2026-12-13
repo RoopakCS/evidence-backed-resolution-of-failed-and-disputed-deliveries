@@ -9,6 +9,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { LocationInput } from '@/components/location-input'
 import { PhoneField } from '@/components/phone-field'
 import { phoneWithCode } from '../../../pwa/form-options'
 import {
@@ -44,6 +45,8 @@ export function CreateShipmentSheet({
 }) {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [country, setCountry] = useState('')
+  const [state, setState] = useState('')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -154,11 +157,11 @@ export function CreateShipmentSheet({
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-city">City</FieldLabel>
-                <Input id="create-city" list="docket-city-options" name="city" maxLength={100} required />
+                <LocationInput id="create-city" kind="city" country={country} state={state} name="city" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-state">State</FieldLabel>
-                <Input id="create-state" list="docket-state-options" name="state" maxLength={100} required />
+                <LocationInput id="create-state" kind="state" country={country} value={state} onValueChange={setState} name="state" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-postal-code">Postal code</FieldLabel>
@@ -166,7 +169,7 @@ export function CreateShipmentSheet({
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-country">Country</FieldLabel>
-                <Input id="create-country" list="docket-country-options" name="country" maxLength={100} required />
+                <LocationInput id="create-country" kind="country" value={country} onValueChange={setCountry} name="country" maxLength={100} required />
               </Field>
               <Field>
                 <FieldLabel htmlFor="create-latitude">Latitude (optional)</FieldLabel>

@@ -22,6 +22,7 @@ import {
   FieldLegend,
 } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { LocationInput } from '../components/location-input';
 import { PortalHeader } from '../components/PortalHeader';
 import type { LoginResponse } from '../types/auth';
 import { type ShipmentWriteRequest } from '../types/shipment';
@@ -172,20 +173,37 @@ export function ShipmentFormPage({ session, onSignOut }: ShipmentFormPageProps) 
       <Field key={field} data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id}>{shipmentFieldLabels[field]}</FieldLabel>
         {field === 'recipientPhone' && <select aria-label="Recipient phone country code" value={phoneCode} onChange={event => setPhoneCode(event.target.value)} disabled={isSaving} className="min-h-11 w-full rounded-lg border border-border bg-background px-docket-sm text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}
-        <Input
-          id={id}
-          list={field === 'country' ? 'docket-country-options' : field === 'state' ? 'docket-state-options' : field === 'city' ? 'docket-city-options' : undefined}
-          name={field}
-          type={options.type ?? 'text'}
-          value={values[field]}
-          onChange={(event) => handleChange(field, event.target.value)}
-          maxLength={options.maxLength}
-          autoComplete={options.autoComplete}
-          required={field !== 'addressLine2'}
-          disabled={isSaving}
-          aria-invalid={Boolean(error)}
-          aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
-        />
+        {field === 'country' || field === 'state' || field === 'city' ? (
+          <LocationInput
+            id={id}
+            kind={field}
+            country={values.country}
+            state={values.state}
+            name={field}
+            value={values[field]}
+            onValueChange={(next) => handleChange(field, next)}
+            maxLength={options.maxLength}
+            autoComplete={options.autoComplete}
+            required
+            disabled={isSaving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+          />
+        ) : (
+          <Input
+            id={id}
+            name={field}
+            type={options.type ?? 'text'}
+            value={values[field]}
+            onChange={(event) => handleChange(field, event.target.value)}
+            maxLength={options.maxLength}
+            autoComplete={options.autoComplete}
+            required
+            disabled={isSaving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={[descriptionId, errorId].filter(Boolean).join(' ') || undefined}
+          />
+        )}
         {options.description && (
           <FieldDescription id={descriptionId}>{options.description}</FieldDescription>
         )}
