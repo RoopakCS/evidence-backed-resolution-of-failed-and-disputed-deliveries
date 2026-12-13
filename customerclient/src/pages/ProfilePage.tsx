@@ -20,8 +20,15 @@ import { Input } from '../components/ui/input';
 import { LocationInput } from '../components/location-input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
 import { Label } from '../components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { PortalHeader } from '../components/PortalHeader';
-import { cn } from '../lib/utils';
 import type { LoginResponse, UserResponse } from '../types/auth';
 
 interface ProfilePageProps {
@@ -50,9 +57,6 @@ const COUNTRY_CODES = [
   { code: '+971', label: '🇦🇪 +971' },
   { code: '+65', label: '🇸🇬 +65' },
 ] as const;
-
-const SELECT_CLASS =
-  'flex h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20';
 
 function parsePhoneNumber(rawPhone: string): { countryCode: string; phoneNumber: string } {
   const trimmed = rawPhone.trim();
@@ -532,21 +536,28 @@ export function ProfilePage({ session, onSignOut }: ProfilePageProps) {
                       Phone number <span className="text-destructive" aria-hidden="true">*</span>
                     </Label>
                     <div className="flex max-w-md items-center gap-docket-sm">
-                      <select
-                        id="profileCountryCode"
-                        name="countryCode"
-                        aria-label="Country code"
+                      <Select
                         value={values.countryCode}
-                        onChange={(event) => handleChange('countryCode', event.target.value)}
+                        onValueChange={(value) => handleChange('countryCode', value)}
                         disabled={isSaving || isLoading}
-                        className={cn(SELECT_CLASS, 'w-[104px] shrink-0')}
                       >
-                        {COUNTRY_CODES.map((country) => (
-                          <option key={country.code} value={country.code}>
-                            {country.label}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger
+                          id="profileCountryCode"
+                          aria-label="Country code"
+                          className="w-[112px] shrink-0"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent position="popper">
+                          <SelectGroup>
+                            {COUNTRY_CODES.map((country) => (
+                              <SelectItem key={country.code} value={country.code}>
+                                {country.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
                       <Input
                         id="profilePhone"
                         name="phoneNumber"

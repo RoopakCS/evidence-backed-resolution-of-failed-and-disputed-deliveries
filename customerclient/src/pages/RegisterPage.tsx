@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, Phone, UserRound, LockKeyhole } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mail, Phone, UserRound, LockKeyhole } from 'lucide-react';
 import { AuthApiError, registerCustomer } from '../api/authApi';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 import {
   Card,
   CardContent,
@@ -15,6 +16,15 @@ import {
 
 import { Field, FieldGroup, FieldLabel } from '../components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import { Spinner } from '../components/ui/spinner';
 import type { LoginResponse } from '../types/auth';
 import { PHONE_CODES, phoneWithCode } from '../../../pwa/form-options';
 
@@ -187,7 +197,20 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             ] as const).map(({ key, label, type, complete, placeholder, icon: Icon }) => (
               <Field key={key} data-invalid={Boolean(fieldErrors[key] || (values[key].trim() && validateForm(values)[key]))}>
                 <FieldLabel htmlFor={key}>{label} <span className="text-destructive">*</span></FieldLabel>
-                {key === 'phoneNumber' && <select aria-label="Phone country code" value={phoneCode} onChange={event => setPhoneCode(event.target.value)} disabled={isSubmitting} className="mb-docket-xs min-h-11 w-full rounded-lg border border-border bg-background px-docket-sm text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring">{PHONE_CODES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>}
+                {key === 'phoneNumber' && (
+                  <Select value={phoneCode} onValueChange={setPhoneCode} disabled={isSubmitting}>
+                    <SelectTrigger aria-label="Phone country code" className="mb-docket-xs w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectGroup>
+                        {PHONE_CODES.map((item) => (
+                          <SelectItem key={item.code} value={item.code}>{item.label}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
                 <InputGroup className="h-11">
                   <InputGroupAddon><Icon aria-hidden="true" /></InputGroupAddon>
                   <InputGroupInput id={key} name={key} type={type} autoComplete={complete} placeholder={placeholder} value={values[key]}
@@ -223,11 +246,18 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             </Field>
             </div>
             <Field className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-docket-sm">
-              <input id="terms" type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} disabled={isSubmitting} required className="mt-0.5 size-4 accent-primary" />
-              <FieldLabel htmlFor="terms" className="min-w-0 text-xs leading-5">I agree to Docket&apos;s Terms of Service and Privacy Policy.</FieldLabel>
+              <Checkbox
+                id="terms"
+                checked={agreed}
+                onCheckedChange={(checked) => setAgreed(checked === true)}
+                disabled={isSubmitting}
+                required
+                className="mt-0.5"
+              />
+              <FieldLabel htmlFor="terms" className="min-w-0 cursor-pointer text-xs leading-5">I agree to Docket&apos;s Terms of Service and Privacy Policy.</FieldLabel>
             </Field>
             <Button type="submit" className="w-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100" disabled={isSubmitting || !agreed || Object.keys(validateForm(values)).length > 0}>
-              {isSubmitting ? <><LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" />Creating account</> : <>Create account<ArrowRight data-icon="inline-end" aria-hidden="true" /></>}
+              {isSubmitting ? <><Spinner data-icon="inline-start" aria-hidden="true" />Creating account</> : <>Create account<ArrowRight data-icon="inline-end" aria-hidden="true" /></>}
             </Button>
           </FieldGroup>
         </form>

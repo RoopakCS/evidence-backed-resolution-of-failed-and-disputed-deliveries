@@ -14,6 +14,15 @@ import {
   CardTitle,
 } from '../components/ui/card';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { PortalHeader } from '../components/PortalHeader';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '../components/ui/empty';
 import { Skeleton } from '../components/ui/skeleton';
@@ -260,77 +269,108 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
         </div>
 
         <section aria-label="Shipment list">
-          <div className="mb-docket-lg flex flex-col gap-docket-md sm:flex-row sm:items-center sm:justify-between">
-            <div
-              role="tablist"
-              aria-label="Filter shipments by role"
-              className="inline-flex w-full flex-wrap gap-1 rounded-xl border border-border bg-background p-1 sm:w-auto"
+          <div className="mb-docket-lg flex flex-col gap-docket-sm lg:flex-row lg:items-center lg:justify-between">
+            <Tabs
+              value={roleFilter}
+              onValueChange={(value) => setRoleFilter(value as typeof roleFilter)}
+              className="w-full sm:w-fit"
             >
-              {([
-                { id: 'all', label: 'All', count: roleCounts.all },
-                { id: 'sender', label: 'Sent by me', count: roleCounts.sent },
-                { id: 'receiver', label: 'Receiving', count: roleCounts.receiving },
-              ] as const).map((tab) => {
-                const selected = roleFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setRoleFilter(tab.id)}
-                    className={`inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors sm:flex-initial ${
-                      selected
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
-                        selected
-                          ? 'bg-primary-foreground/20 text-primary-foreground'
-                          : 'bg-muted text-muted-foreground'
-                      }`}
+              <TabsList
+                aria-label="Filter shipments by role"
+                className="h-11! w-full rounded-xl border border-border bg-background p-1 shadow-xs sm:w-fit"
+              >
+                {([
+                  { id: 'all', label: 'All', count: roleCounts.all },
+                  { id: 'sender', label: 'Sent by me', count: roleCounts.sent },
+                  { id: 'receiver', label: 'Receiving', count: roleCounts.receiving },
+                ] as const).map((tab) => {
+                  const selected = roleFilter === tab.id;
+                  return (
+                    <TabsTrigger
+                      key={tab.id}
+                      value={tab.id}
+                      className="h-full flex-1 gap-2 rounded-lg px-3 whitespace-nowrap data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs sm:flex-initial"
                     >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
+                          selected
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
 
-            <div className="flex flex-wrap gap-docket-sm">
-              <label className="grid gap-docket-xs text-sm text-muted-foreground">Status
-                <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-docket-sm text-foreground">
-                  <option value="all">All statuses</option>{availableStatuses.map(status => <option key={status} value={status}>{formatStatus(status)}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-docket-xs text-sm text-muted-foreground">Sort
-                <select value={sortOrder} onChange={event => setSortOrder(event.target.value as typeof sortOrder)} className="min-h-11 rounded-lg border border-border bg-background px-docket-sm text-foreground">
-                  <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="expected">Expected delivery</option><option value="tracking">Tracking number</option>
-                </select>
-              </label>
-            </div>
-            <div className="w-full sm:max-w-sm">
-              <label htmlFor="shipment-search" className="sr-only">
-                Search shipments
-              </label>
-              <InputGroup className="h-11 rounded-xl border-border bg-background shadow-xs">
-                <InputGroupAddon className="pl-docket-md"><Search aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput
-                className="h-full pr-docket-md py-docket-sm placeholder:text-muted-foreground"
-                id="shipment-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tracking number, recipient, or city"
-                aria-describedby="shipment-search-help"
-                />
-              </InputGroup>
-              <p id="shipment-search-help" className="sr-only">
-                Search loaded shipments. Load more to include older shipments.
-              </p>
+            <div className="flex flex-col gap-docket-sm sm:flex-row sm:items-center lg:flex-1 lg:justify-end">
+              <div className="w-full sm:min-w-64 sm:flex-1 lg:max-w-xs">
+                <label htmlFor="shipment-search" className="sr-only">
+                  Search shipments
+                </label>
+                <InputGroup className="h-11 rounded-xl border-border bg-background shadow-xs">
+                  <InputGroupAddon className="pl-docket-md"><Search aria-hidden="true" /></InputGroupAddon>
+                  <InputGroupInput
+                    className="h-full pr-docket-md py-docket-sm placeholder:text-muted-foreground"
+                    id="shipment-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Tracking number, recipient, or city"
+                    aria-describedby="shipment-search-help"
+                  />
+                </InputGroup>
+                <p id="shipment-search-help" className="sr-only">
+                  Search loaded shipments. Load more to include older shipments.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-docket-sm sm:flex sm:shrink-0 sm:items-center">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger
+                    id="shipment-status-filter"
+                    aria-label="Filter by status"
+                    className="w-full rounded-xl border-border shadow-xs sm:w-auto"
+                  >
+                    <SelectValue placeholder="All statuses" />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      <SelectItem value="all">All statuses</SelectItem>
+                      {availableStatuses.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {formatStatus(status)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={sortOrder}
+                  onValueChange={(value) => setSortOrder(value as typeof sortOrder)}
+                >
+                  <SelectTrigger
+                    id="shipment-sort-order"
+                    aria-label="Sort shipments"
+                    className="w-full rounded-xl border-border shadow-xs sm:w-auto"
+                  >
+                    <SelectValue placeholder="Newest first" />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      <SelectItem value="newest">Newest first</SelectItem>
+                      <SelectItem value="oldest">Oldest first</SelectItem>
+                      <SelectItem value="expected">Expected delivery</SelectItem>
+                      <SelectItem value="tracking">Tracking number</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
 
