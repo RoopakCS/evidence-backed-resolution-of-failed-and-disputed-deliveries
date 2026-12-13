@@ -2,15 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { loadAuthSession, restoreAuthSession, revokeAuthSession, setSessionChangeListener, subscribeToAuthStorage } from './api/authApi';
 import { AuthLayout } from './components/AuthLayout';
-import { LoginPage } from './pages/LoginPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { RegisterPage } from './pages/RegisterPage';
-import { PublicTrackingPage } from './pages/PublicTrackingPage';
-import { ShareClaimPage } from './pages/ShareClaimPage';
-import { LandingPage } from './pages/LandingPage';
-import { ShipmentDetailsPage } from './pages/ShipmentDetailsPage';
-import { ShipmentFormPage } from './pages/ShipmentFormPage';
-import { ShipmentsPage } from './pages/ShipmentsPage';
 import { PortalHeader } from './components/PortalHeader';
 import type { LoginResponse } from './types/auth';
 import loginHero from './assets/Package Delivery Tracking Journey.png';
@@ -19,6 +10,15 @@ import { Alert } from './components/ui/alert';
 import { ConversationLoading, WorkspaceLoading } from './components/loading-states';
 
 const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then((module) => ({ default: module.AIAssistantPage })));
+const LandingPage = lazy(() => import('./pages/LandingPage').then((module) => ({ default: module.LandingPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const PublicTrackingPage = lazy(() => import('./pages/PublicTrackingPage').then((module) => ({ default: module.PublicTrackingPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((module) => ({ default: module.RegisterPage })));
+const ShareClaimPage = lazy(() => import('./pages/ShareClaimPage').then((module) => ({ default: module.ShareClaimPage })));
+const ShipmentDetailsPage = lazy(() => import('./pages/ShipmentDetailsPage').then((module) => ({ default: module.ShipmentDetailsPage })));
+const ShipmentFormPage = lazy(() => import('./pages/ShipmentFormPage').then((module) => ({ default: module.ShipmentFormPage })));
+const ShipmentsPage = lazy(() => import('./pages/ShipmentsPage').then((module) => ({ default: module.ShipmentsPage })));
 
 function ShipmentReadOnlyRedirect() {
   const { shipmentId } = useParams();
@@ -70,7 +70,8 @@ function App() {
     </main>
   );
   return (
-    <Routes>
+    <Suspense fallback={<WorkspaceLoading />}>
+      <Routes>
       <Route
         path="/login"
         element={
@@ -112,6 +113,7 @@ function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<Navigate to={session ? '/profile' : '/login'} replace />} />
     </Routes>
+    </Suspense>
   );
 }
 

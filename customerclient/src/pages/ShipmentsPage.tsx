@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, PackageCheck, Plus, Search } from 'lucide-react';
 import { AuthApiError } from '../api/authApi';
@@ -120,6 +120,7 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'expected' | 'tracking'>('newest');
+  const deferredSearch = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -191,15 +192,13 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
   const availableStatuses = useMemo(() => [...new Set(shipments.map(shipment => shipment.status))].sort(), [shipments]);
 
   const filteredShipments = useMemo(() => {
-    const byRole = shipments.filter((shipment) => {
-      if (roleFilter === 'sender') return shipment.callerRole !== 'Receiver';
-      if (roleFilter === 'receiver') return shipment.callerRole === 'Receiver';
-      return true;
-    });
-
-    const query = search.trim().toLocaleLowerCase();
-    const bySearch = !query ? byRole : byRole.filter((shipment) =>
-      [
+    const query = deferredSearch.trim().toLocaleLowerCase();
+    const filtered = shipments.filter((shipment) => {
+      if (roleFilter === 'sender' && shipment.callerRole === 'Receiver') return false;
+      if (roleFilter === 'receiver' && shipment.callerRole !== 'Receiver') return false;
+      if (statusFilter !== 'all' && shipment.status !== statusFilter) return false;
+      if (!query) return true;
+      return [
         shipment.trackingNumber,
         shipment.recipientName,
         shipment.city,
@@ -208,17 +207,16 @@ export function ShipmentsPage({ session, onSignOut }: ShipmentsPageProps) {
       ]
         .join(' ')
         .toLocaleLowerCase()
-        .includes(query),
-    );
-    const filtered = bySearch.filter(shipment => statusFilter === 'all' || shipment.status === statusFilter);
-    return [...filtered].sort((a, b) => sortOrder === 'tracking'
+        .includes(query);
+    });
+    return filtered.sort((a, b) => sortOrder === 'tracking'
       ? a.trackingNumber.localeCompare(b.trackingNumber)
       : sortOrder === 'expected'
         ? Date.parse(a.expectedDeliveryDate) - Date.parse(b.expectedDeliveryDate)
         : sortOrder === 'oldest'
           ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
           : Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  }, [roleFilter, search, shipments, statusFilter, sortOrder]);
+  }, [roleFilter, deferredSearch, shipments, statusFilter, sortOrder]);
 
   return (
     <div className="min-h-svh bg-page-background portal-shell">

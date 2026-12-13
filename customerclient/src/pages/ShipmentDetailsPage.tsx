@@ -317,20 +317,20 @@ export function ShipmentDetailsPage({ session, onSignOut }: ShipmentDetailsPageP
       }
 
       try {
-        const shipmentResult = await getShipment(shipmentId);
-        if (!active) return;
-        setShipment(shipmentResult);
-
-        const results = await Promise.allSettled([
+        const [shipmentResult, attemptsResult, instructionsResult] = await Promise.allSettled([
+          getShipment(shipmentId),
           getAttemptsWithEvidence(shipmentId),
           getShipmentInstructions(shipmentId),
         ]);
         if (!active) return;
 
-        const nextErrors: Partial<Record<DetailSection, string>> = {};
-        const [attemptsResult, instructionsResult] =
-          results;
+        if (shipmentResult.status === 'rejected') {
+          setPageError(apiErrorMessage(shipmentResult.reason, 'Shipment details could not be loaded.'));
+          return;
+        }
+        setShipment(shipmentResult.value);
 
+        const nextErrors: Partial<Record<DetailSection, string>> = {};
         if (attemptsResult.status === 'fulfilled') setAttempts(attemptsResult.value);
         else nextErrors.attempts = apiErrorMessage(attemptsResult.reason, 'Delivery attempts could not be loaded.');
 
